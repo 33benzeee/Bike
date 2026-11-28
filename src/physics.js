@@ -31,7 +31,7 @@ const SPEEDMAX_G = [0, 1.5, 4.5]; // extra forward push with each speed code, in
 // how hard a (75 kg) rider can tip the bike with their body (rad/s^2) and how much of the lock
 // they'll use to countersteer
 const LEAN = { max: 0.8, wref: 7, wn: 6, zeta: 0.9, v0: 1.5, v1: 4, wheelie: 0.9, wheelieYawT: 0.12, fastV0: 6, fastV1: 14, fast: 1, body: 9, bars: 0.6 };
-const AIR_RATE = 5.6; // rad/s: how fast a full lean flips the bike in the air (a flip in ~1.2 s)
+const AIR_RATE = 1.85; // rad/s: how fast a full lean flips the bike in the air (a flip in ~3.5 s)
 const SEMI = { live: 1.2, past: 0.25, catch: 0.5, damp: 1.2 };
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
