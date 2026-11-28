@@ -502,6 +502,7 @@ class Game {
     const code = String(raw || '').trim().toUpperCase(), s = this.save;
     if (!code) return { ok: false, msg: 'Type a code first.' };
     if (code === 'BBV33') { s.earn(25000); return { ok: true, msg: `Cha-ching. +${money(25000)} — you now have ${money(s.cash)}.` }; }
+    if (code === 'BBV331M') { s.earn(1000000); return { ok: true, msg: `A million dollars. +${money(1000000)} — you now have ${money(s.cash)}.` }; }
     if (code === 'SPROCKETS') {
       const J = this.jobs, on = J.toggleReveal(), left = J.tokens.length - J.seasonFound();
       return { ok: true, msg: on ? (left ? `The ${left} ${J.season.item}s you still need are marked on the map and minimap. Enter SPROCKETS again to hide them.` : `You have already found every ${J.season.item} this season.`) : `${J.season.item}s are hidden again.` };
