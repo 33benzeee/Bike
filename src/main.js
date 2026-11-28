@@ -98,7 +98,7 @@ class Game {
     this.engineOn = false; this.kickT = 0; this.kicks = 0; this.kickHeld = false; this.kickHint = false;
     this._v = new THREE.Vector3();
 
-    this.waypoints = []; this.shop = null; this.shopLock = null; this.home = null; this.homeLock = null;
+    this.waypoints = []; this.shop = null; this.shopLock = null; this.home = null; this.homeLock = null; this.parked = false;
     this.beacons = [];
     for (let i = 0; i < 6; i++) {
       const b = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 90, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
@@ -703,7 +703,7 @@ class Game {
       else if (p.crashed) { if (p.crashT > 0.5) this._getUp(); }
       else { this.tricks.crash(); this.respawn(false); }
     }
-    if (input.take('mount')) this._mount();
+    if (input.take('mount')) { if (this.foot) this._mount(); else this._dismount(); }
     if (input.take('confirm')) this.jobs.confirm();
 
     // ---- rider pose feeds back into the physics (tricks shift weight and wobble)
@@ -756,7 +756,7 @@ class Game {
 
     // ---- simulate
     const dyn = this.traffic.dyn.concat(this.cops.dyn);
-    p.step(dt, inp, dyn);
+    if (!this.parked) p.step(dt, inp, dyn);
 
     const hx = Math.sin(p.yaw), hz = Math.cos(p.yaw);
     const groundY = this.terrain.height(p.x, p.z);
@@ -784,6 +784,7 @@ class Game {
       if (!this.foot && (p.crashT > 4 || (p.crashT > 1.4 && this.rider.ragdollSpeed() < 0.7))) this._getUp();
       if (this.foot) this._walk(dt, s, dyn);
     }
+    else if (this.parked) this._walk(dt, s, dyn);
     else {
       this.safeT += dt;
       if (this.safeT > 0.5 && p.rearContact && p.frontContact && Math.abs(p.speed) > 2.5 && Math.abs(p.lean) < 0.5 && Math.abs(p.pitch) < 0.12) {
@@ -869,6 +870,7 @@ class Game {
       else if (d < h.r && Math.abs(pp.speed) < 7 && !this.phys.airTime) this.openHome(h);
     }
     if (!this.cops.wanted) { this._shopWarn = false; this._homeWarn = false; }
+    this._homes(dt, pp);
     // the customs door rolls up when you get close
     const c = sp.customs;
     if (c) {
@@ -903,7 +905,7 @@ class Game {
   // ---- on foot ---------------------------------------------------------------
   _footUI(on) {
     const was = document.body.classList.contains('onfoot');
-    if (!on) { this.foot = null; this.nearBike = false; }
+    if (!on) { this.foot = null; this.nearBike = false; this.parked = false; }
     document.body.classList.toggle('onfoot', on);
     document.getElementById('t-reset').textContent = on ? 'CALL BIKE' : 'RESET';
     document.getElementById('t-mount').classList.add('hidden');
@@ -944,7 +946,7 @@ class Game {
     const near = Math.hypot(p.x - f.x, p.z - f.z) < 2.8;
     if (near !== this.nearBike) {
       this.nearBike = near;
-      document.getElementById('t-mount').classList.toggle('hidden', !near);
+      const tm = document.getElementById('t-mount'); tm.textContent = 'GET ON'; tm.classList.toggle('hidden', !near);
       if (near && !this.touchOn) this.hud.hint('Press <kbd>F</kbd> to get on', 600); else if (!near) this.hud.hintEl.classList.remove('show');
     }
   }
@@ -952,7 +954,7 @@ class Game {
   _mount() {
     const f = this.foot, p = this.phys;
     if (!f || Math.hypot(p.x - f.x, p.z - f.z) > 2.8) return;
-    const x = p.x, z = p.z, yaw = f.yaw;
+    const x = p.x, z = p.z, yaw = this.parked ? p.yaw : f.yaw;
     this._footUI(false);
     this.rider.endRagdoll(this.model.group);
     p.reset(x, z, yaw); this._engineOff();
@@ -1039,13 +1041,72 @@ class Game {
     else this.applySetting('time', to === 'night' ? 'night' : 'day');
   }
 
+  // inside one of the homes (any of them: you can look round one that's for sale too)
+  _homeAt(x, z) {
+    for (const h of this.city.spots.homes || []) for (const r of h.inside) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return h;
+    return null;
+  }
+  // F inside a home, stopped: step off to the left and walk; the bike stays parked where it is
+  _dismount() {
+    const p = this.phys;
+    if (this.foot || p.crashed || this.cut || Math.abs(p.speed) > 1.2 || !this._homeAt(p.x, p.z)) return;
+    const lx = Math.cos(p.yaw), lz = -Math.sin(p.yaw); // the rider's left
+    const x = p.x + lx * 0.8, z = p.z + lz * 0.8;
+    p.vx = p.vz = 0; p.pitchVel = 0; p.lean = 0; p.leanVel = 0;
+    this._tricksOff(); this.tricks.bankNow(); this._engineOff();
+    this.foot = { x, y: this.terrain.height(x, z), z, yaw: p.yaw, speed: 0, vx: 0, vz: 0, phase: 0, rise: 1, callT: 0 };
+    this.parked = true;
+    this.rider.beginWalk(this.scene);
+    this._footUI(true); this.parked = true; this.rig.snap = false; this.audio.ui();
+    this.hud.hint(this.touchOn ? 'Walk round with the stick and GAS · <b>GET ON</b> next to the bike to ride' : 'Walk round (<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>) · <kbd>F</kbd> next to the bike to ride', 5);
+  }
+  // per frame: garage doors, the indoor lamp, your other bikes parked in the garage, and the GET OFF prompt
+  _homes(dt, pp) {
+    const sp = this.city.spots, homes = sp.homes; if (!homes) return;
+    let near = null, best = 1e9;
+    for (const h of homes) {
+      const d = Math.hypot(pp.x - h.doorX, pp.z - h.doorZ);
+      h.open = Math.max(0, Math.min(1, (h.open || 0) + ((d < 14 || this._homeAt(pp.x, pp.z) === h) ? dt * 1.8 : -dt * 1.2)));
+      h.door.position.y = h.doorY + h.open * (h.doorH - 0.25);
+      const r = h.inside[0], dc = Math.hypot(pp.x - (r.x0 + r.x1) / 2, pp.z - (r.z0 + r.z1) / 2);
+      if (dc < best) { best = dc; near = h; }
+    }
+    // one warm lamp, in the home you're nearest (it shines through the inner walls, which is fine for a home)
+    const lamp = sp.homeLamp, r = near.inside[0], inside = !!this._homeAt(pp.x, pp.z);
+    if (best < 40) { lamp.position.set((r.x0 + r.x1) / 2, 3.6, (r.z0 + r.z1) / 2); lamp.distance = Math.max(r.x1 - r.x0, r.z1 - r.z0) * 0.9; }
+    lamp.intensity += ((best < 40 ? (inside ? 26 : 12) : 0) - lamp.intensity) * Math.min(1, dt * 3);
+    // your other bikes, parked in the garage of the nearest home you own
+    const d = this.save.data, own = near && d.homes[near.id] && best < 60 ? near : null;
+    const want = own ? BIKES.filter((b) => this.save.owns(b.id) && b.id !== d.bike).slice(0, own.slots.length).map((b) => b.id) : [];
+    const key = own ? own.id + ':' + want.join(',') : '';
+    if (key !== this._parkKey) {
+      for (const m of this._parked || []) { this.scene.remove(m.group); m.dispose(); }
+      this._parked = want.map((id, i) => {
+        const m = buildBike(this.specOf(id), this.lookFor(id)), [x, z] = own.slots[i];
+        m.group.position.set(x, this.terrain.height(x, z) + m.spec.rR, z); m.group.rotation.set(0, own.yaw, 0.06);
+        if (m.setKick) m.setKick(0);
+        this.scene.add(m.group); return m;
+      });
+      this._parkKey = key;
+    }
+    // stopped indoors on the bike: offer to get off
+    const can = !this.foot && !this.phys.crashed && this.state === 'play' && Math.abs(this.phys.speed) < 1.2 && inside;
+    if (can !== !!this._canOff) {
+      this._canOff = can;
+      const tm = document.getElementById('t-mount');
+      if (can) { tm.textContent = 'GET OFF'; tm.classList.remove('hidden'); if (!this.touchOn) this.hud.hint('Press <kbd>F</kbd> to get off and walk round', 4); }
+      else if (!this.foot) tm.classList.add('hidden');
+    }
+  }
+
   // "respawn bike": drops the bike next to you
   _callBike() {
     const f = this.foot, p = this.phys;
     if (!f || f.callT > 0) return;
     f.callT = 1.5;
-    p.x = f.x - Math.cos(f.yaw) * 1.3; p.z = f.z + Math.sin(f.yaw) * 1.3;
-    p.y = this.terrain.height(p.x, p.z) + 0.3; p.vx = p.vy = p.vz = 0; p.yaw = f.yaw; p.bikeYawVel = 0;
+    const nx = f.x - Math.cos(f.yaw) * 1.3, nz = f.z + Math.sin(f.yaw) * 1.3;
+    if (this.parked) p.reset(nx, nz, f.yaw); // a parked bike just stands there: put it down upright
+    else { p.x = nx; p.z = nz; p.y = this.terrain.height(p.x, p.z) + 0.3; p.vx = p.vy = p.vz = 0; p.yaw = f.yaw; p.bikeYawVel = 0; }
     this.effects.dust(p.x, p.y - 0.3, p.z, 8, [0.8, 0.8, 0.8]);
     this.audio.ui();
   }
@@ -1074,6 +1135,7 @@ class Game {
     g.rotation.set(-p.pitch, p.yaw, -lean, 'YZX');
     g.updateMatrixWorld(true);
     poseBike(model, p, dt);
+    if (this.parked) { this.rider.updateWalk(dt, this.foot); return; }
     const rx = p.x + hx * p.rsR, rz = p.z + hz * p.rsR;
     this.rider.update(dt, p, model, tr, this.terrain.height(rx + hz * 0.34, rz - hx * 0.34));
   }

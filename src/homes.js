@@ -2,8 +2,8 @@
 // ride in while wanted and the cops lose you. Inside you can sleep, pick a bike, or make it
 // the place you respawn.
 export const HOMES = [
-  { id: 'apt', name: 'Seaview Apartment', price: 150000, blurb: 'Top-floor flat on the corner of the estate with a garage under the building. Small, but it\'s yours.' },
-  { id: 'house', name: 'Corner House', price: 300000, blurb: 'A proper house with a pitched roof, a front hedge and its own driveway and garage.' },
-  { id: 'mansion', name: 'Ocean Mansion', price: 500000, blurb: 'Two storeys, porch columns, a pool out front and a double garage. You made it.' },
+  { id: 'apt', name: 'Seaview Apartment', price: 150000, blurb: 'A ground-floor flat with its own garage: living room with a kitchen corner, and a bedroom at the back. Small, but it\'s yours.' },
+  { id: 'house', name: 'Corner House', price: 300000, blurb: 'A proper house with a pitched roof and a front hedge: garage, living room, kitchen and bedroom.' },
+  { id: 'mansion', name: 'Ocean Mansion', price: 500000, blurb: 'Porch columns, a pool out front, a garage for the whole collection, a great room, a bedroom and a home cinema. You made it.' },
 ];
 export const HOME_BY_ID = Object.fromEntries(HOMES.map((h) => [h.id, h]));

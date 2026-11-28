@@ -730,14 +730,81 @@ export function buildCity(terrain, { seed = 7, quality = 2 } = {}) {
     spots.home = { x: cx, z: z1 + 5.5, yaw: Math.PI / 2 };
   }
 
-  // The estate, on the corner by the sea: three homes you can buy, each with a marker in front
-  // of its garage. Owning one makes it a safe spot (ride in and the cops lose you).
+  // The estate, on the corner by the sea: three homes you can buy. Each one is hollow: a garage
+  // you ride into (the door rolls up as you arrive, the home screen opens on the marker inside)
+  // and rooms you can walk through on foot. Upper storeys are only walls and windows.
   function estate(x0, z0, x1, z1) {
     const ix0 = x0 + WALK, iz0 = z0 + WALK, ix1 = x1 - WALK, iz1 = z1 - WALK;
     surfacePatch(ix0, iz0, ix1, iz1, 'grass');
+    const T = 0.3;
     const drive = (ax, az, bx, bz) => { terrain.addRect(ax, az, bx, bz, CURB, SURF.asphalt); B.ground.color(0x5d6066).flat(ax, az, bx, bz, CURB + 0.008, 9); };
     const hedge = (ax, az, bx, bz) => crate((ax + bx) / 2, (az + bz) / 2, bx - ax, 1.1, bz - az, 0x3d7434, 0, CURB, 0x4b8a3f);
-    const door = (x, z, w, h, col = 0xe4e4e0) => { B.flat.color(col).box(x, CURB, z, w, h, 0.16); for (let k = 1; k < 6; k++) B.flat.color(0xb9bbbb).box(x, CURB + (h * k) / 6, z - 0.09, w, 0.05, 0.02); };
+    // a straight wall along x (z fixed) or z (x fixed), floor to ceiling, with door gaps { at, w, h }
+    const wall = (axis, fixed, a0, a1, h, col, gaps = [], outer = false) => {
+      let cur = a0; const segs = [];
+      for (const g of [...gaps].sort((p, q) => p.at - q.at)) {
+        const g0 = g.at - g.w / 2, g1 = g.at + g.w / 2;
+        if (g0 > cur) segs.push([cur, g0, 0, h]);
+        if (g.h < h) segs.push([g0, g1, g.h, h]);
+        cur = g1;
+      }
+      if (cur < a1) segs.push([cur, a1, 0, h]);
+      for (const [s0, s1, y0, y1] of segs) {
+        const m = (s0 + s1) / 2, len = s1 - s0;
+        const [cx, cz, sx, sz] = axis === 'x' ? [m, fixed, len, T] : [fixed, m, T, len];
+        if (outer) B.walls.color(col).box(cx, CURB + y0, cz, sx, y1 - y0, sz, { uvW: 12, uvH: 12.8, top: false });
+        else B.props.color(col).box(cx, CURB + y0, cz, sx, y1 - y0, sz, { top: false });
+        if (y0 < 2) terrain.addBox(cx, cz, sx / 2, sz / 2, 0, 0, CURB + y1); // tall enough for the camera to pull in
+      }
+    };
+    // the shell: four outer walls, a ceiling and a roof slab, and the space counted as indoors
+    const shell = (sx0, sz0, sx1, sz1, h, col, roofCol, gaps) => {
+      wall('x', sz0 + T / 2, sx0, sx1, h, col, gaps.n || [], true); wall('x', sz1 - T / 2, sx0, sx1, h, col, gaps.s || [], true);
+      wall('z', sx0 + T / 2, sz0 + T, sz1 - T, h, col, gaps.w || [], true); wall('z', sx1 - T / 2, sz0 + T, sz1 - T, h, col, gaps.e || [], true);
+      B.flat.color(0xf1ede4).box((sx0 + sx1) / 2, CURB + h - 0.06, (sz0 + sz1) / 2, sx1 - sx0 - 0.1, 0.06, sz1 - sz0 - 0.1, { bottom: true, top: false, sides: false });
+      B.flat.color(roofCol).box((sx0 + sx1) / 2, CURB + h, (sz0 + sz1) / 2, sx1 - sx0 + 0.5, 0.4, sz1 - sz0 + 0.5);
+      terrain.sightBoxes.push({ x0: sx0, z0: sz0, x1: sx1, z1: sz1 }); terrain.cover.push({ x0: sx0, z0: sz0, x1: sx1, z1: sz1 });
+    };
+    const floor = (ax, az, bx, bz, col) => B.flat.color(col).flat(ax, az, bx, bz, CURB + 0.014, 1);
+    const rug = (x, z, sx, sz, col) => B.flat.color(col).flat(x - sx / 2, z - sz / 2, x + sx / 2, z + sz / 2, CURB + 0.024, 1);
+    // furniture: solid to walk and ride into (the collider is taller than the piece, so nobody climbs on the sofa)
+    const solid = (x, z, sx, sz) => terrain.addBox(x, z, sx / 2, sz / 2, 0, 0, CURB + 1.2);
+    const piece = (x, z, sx, sy, sz, col, y = 0) => B.props.color(col).box(x, CURB + y, z, sx, sy, sz);
+    const sofa = (x, z, w, face, col = 0x4c6a8a) => { // face: direction the seat looks, 'n' | 's' | 'e' | 'w'
+      const ns = face === 'n' || face === 's', d = 0.9, back = face === 'n' ? 1 : face === 's' ? -1 : face === 'w' ? 1 : -1;
+      const [sx, sz] = ns ? [w, d] : [d, w];
+      piece(x, z, sx, 0.45, sz, col);
+      if (ns) piece(x, z + back * 0.35, w, 0.9, 0.2, col); else piece(x + back * 0.35, z, 0.2, 0.9, w, col);
+      if (ns) { piece(x - w / 2 + 0.1, z, 0.2, 0.65, d, col); piece(x + w / 2 - 0.1, z, 0.2, 0.65, d, col); } else { piece(x, z - w / 2 + 0.1, d, 0.65, 0.2, col); piece(x, z + w / 2 - 0.1, d, 0.65, 0.2, col); }
+      solid(x, z, sx, sz);
+    };
+    const table = (x, z, sx, sz, h = 0.45, col = 0x8a6440) => { piece(x, z, sx, 0.06, sz, col, h - 0.06); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) piece(x + a * (sx / 2 - 0.08), z + b * (sz / 2 - 0.08), 0.07, h - 0.06, 0.07, 0x3b2c20); solid(x, z, sx, sz); };
+    const tv = (x, z, along, face) => { // a low unit with a screen on it, against a wall
+      const ns = face === 'n' || face === 's';
+      piece(x, z, ns ? along : 0.45, 0.5, ns ? 0.45 : along, 0x2b2c30);
+      piece(x, z, ns ? along * 0.8 : 0.06, along * 0.45, ns ? 0.06 : along * 0.8, 0x0d0e10, 0.55);
+      solid(x, z, ns ? along : 0.45, ns ? 0.45 : along);
+    };
+    const bed = (x, z, w, l, along, col = 0x7d93b8) => { // along: 'x' or 'z' (the length of the bed)
+      const [sx, sz] = along === 'x' ? [l, w] : [w, l];
+      piece(x, z, sx, 0.35, sz, 0x6b4f37); piece(x, z, sx - 0.06, 0.2, sz - 0.06, 0xf1f0ea, 0.35); piece(x, z + (along === 'z' ? 0 : 0), sx - 0.1, 0.06, sz - 0.1, col, 0.55);
+      if (along === 'z') piece(x, z - l / 2 + 0.25, w - 0.2, 0.15, 0.4, 0xffffff, 0.6); else piece(x - l / 2 + 0.25, z, 0.4, 0.15, w - 0.2, 0xffffff, 0.6);
+      solid(x, z, sx, sz);
+    };
+    const counter = (ax, az, bx, bz) => { piece((ax + bx) / 2, (az + bz) / 2, bx - ax, 0.9, bz - az, 0xe8e4dc); piece((ax + bx) / 2, (az + bz) / 2, bx - ax + 0.04, 0.05, bz - az + 0.04, 0x3a3d42, 0.9); solid((ax + bx) / 2, (az + bz) / 2, bx - ax, bz - az); };
+    const fridge = (x, z) => { piece(x, z, 0.8, 1.9, 0.75, 0xd9dcdf); solid(x, z, 0.8, 0.75); };
+    const plant = (x, z) => { piece(x, z, 0.4, 0.4, 0.4, 0x8a5a3a); B.props.color(0x3f8a3a).geom(new THREE.IcosahedronGeometry(0.42, 0), mat(x, CURB + 0.85, z)); solid(x, z, 0.5, 0.5); };
+    const shelf = (x, z, along, face) => { const ns = face === 'n' || face === 's'; piece(x, z, ns ? along : 0.4, 2, ns ? 0.4 : along, 0x6b4f37); for (const y of [0.5, 1, 1.5]) piece(x, z, ns ? along - 0.1 : 0.42, 0.04, ns ? 0.42 : along - 0.1, 0x8a6a4a, y); solid(x, z, ns ? along : 0.4, ns ? 0.4 : along); };
+    const toolbench = (x, z, along) => { piece(x, z, along, 0.95, 0.7, 0x7a5a3a); piece(x, z, along, 1.1, 0.12, 0x5a5f66, 0.95); solid(x, z, along, 0.7); };
+    const lights = [];
+    const ceilLight = (x, z, h) => lights.push([x, CURB + h - 0.12, z]);
+    // the rolling door: animated by main.js, rolls up as you arrive
+    const rollDoor = (x, z, w, h) => {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.14), new THREE.MeshLambertMaterial({ map: canvasTexture(128, (ctx, sz) => { ctx.fillStyle = '#d7d9dc'; ctx.fillRect(0, 0, sz, sz); ctx.fillStyle = '#a8acb2'; for (let y = 0; y < sz; y += 16) ctx.fillRect(0, y, sz, 3); }) }));
+      door.material.map.repeat.set(1, 3);
+      door.position.set(x, CURB + h / 2, z); door.castShadow = true; group.add(door);
+      return { door, doorY: CURB + h / 2, doorH: h, doorX: x, doorZ: z };
+    };
     const marker = (x, z) => {
       const g = new THREE.Group(); g.position.set(x, CURB + 0.03, z);
       const ring = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb36bff, transparent: true, opacity: 0.9, depthWrite: false }));
@@ -746,56 +813,116 @@ export function buildCity(terrain, { seed = 7, quality = 2 } = {}) {
       return g;
     };
     spots.homes = []; spots.pois = spots.pois || [];
-    const addHome = (id, name, x, z, view) => {
-      spots.homes.push({ id, name, x, z, r: 2.9, yaw: Math.PI, view, marker: marker(x, z) });
-      spots.pois.push({ x, z, color: '#b36bff', letter: 'H', name });
+    const addHome = (h) => {
+      spots.homes.push({ r: 2.9, yaw: Math.PI, ...h, marker: marker(h.x, h.z) });
+      spots.pois.push({ x: h.x, z: h.z, color: '#b36bff', letter: 'H', name: h.name });
     };
     // a private lane across the block, from the street on the west to the coast road
     drive(ix0, 302, ix1, 307);
     kicker(ix0 + 7, 304.5, 1, 0, 3, 0.9, 1.3);
 
-    // ---- apartment: a six-storey block with balconies and a garage entrance on the street side
-    const ax0 = ix0 + 2, ax1 = ix0 + 26, az0 = iz0 + 8, az1 = iz0 + 24, amx = (ax0 + ax1) / 2;
-    building(ax0, az0, ax1, az1, 21, 0xd9cdb6, { band: 0x6d5a4a, roof: 0x3d4046 });
-    for (let k = 1; k < 6; k++) for (const bx of [-7, 7]) {
-      B.flat.color(0xece6d8).box(amx + bx, CURB + 3.4 * k + 0.4, az0 - 0.6, 5, 0.2, 1.2);
-      B.flat.color(0x3b3f46).box(amx + bx, CURB + 3.4 * k + 0.6, az0 - 1.15, 5, 0.9, 0.06);
+    // ---- apartment: ground-floor flat with its own garage, five storeys of flats above
+    {
+      const ax0 = ix0 + 2, ax1 = ix0 + 26, az0 = iz0 + 7, az1 = iz0 + 24, H = 4.2, gx = ax0 + 10, gmx = (ax0 + gx) / 2;
+      shell(ax0, az0, ax1, az1, H, 0xd9cdb6, 0x6d5a4a, { n: [{ at: gmx, w: 6, h: 3.1 }, { at: ax1 - 5, w: 1.4, h: 2.3 }] });
+      wall('z', gx, az0 + T, az1 - T, H, 0xe9e4da, [{ at: az1 - 3, w: 1.4, h: 2.3 }]);           // garage | flat
+      wall('x', az0 + 10, gx + T / 2, ax1 - T, H, 0xe9e4da, [{ at: gx + 4, w: 1.4, h: 2.3 }]);  // living | bedroom
+      // the five storeys above: walls and windows only
+      const up = B.walls.color(0xd9cdb6);
+      up.box((ax0 + ax1) / 2, CURB + H + 0.4, (az0 + az1) / 2, ax1 - ax0, 16.4, az1 - az0, { uvW: 12, uvH: 12.8, top: false });
+      B.flat.color(0x3d4046).box((ax0 + ax1) / 2, CURB + H + 16.8, (az0 + az1) / 2, ax1 - ax0 + 0.4, 0.6, az1 - az0 + 0.4);
+      for (let k = 2; k < 6; k++) for (const bx of [-7, 7]) {
+        B.flat.color(0xece6d8).box((ax0 + ax1) / 2 + bx, CURB + 3.4 * k + 0.4, az0 - 0.6, 5, 0.2, 1.2);
+        B.flat.color(0x3b3f46).box((ax0 + ax1) / 2 + bx, CURB + 3.4 * k + 0.6, az0 - 1.15, 5, 0.9, 0.06);
+      }
+      terrain.sightBoxes.push({ x0: ax0, z0: az0, x1: ax1, z1: az1 });
+      // garage
+      floor(ax0 + T, az0 + T, gx, az1 - T, 0x8f949c);
+      toolbench(ax0 + 1.2, az1 - 3, 1.6); ceilLight(gmx, az0 + 8, H);
+      // living room with a kitchen along the back wall, bedroom at the back
+      floor(gx, az0 + T, ax1 - T, az0 + 10, 0xb08a62); floor(gx, az0 + 10, ax1 - T, az1 - T, 0x9a8f86);
+      sofa(gx + 6, az0 + 4.2, 3, 'n'); rug(gx + 6, az0 + 3, 3.4, 2.4, 0xc9b48a); table(gx + 6, az0 + 2.8, 1.4, 0.7);
+      tv(gx + 6, az0 + 0.8, 2, 's'); counter(ax1 - 4.3, az0 + 8.9, ax1 - T, az0 + 9.6); fridge(ax1 - 0.75, az0 + 7.6); plant(gx + 1, az0 + 1);
+      bed(ax1 - 3, az1 - 3.5, 1.8, 2.1, 'x'); shelf(gx + 0.6, az1 - 5, 1.8, 'e');
+      ceilLight(gx + 6, az0 + 5, H); ceilLight(ax1 - 4, az1 - 3.5, H);
+      const d = rollDoor(gmx, az0 + T / 2, 6, 3.1);
+      addHome({ id: 'apt', name: 'Seaview Apartment', x: gmx, z: az0 + 8, view: { x: (ax0 + ax1) / 2, y: CURB + 6, z: (az0 + az1) / 2 },
+        inside: [{ x0: ax0 + T, z0: az0 + T, x1: ax1 - T, z1: az1 - T }], slots: [[ax0 + 3, az1 - 2.6], [gx - 3, az1 - 2.6]], ...d });
+      drive(gmx - 3.5, iz0, gmx + 3.5, az0);
+      hedge(ax1 + 3, iz0, ax1 + 4, iz0 + 24);
     }
-    door(amx, az0 - 0.05, 6, 2.8, 0x2c3036);
-    drive(amx - 3.5, iz0, amx + 3.5, az0);
-    addHome('apt', 'Seaview Apartment', amx, az0 - 4.2, { x: amx, y: CURB + 6, z: (az0 + az1) / 2 });
-    hedge(ax1 + 3, iz0, ax1 + 4, iz0 + 24);
 
-    // ---- house: a family house with a pitched roof and its own garage and driveway
-    const hx0 = ix0 + 33, hx1 = ix0 + 49, hz0 = iz0 + 10, hz1 = iz0 + 22, gx1 = hx1 + 10, roofY = CURB + 6 + 0.7, ridge = roofY + 3, hzm = (hz0 + hz1) / 2;
-    building(hx0, hz0, hx1, hz1, 6, 0xe9dcc2, { band: 0xb7a587, roof: 0x8a3b2a });
-    const rf = B.flat.color(0x8a3b2a);
-    rf.quad(hx0 - 0.5, roofY, hz0 - 0.6, hx1 + 0.5, roofY, hz0 - 0.6, hx1 + 0.5, ridge, hzm, hx0 - 0.5, ridge, hzm);
-    rf.quad(hx1 + 0.5, roofY, hz1 + 0.6, hx0 - 0.5, roofY, hz1 + 0.6, hx0 - 0.5, ridge, hzm, hx1 + 0.5, ridge, hzm);
-    B.flat.color(0xe9dcc2).quad(hx0, roofY, hz1, hx0, roofY, hz0, hx0, ridge, hzm, hx0, ridge, hzm).quad(hx1, roofY, hz0, hx1, roofY, hz1, hx1, ridge, hzm, hx1, ridge, hzm);
-    B.flat.color(0x6b4a33).box(hx0 + 4, CURB, hz0 - 0.05, 1.3, 2.3, 0.14); // front door
-    building(hx1, hz0, gx1, hz1, 4, 0xddd0b5, { band: 0xb7a587, roof: 0x55585e });
-    door((hx1 + gx1) / 2, hz0 - 0.05, 7, 2.8);
-    drive(hx1 + 1, iz0, gx1 - 1, hz0);
-    addHome('house', 'Corner House', (hx1 + gx1) / 2, hz0 - 4.2, { x: hx1, y: CURB + 3, z: hzm });
-    hedge(hx0 - 2, iz0, hx1, iz0 + 1); hedge(gx1 + 1, iz0, ix1, iz0 + 1);
-    tree(hx0 + 2, iz0 + 4); tree(hx0 + 12, iz0 + 4);
+    // ---- house: pitched roof, garage on the end, living room at the front, kitchen and bedroom behind
+    {
+      const hx0 = ix0 + 31, hx1 = ix1 - 2, hz0 = iz0 + 8, hz1 = iz0 + 24, H = 4.2, gx = hx1 - 11, gmx = (gx + hx1) / 2, hzm = (hz0 + hz1) / 2;
+      shell(hx0, hz0, hx1, hz1, H, 0xe9dcc2, 0x55585e, { n: [{ at: gmx, w: 7, h: 3.2 }, { at: hx0 + 5, w: 1.4, h: 2.3 }] });
+      const roofY = CURB + H + 0.4, ridge = roofY + 3;
+      const rf = B.flat.color(0x8a3b2a);
+      rf.quad(hx0 - 0.5, roofY, hz0 - 0.6, hx1 + 0.5, roofY, hz0 - 0.6, hx1 + 0.5, ridge, hzm, hx0 - 0.5, ridge, hzm);
+      rf.quad(hx1 + 0.5, roofY, hz1 + 0.6, hx0 - 0.5, roofY, hz1 + 0.6, hx0 - 0.5, ridge, hzm, hx1 + 0.5, ridge, hzm);
+      B.flat.color(0xe9dcc2).quad(hx0, roofY, hz1, hx0, roofY, hz0, hx0, ridge, hzm, hx0, ridge, hzm).quad(hx1, roofY, hz0, hx1, roofY, hz1, hx1, ridge, hzm, hx1, ridge, hzm);
+      B.flat.color(0x6b4a33).box(hx0 + 5, CURB, hz0 - 0.05, 1.4, 2.3, 0.08); // front door, held open
+      wall('z', gx, hz0 + T, hz1 - T, H, 0xeee7da, [{ at: hz1 - 3, w: 1.4, h: 2.3 }]);              // house | garage
+      wall('x', hzm, hx0 + T, gx - T / 2, H, 0xeee7da, [{ at: hx0 + 4, w: 1.4, h: 2.3 }, { at: gx - 4, w: 1.4, h: 2.3 }]); // front rooms | back rooms
+      wall('z', hx0 + 10, hzm + T / 2, hz1 - T, H, 0xeee7da);                                        // kitchen | bedroom
+      floor(gx, hz0 + T, hx1 - T, hz1 - T, 0x8f949c); toolbench(hx1 - 1.2, hz1 - 3.5, 1.6); B.marks.color(0xffd21f).flat(gmx - 2.5, hz0 + 3, gmx + 2.5, hz0 + 3.15, CURB + 0.03);
+      floor(hx0 + T, hz0 + T, gx, hzm, 0xa8825a); floor(hx0 + T, hzm, hx0 + 10, hz1 - T, 0xd8d4cc); floor(hx0 + 10, hzm, gx, hz1 - T, 0x8f7f9a);
+      sofa(hx0 + 10, hz0 + 5.2, 3.2, 'n', 0x8a5a4a); rug(hx0 + 10, hz0 + 3.8, 3.6, 2.6, 0xd8c8a0); table(hx0 + 10, hz0 + 3.6, 1.4, 0.7); tv(hx0 + 10, hz0 + 0.8, 2.2, 's');
+      plant(gx - 1, hz0 + 1); shelf(hx0 + 0.6, hz0 + 4, 2, 'e');
+      counter(hx0 + T, hz1 - 1, hx0 + 7, hz1 - T); counter(hx0 + T, hzm + 1.5, hx0 + 0.9, hz1 - 1); fridge(hx0 + 8.6, hz1 - 0.75); table(hx0 + 5, hzm + 3.5, 1.6, 0.9, 0.75);
+      bed(gx - 3, hz1 - 3.2, 1.8, 2.1, 'x'); plant(hx0 + 11, hz1 - 1);
+      ceilLight(gmx, hzm, H); ceilLight(hx0 + 10, hz0 + 4, H); ceilLight(hx0 + 5, hzm + 4, H); ceilLight(gx - 4, hzm + 4, H);
+      const d = rollDoor(gmx, hz0 + T / 2, 7, 3.2);
+      addHome({ id: 'house', name: 'Corner House', x: gmx, z: hz0 + 7.5, view: { x: hx0 + 14, y: CURB + 3, z: hzm },
+        inside: [{ x0: hx0 + T, z0: hz0 + T, x1: hx1 - T, z1: hz1 - T }], slots: [[gx + 2.5, hz1 - 2.6], [hx1 - 2.5, hz1 - 7.5]], ...d });
+      drive(gx + 1, iz0, hx1 - 1, hz0);
+      hedge(hx0, iz0, gx - 1, iz0 + 1);
+      tree(hx0 + 2, iz0 + 4); tree(hx0 + 14, iz0 + 4);
+    }
 
-    // ---- mansion: two storeys, a pool out front and a double garage at the end
-    const mx0 = ix0 + 16, mx1 = ix0 + 50, mz0 = iz0 + 42, mz1 = iz0 + 60, mgx1 = mx1 + 12, mzm = (mz0 + mz1) / 2;
-    building(mx0, mz0, mx1, mz1, 8, 0xf3f0e8, { band: 0xd8d2c4, roof: 0x3a3d42 });
-    building(mx0 + 5, mz0 + 3, mx1 - 5, mz1 - 3, 4.5, 0xf3f0e8, { base: CURB + 8.7, band: 0xd8d2c4, roof: 0x3a3d42 });
-    for (const cx of [mx0 + 8, (mx0 + mx1) / 2, mx1 - 8]) B.flat.color(0xffffff).box(cx, CURB, mz0 - 1.6, 0.6, 8, 0.6); // porch columns
-    B.flat.color(0xd8d2c4).box((mx0 + mx1) / 2, CURB + 8, mz0 - 1.6, mx1 - mx0 - 10, 0.4, 3.4);
-    building(mx1, mz0 + 3, mgx1, mz1, 4.4, 0xe9e5db, { band: 0xd8d2c4, roof: 0x55585e });
-    door((mx1 + mgx1) / 2, mz0 + 2.95, 9, 3);
-    drive(mx1 + 1, 307, mgx1 - 1, mz0 + 3);
-    addHome('mansion', 'Ocean Mansion', (mx1 + mgx1) / 2, mz0 - 2, { x: (mx0 + mgx1) / 2, y: CURB + 5, z: mzm });
-    // the pool: water inside a low stone edge
-    const px0 = mx0 + 4, px1 = mx0 + 22, pz0 = 310, pz1 = mz0 - 4.5;
-    B.flat.color(0x2e9ad6).box((px0 + px1) / 2, CURB, (pz0 + pz1) / 2, px1 - px0, 0.04, pz1 - pz0);
-    for (const [a, b, c, d] of [[px0 - 0.6, pz0 - 0.6, px1 + 0.6, pz0], [px0 - 0.6, pz1, px1 + 0.6, pz1 + 0.6], [px0 - 0.6, pz0, px0, pz1], [px1, pz0, px1 + 0.6, pz1]]) crate((a + c) / 2, (b + d) / 2, c - a, 0.35, d - b, 0xd9d3c2, 0, CURB, 0xe6e0cf);
-    for (const tx of [ix0 + 3, ix0 + 9]) tree(tx, iz1 - 3); tree(ix1 - 3, iz1 - 3); tree(ix0 + 3, 312);
+    // ---- mansion: a big ground floor, a second storey above, a pool out front and a double garage
+    {
+      const mx0 = ix0 + 8, mx1 = ix1 - 2, mz0 = iz0 + 40, mz1 = iz1 - 2, H = 4.6, gx = mx1 - 14, gmx = (gx + mx1) / 2, mzm = mz0 + 11, fx = (mx0 + gx) / 2;
+      shell(mx0, mz0, mx1, mz1, H, 0xf3f0e8, 0xd8d2c4, { n: [{ at: gmx, w: 9, h: 3.4 }, { at: fx, w: 2, h: 2.8 }] });
+      // the second storey (walls and windows only)
+      B.walls.color(0xf3f0e8).box(fx, CURB + H + 0.4, (mz0 + mz1) / 2 + 1, gx - mx0 - 10, 4.2, mz1 - mz0 - 6, { uvW: 12, uvH: 12.8, top: false });
+      B.flat.color(0x3a3d42).box(fx, CURB + H + 4.6, (mz0 + mz1) / 2 + 1, gx - mx0 - 9.6, 0.5, mz1 - mz0 - 5.6);
+      for (const cx of [fx - 9, fx - 3, fx + 3, fx + 9]) B.flat.color(0xffffff).box(cx, CURB, mz0 - 2.4, 0.6, H, 0.6); // porch columns
+      B.flat.color(0xd8d2c4).box(fx, CURB + H, mz0 - 1.4, 22, 0.35, 3);
+      wall('z', gx, mz0 + T, mz1 - T, H, 0xf6f3ec, [{ at: mz1 - 3, w: 1.6, h: 2.5 }]);                    // house | garage
+      wall('x', mzm, mx0 + T, gx - T / 2, H, 0xf6f3ec, [{ at: mx0 + 6, w: 1.6, h: 2.5 }, { at: fx + 6, w: 1.6, h: 2.5 }]); // front | back
+      wall('z', mx0 + 14, mz0 + T, mzm - T / 2, H, 0xf6f3ec, [{ at: mz0 + 6, w: 1.6, h: 2.5 }]);           // kitchen | great room
+      wall('z', fx + 1, mzm + T / 2, mz1 - T, H, 0xf6f3ec, [{ at: mz1 - 4, w: 1.6, h: 2.5 }]);              // bedroom | cinema
+      // garage: polished floor, room for the collection
+      floor(gx, mz0 + T, mx1 - T, mz1 - T, 0x9aa0a8); toolbench(mx1 - 1.2, mz0 + 5, 1.8); toolbench(mx1 - 1.2, mz0 + 9, 1.8);
+      B.marks.color(0xb36bff).flat(gx + 1, mz0 + 2.8, mx1 - 1, mz0 + 2.95, CURB + 0.03);
+      // kitchen
+      floor(mx0 + T, mz0 + T, mx0 + 14, mzm, 0xdcd8d0);
+      counter(mx0 + T, mz0 + 7.5, mx0 + 0.95, mzm - 0.5); counter(mx0 + 3, mz0 + 4.5, mx0 + 8, mz0 + 5.6); fridge(mx0 + 1, mz0 + 6.6); table(mx0 + 9.5, mz0 + 7.8, 2.4, 1.1, 0.75);
+      // great room: sofas round a big screen, a rug, plants
+      floor(mx0 + 14, mz0 + T, gx, mzm, 0xb48a5c);
+      tv(fx + 2, mzm - 0.6, 3, 'n'); sofa(fx + 2, mz0 + 4, 4, 's', 0xece6d8); sofa(fx - 2.6, mz0 + 6.8, 2.6, 'e', 0xece6d8); rug(fx + 2, mz0 + 6.8, 5, 3.6, 0x6a7fa0); table(fx + 2, mz0 + 6.8, 1.8, 0.9);
+      plant(mx0 + 15, mz0 + 1); plant(gx - 1, mz0 + 1); shelf(gx - 0.6, mz0 + 6, 2.4, 'w');
+      // bedroom and cinema at the back
+      floor(mx0 + T, mzm, fx + 1, mz1 - T, 0x8f7f9a); floor(fx + 1, mzm, gx, mz1 - T, 0x3a3348);
+      bed(mx0 + 5, mz1 - 3.4, 2.2, 2.3, 'z', 0xb84a5a); shelf(mx0 + 0.6, mzm + 3, 2, 'e'); plant(fx - 0.5, mz1 - 1);
+      tv(fx + 7, mz1 - 0.6, 3.6, 'n'); sofa(fx + 7, mzm + 3.4, 4.2, 's', 0x6a1f2a); sofa(fx + 7, mzm + 5.8, 4.2, 's', 0x6a1f2a);
+      for (const [x, z] of [[gmx, mzm], [mx0 + 7, mz0 + 5], [fx + 2, mz0 + 5.5], [mx0 + 6, mzm + 5], [fx + 7, mzm + 5]]) ceilLight(x, z, H);
+      const d = rollDoor(gmx, mz0 + T / 2, 9, 3.4);
+      addHome({ id: 'mansion', name: 'Ocean Mansion', x: gmx, z: mz0 + 7.5, view: { x: (mx0 + mx1) / 2, y: CURB + 5, z: mzm },
+        inside: [{ x0: mx0 + T, z0: mz0 + T, x1: mx1 - T, z1: mz1 - T }],
+        slots: [[gx + 2.5, mz1 - 2.6], [gmx, mz1 - 2.6], [mx1 - 2.5, mz1 - 2.6], [gx + 2.5, mz1 - 7.5]], ...d });
+      drive(gx + 1, 307, mx1 - 1, mz0);
+      // the pool: water inside a low stone edge
+      const px0 = mx0 + 2, px1 = mx0 + 20, pz0 = 309.5, pz1 = mz0 - 4;
+      B.flat.color(0x2e9ad6).box((px0 + px1) / 2, CURB, (pz0 + pz1) / 2, px1 - px0, 0.04, pz1 - pz0);
+      for (const [a, b, c, e] of [[px0 - 0.6, pz0 - 0.6, px1 + 0.6, pz0], [px0 - 0.6, pz1, px1 + 0.6, pz1 + 0.6], [px0 - 0.6, pz0, px0, pz1], [px1, pz0, px1 + 0.6, pz1]]) crate((a + c) / 2, (b + e) / 2, c - a, 0.35, e - b, 0xd9d3c2, 0, CURB, 0xe6e0cf);
+      tree(ix0 + 3, iz1 - 3); tree(ix0 + 3, 312);
+    }
+    // ceiling lights: glowing panels (the light itself is one lamp main.js moves to the home you're in)
+    const lm = new THREE.MeshBasicMaterial({ color: 0xfff1d6 });
+    for (const [x, y, z] of lights) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.5), lm); m.position.set(x, y, z); group.add(m); }
+    spots.homeLamp = new THREE.PointLight(0xffe6c4, 0, 22, 1.4); spots.homeLamp.position.set(0, -50, 0); group.add(spots.homeLamp);
   }
 
   const kinds = { E: estate, L: lowrise, M: midrise, K: park, D: dirtPark, S: skatePlaza, R: skatePark, P: parking, C: construction, V: civic, H: home };

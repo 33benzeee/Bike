@@ -519,7 +519,7 @@ export class Menus {
       <span><kbd>B</kbd></span><span>Burnout mode on / off — then hold throttle to light up the rear tyre, steer to spin donuts (motor bikes only)</span>
       <span><kbd>C</kbd></span><span>Change camera</span>
       <span><kbd>R</kbd></span><span>Riding: reset to the road. After a crash: get up right away, then <kbd>R</kbd> again brings your bike to you</span>
-      <span><kbd>F</kbd></span><span>Get on the bike when you're standing next to it</span>
+      <span><kbd>F</kbd></span><span>Get on the bike when you're standing next to it. Stopped inside one of the homes: get off and walk round</span>
       <span><kbd>G</kbd></span><span>Garage: every bike you own — pick one and it spawns right where you are</span>
       <span><kbd>N</kbd></span><span>Open the full map — click it to drop waypoints (or click the minimap)</span>
       <span><kbd>P</kbd> <kbd>M</kbd> <kbd>T</kbd></span><span>Pause, mute, time of day</span>

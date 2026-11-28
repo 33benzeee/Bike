@@ -45,7 +45,7 @@ they go away. Everything can be overridden in **Settings**.
 | Burnout mode on/off (motor bikes): then hold throttle, steer to spin | `B` | BURNOUT | — |
 | Camera (chase, far, first person, handlebar) | `C` | CAM | RB |
 | Reset to the road (riding) / bring the bike to you (on foot) | `R` | RESET / CALL BIKE | Back |
-| Get on the bike when standing next to it | `F` | GET ON | — |
+| Get on the bike when standing next to it · get off inside a home | `F` | GET ON / GET OFF | — |
 | Garage: spawn any bike you own where you are | `G` | II → GARAGE | Start → GARAGE |
 | Full map and waypoints | `N` | tap the minimap | — |
 | Pause, mute, time of day | `P`, `M`, `T` | II | Start |
@@ -90,10 +90,14 @@ wall? Hold brake to paddle backwards.
   traffic, cops, jobs or shops out there. Landings are judged against the slope you land on.
 - **Homes** — on the city map, the estate on the corner by the sea has three homes for sale:
   the Seaview Apartment ($150,000), the Corner House ($300,000) and the Ocean Mansion
-  ($500,000). Ride into the purple marker at a garage to view or buy it. A home you own is a
-  safe spot: ride in while the cops are after you and they lose you (no escape reward for
-  hiding). Inside you can sleep till morning or night, swap to any bike you own, and choose it
-  as the place you respawn.
+  ($500,000). They're real buildings you go inside: the garage door rolls up as you arrive,
+  you ride in, and the purple marker inside opens the home screen to view or buy. A home you
+  own is a safe spot: ride in while the cops are after you and they lose you (no escape reward
+  for hiding). From the home screen you can sleep till morning or night, swap to any bike you
+  own, and choose it as the place you respawn. Your other bikes are parked in the garage. Stop
+  anywhere inside and press `F` to get off and walk through the rooms (living room, kitchen,
+  bedroom; the mansion adds a great room and a home cinema), then `F` by the bike to ride on.
+  Rooms are on the ground floor; the storeys above are only walls and windows.
 - **Cops** — patrols notice wheelies, speeding and e-motos. Five heat levels escalate from
   one cruiser to backup, roadblocks, bike cops that follow you through alleys, and a
   helicopter. Break line of sight and stay hidden to escape for a payout. Dawdle or walk
