@@ -88,6 +88,12 @@ wall? Hold brake to paddle backwards.
   for motor bikes), and the *Ridge Trail*: a fire road up a long hill and a singletrack back
   down with rollers, tables, a wooden drop and doubles, ending in a dirt jump line. No
   traffic, cops, jobs or shops out there. Landings are judged against the slope you land on.
+- **Homes** — on the city map, the estate on the corner by the sea has three homes for sale:
+  the Seaview Apartment ($150,000), the Corner House ($300,000) and the Ocean Mansion
+  ($500,000). Ride into the purple marker at a garage to view or buy it. A home you own is a
+  safe spot: ride in while the cops are after you and they lose you (no escape reward for
+  hiding). Inside you can sleep till morning or night, swap to any bike you own, and choose it
+  as the place you respawn.
 - **Cops** — patrols notice wheelies, speeding and e-motos. Five heat levels escalate from
   one cruiser to backup, roadblocks, bike cops that follow you through alleys, and a
   helicopter. Break line of sight and stay hidden to escape for a payout. Dawdle or walk

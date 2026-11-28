@@ -452,8 +452,11 @@ export class Cops {
     }
     this.heli = null;
     this.units.sirens = false;
-    if (escaped) { if (this.onEscape) this.onEscape(heat); } else if (this.onBusted) this.onBusted(heat, !!tackled);
+    if (escaped) { if (this.onEscape) this.onEscape(heat, !!this._home); } else if (this.onBusted) this.onBusted(heat, !!tackled);
   }
+
+  // You rode into a home you own: they lose you (no reward for hiding, though)
+  loseAtHome() { if (!this.wanted) return; this._home = true; this._endChase(true); this._home = false; }
 
   // No police at all (the desert map)
   disable() { this.off = true; for (const u of [...this.units]) this._remove(u); this.units.length = 0; }

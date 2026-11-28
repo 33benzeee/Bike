@@ -1,4 +1,4 @@
-// Title, pause, garage (bikes you own), dealership, customs, settings, challenges and controls screens.
+// Title, pause, garage (bikes you own), dealership, customs, homes, settings, challenges and controls screens.
 import { BIKES, BIKE_BY_ID, MODS, MOD_BY_ID, SUSP_TUNES, PAINT_PARTS, WRAPS, LED_MODES, FLAGS, PRICES, effectiveSpec, statBars, perfStats, modFits, modName, modInfo, modPrice, modState, lookOf, newEntry } from '../bikes.js';
 import { CHALLENGES } from '../progress.js';
 import { HELMETS, RARITY, CASE_PRICE, DUPLICATE_REFUND, HELMET_MODEL_CREDIT } from '../helmets.js';
@@ -7,6 +7,7 @@ import { GLB_BIKES } from '../bikeGlb.js';
 import { TIMES } from '../world/sky.js';
 import { CAM_MODES } from '../camera.js';
 import { DEVICE_LABEL } from '../device.js';
+import { HOMES, HOME_BY_ID } from '../homes.js';
 import { money } from './hud.js';
 
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
@@ -73,7 +74,7 @@ export class Menus {
       case 'map': au.ui(); g.applySetting('map', g.desert ? 'city' : 'desert'); break;
       case 'resume': au.ui(); g.resume(); break;
       case 'go': au.ui(); this.show(v); break;
-      case 'back': au.ui(); if (this.current === 'dealer' || this.current === 'customs') g.closeShop(); else this.show(this.parent); break;
+      case 'back': au.ui(); if (this.current === 'dealer' || this.current === 'customs') g.closeShop(); else if (this.current === 'home') g.closeHome(); else this.show(this.parent); break;
       case 'quit': au.ui(); g.toTitle(); break;
       case 'abandon': au.ui(); g.jobs.abandon(); g.resume(); break;
       case 'sel': au.ui(); this.sel = v; if (!s.owns(v)) this.gtab = 'bike'; this.refresh(); break;
@@ -86,6 +87,11 @@ export class Menus {
         break;
       }
       case 'gtab': au.ui(); this.gtab = v; this.refresh(); break;
+      case 'hsel': au.ui(); this.homeSel = v; this.refresh(); break;
+      case 'buyhome': if (g.buyHome(v)) au.bank(true); else au.deny(); this.refresh(); break;
+      case 'sleep': au.ui(); g.sleep(v); g.hud.camName(v === 'night' ? 'Slept till nightfall' : 'Slept till morning'); this.refresh(); break;
+      case 'hspawn': au.ui(); g.setHomeSpawn(v); this.refresh(); break;
+      case 'hride': if (g.spawnBike(v)) au.bank(false); else au.deny(); this.refresh(); break;
       case 'helm': au.ui(); this.helmSel = v; g.equipHelmet(v); this.refresh(); break;
       case 'case': {
         if (this._spinning) break;
@@ -299,6 +305,37 @@ export class Menus {
         ${l.wrap && (all || tt === 'frame' || tt === 'plastics') ? '<div class="mi">The wrap covers frame and plastics paint. Remove the wrap to see it.</div>' : ''}`;
     }
     return `<div class="sec">Paint</div><div class="chips">${paintChips}</div><div class="sec">Extras</div><div class="chips">${extraChips}</div>${body}`;
+  }
+
+  // ---- homes on the estate: buy one, or chill in the one you rode into
+  _home() {
+    const g = this.game, s = g.save, d = s.data, here = g.home, sel = HOME_BY_ID[this.homeSel] || HOME_BY_ID[here.id];
+    const owns = (id) => !!d.homes[id], inside = owns(here.id) && sel.id === here.id;
+    const list = HOMES.map((h) => `<button class="bike ${h.id === sel.id ? 'sel' : ''} ${owns(h.id) ? '' : 'locked'}" data-a="hsel" data-v="${h.id}">
+        <div class="n">${h.name}</div><div class="p">${h.id === here.id ? 'YOU ARE HERE · ' : ''}${owns(h.id) ? 'OWNED' : money(h.price)}</div></button>`).join('');
+    const spawnBtn = owns(sel.id) ? `<button class="mbtn ${d.homeSpawn === sel.id ? 'off' : ''}" data-a="hspawn" data-v="${sel.id}">${d.homeSpawn === sel.id ? 'YOU RESPAWN HERE · TAP TO STOP' : 'RESPAWN HERE'}</button>` : '';
+    let body;
+    if (!owns(sel.id)) body = `<button class="cta" data-a="buyhome" data-v="${sel.id}" ${d.cash < sel.price ? 'disabled' : ''}>${d.cash < sel.price ? `NEED ${money(sel.price - d.cash)} MORE` : `BUY — ${money(sel.price)}`}</button>`;
+    else if (!inside) body = `${spawnBtn}<div class="mi">You own this one. Ride into the purple marker at its garage to go inside.</div>`;
+    else {
+      const bikes = BIKES.filter((b) => s.owns(b.id)).map((b) => `<button class="mbtn ${d.bike === b.id ? 'off' : ''}" data-a="hride" data-v="${b.id}" ${d.bike === b.id ? 'disabled' : ''}>${d.bike === b.id ? `${b.name} · RIDING` : b.name}</button>`).join('');
+      body = `<div class="mi">${d.settings.time === 'cycle' ? `It's ${g.weather.clock}.` : ''} Kick back as long as you like.</div>
+        <button class="cta" data-a="sleep" data-v="morning">SLEEP TILL MORNING</button>
+        <button class="cta ghost" data-a="sleep" data-v="night">SLEEP TILL NIGHT</button>
+        ${spawnBtn}
+        <div class="brand" style="margin-top:8px">IN THE GARAGE</div><div class="hbikes">${bikes}</div>`;
+    }
+    const note = g.homeLost && sel.id === here.id ? '<div class="mi"><b>The cops lost you.</b> Lay low here as long as you like.</div>' : '';
+    return `<div class="screen" id="garage">
+      <div class="head"><button class="back" data-a="back">LEAVE</button><div class="h1">${owns(here.id) ? 'HOME' : 'FOR SALE'}</div><div class="cash">${money(d.cash)}</div></div>
+      <div class="body">
+        <div class="bikes scroll">${list}</div>
+        <div class="detail">
+          <div><div class="brand">The Estate · by the sea</div><div class="name">${sel.name}</div></div>
+          <div class="scroll gbody"><div class="blurb">${sel.blurb}</div>${note}${body}
+          <div class="mi">Every home's garage is a safe spot for its owner: ride in while the cops are after you and they lose you.</div></div>
+        </div>
+      </div></div>`;
   }
 
   // ---- dealership: browse, buy and pick your ride

@@ -23,6 +23,7 @@ import { Jobs } from './jobs.js';
 import { loadBikeModels, applyGlb, drawScreen } from './bikeGlb.js';
 import { HELMET_BY_ID, CASE_PRICE, DUPLICATE_REFUND, rollCase, applyHelmet, animateHelmet, buildHelmet, loadHelmetModel, upgradeHelmet } from './helmets.js';
 import { Menus } from './ui/menus.js';
+import { HOME_BY_ID } from './homes.js';
 import { TouchControls } from './ui/touch.js';
 
 const QUALITY = {
@@ -97,7 +98,7 @@ class Game {
     this.engineOn = false; this.kickT = 0; this.kicks = 0; this.kickHeld = false; this.kickHint = false;
     this._v = new THREE.Vector3();
 
-    this.waypoints = []; this.shop = null; this.shopLock = null;
+    this.waypoints = []; this.shop = null; this.shopLock = null; this.home = null; this.homeLock = null;
     this.beacons = [];
     for (let i = 0; i < 6; i++) {
       const b = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 90, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
@@ -153,7 +154,8 @@ class Game {
     cops.onWanted = () => { hud.banner('WANTED', HEAT_NOTE[1], 'red', 2.2); audio.wanted(); };
     cops.onHeat = (h) => { hud.banner(`HEAT ${h}`, HEAT_NOTE[h], 'red', 2.4); audio.wanted(); };
     cops.onOfficer = () => { hud.popup('OFFICER ON FOOT — MOVE!', 0); audio.wanted(); };
-    cops.onEscape = (h) => {
+    cops.onEscape = (h, home) => {
+      if (home) { hud.banner('SAFE AT HOME', 'The cops lost you', 'grn', 3); audio.escaped(); return; }
       const r = HEAT_REWARD[h];
       save.earn(r); save.stat('escape', h);
       hud.banner('ESCAPED', `Heat ${h} · +${money(r)}`, 'grn', 3); audio.escaped();
@@ -213,7 +215,7 @@ class Game {
     this.model = buildBike(spec, this.lookFor(id));
     this.scene.add(this.model.group); this.model.group.add(this.rider.group);
     this.phys.setSpec(spec);
-    const h = this.city.spots.home;
+    const h = this._spawnSpot();
     if (keepPos) this.phys.reset(x, z, yaw); else this.phys.reset(h.x, h.z, h.yaw);
     this.rig.snap = true; this.safe.length = 0;
     this.burnout = false;
@@ -536,7 +538,7 @@ class Game {
   wipeSave() { this.save.reset(); location.reload(); }
 
   respawn(home, quiet) {
-    const p = this.phys, h = this.city.spots.home;
+    const p = this.phys, h = this._spawnSpot();
     if (this.cut) { this.cut = null; if (this.cutCop) this.cutCop.group.visible = false; }
     this._footUI(false); this._tricksOff(); this._engineOff();
     this.rider.endRagdoll(this.model.group);
@@ -642,6 +644,9 @@ class Game {
       if (this.state === 'garage' && this.preview) {
         const g = this.preview.group;
         this.rig.orbitAround(dt, g.position.x, g.position.y - 0.2, g.position.z, 3.6 + this.preview.spec.wheelbase * 0.6, 1.0, 0.35);
+      } else if (this.state === 'garage' && this.home) {
+        const hs = (this.city.spots.homes || []).find((q) => q.id === this.menus.homeSel) || this.home, v = hs.view;
+        this.rig.orbitAround(dt, v.x, v.y, v.z, hs.id === 'mansion' ? 34 : 26, 8, 0.1);
       } else if (this.state === 'title') this.rig.orbitAround(dt, p.x, p.y - 0.4, p.z, 5.2, 1.3, 0.16);
       this.audio.update(dt, { speed: 0, wheelSpeed: 0, topSpeed: 10, throttle: 0, electric: true, active: false });
       this.sky.update(this.camera.position.x, 0, this.camera.position.z);
@@ -856,7 +861,13 @@ class Game {
       if (this.shopLock === k) { if (d > z.r + 2.5) this.shopLock = null; }
       else if (d < z.r && Math.abs(pp.speed) < 7 && !this.phys.airTime) this.openShop(k);
     }
-    if (!this.cops.wanted) this._shopWarn = false;
+    for (const h of sp.homes || []) {
+      const d = Math.hypot(pp.x - h.x, pp.z - h.z);
+      h.marker.rotation.y = t * 0.8; h.marker.scale.setScalar(1 + Math.sin(t * 3) * 0.04);
+      if (this.homeLock === h.id) { if (d > h.r + 2.5) this.homeLock = null; }
+      else if (d < h.r && Math.abs(pp.speed) < 7 && !this.phys.airTime) this.openHome(h);
+    }
+    if (!this.cops.wanted) { this._shopWarn = false; this._homeWarn = false; }
     // the customs door rolls up when you get close
     const c = sp.customs;
     if (c) {
@@ -984,6 +995,47 @@ class Game {
     const want = s.throttle > 0.3;
     if (want && !this.kickHeld && this.kickT <= 0) { this.kickT = KICK_DUR; this.audio.kick(); }
     this.kickHeld = want;
+  }
+
+  // ---- homes on the estate (city map) -----------------------------------------------
+  // where you start and respawn: the home you picked, else the bike shop
+  _spawnSpot() {
+    const d = this.save.data, h = d.homeSpawn && d.homes[d.homeSpawn] && (this.city.spots.homes || []).find((q) => q.id === d.homeSpawn);
+    if (!h) return this.city.spots.home;
+    this.homeLock = h.id; // don't walk straight back in through the door
+    return { x: h.x, z: h.z, yaw: h.yaw };
+  }
+  openHome(h) {
+    if (this.state !== 'play' || this.foot || this.cut) return;
+    const owned = !!this.save.data.homes[h.id];
+    let lost = false;
+    if (this.cops.wanted) {
+      if (!owned) { if (!this._homeWarn) { this._homeWarn = true; this.hud.hint('Not your place: the cops are still on you. Own a home and it\'s a safe spot.', 3); } return; }
+      this.cops.loseAtHome(); lost = true;
+    }
+    if (this.jobs.mode && this.jobs.mode !== 'delivery') this.jobs.cancel();
+    this.home = h; this.homeLock = h.id; this.homeLost = lost; this.menus.homeSel = h.id;
+    this.tricks.bankNow(); this._tricksOff();
+    this.prevState = 'play'; this.state = 'garage';
+    this.hud.show(false); this.touch.show(false); this.input.enabled = false;
+    const p = this.phys; if (!p.crashed) { p.vx = p.vz = 0; p.pitchVel = 0; }
+    this.audio.ui();
+    this.menus.show('home');
+  }
+  closeHome() { this.home = null; this.rig.snap = true; this.resume(); }
+  buyHome(id) {
+    const h = HOME_BY_ID[id], d = this.save.data;
+    if (!h || d.homes[id] || d.cash < h.price) return false;
+    d.cash -= h.price; d.homes[id] = true; if (!d.homeSpawn) d.homeSpawn = id;
+    this.save.persist(); this.hud.toast('NEW HOME', h.name, 'Your garage is a safe spot now');
+    return true;
+  }
+  setHomeSpawn(id) { const d = this.save.data; if (!d.homes[id]) return; d.homeSpawn = d.homeSpawn === id ? null : id; this.save.persist(); }
+  // sleep it off: jump the clock (or the fixed time of day) to morning or night
+  sleep(to) {
+    const st = this.save.data.settings;
+    if (st.time === 'cycle') this.weather.hour = to === 'night' ? 21 : 8;
+    else this.applySetting('time', to === 'night' ? 'night' : 'day');
   }
 
   // "respawn bike": drops the bike next to you

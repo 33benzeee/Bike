@@ -334,3 +334,6 @@ body.onfoot #t-stoppie { display: none; }
 .maplegend { position: absolute; left: calc(12px + var(--sal)); bottom: calc(10px + var(--sab)); display: flex; flex-direction: column; gap: 4px; background: var(--panel); padding: 8px 12px; font: 600 12px system-ui, sans-serif; pointer-events: none; }
 .maplegend i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
 @media (max-width: 620px) { .maptitle small { display: none; } }
+/* home screen: the bikes in your garage */
+.hbikes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 5px; margin-top: 4px; }
+#garage .detail > .gbody > .mbtn { display: block; width: 100%; margin-top: 6px; }

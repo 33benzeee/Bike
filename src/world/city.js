@@ -13,7 +13,7 @@ export const EDGE = (N / 2) * PITCH + ROAD_HALF; // outer kerb of the ring road
 export const roadC = (i) => (i - N / 2) * PITCH;
 
 // L lowrise, M midrise, T towers, K park, D dirt jumps, S skate plaza, R skate park,
-// P parking, C construction, V civic plaza, H home / bike shop
+// P parking, C construction, V civic plaza, H home / bike shop, E the estate (homes you can buy)
 const LAYOUT = [
   'LMMPMMLC',
   'MTTMMTML',
@@ -22,7 +22,7 @@ const LAYOUT = [
   'MTTSTTMP',
   'LMTTHMDL',
   'MMPMRMMM',
-  'CLMMLPML',
+  'CLMMLPME',
 ];
 
 const BLD = [0xc9b8a0, 0x9aa5ad, 0xb5674a, 0xd8d2c4, 0x7d8a96, 0xa89f91, 0x8c5a44, 0xe0d6c2, 0x6f7b85, 0xbfa58a, 0xa8553f, 0xcfc4ae];
@@ -730,7 +730,75 @@ export function buildCity(terrain, { seed = 7, quality = 2 } = {}) {
     spots.home = { x: cx, z: z1 + 5.5, yaw: Math.PI / 2 };
   }
 
-  const kinds = { L: lowrise, M: midrise, K: park, D: dirtPark, S: skatePlaza, R: skatePark, P: parking, C: construction, V: civic, H: home };
+  // The estate, on the corner by the sea: three homes you can buy, each with a marker in front
+  // of its garage. Owning one makes it a safe spot (ride in and the cops lose you).
+  function estate(x0, z0, x1, z1) {
+    const ix0 = x0 + WALK, iz0 = z0 + WALK, ix1 = x1 - WALK, iz1 = z1 - WALK;
+    surfacePatch(ix0, iz0, ix1, iz1, 'grass');
+    const drive = (ax, az, bx, bz) => { terrain.addRect(ax, az, bx, bz, CURB, SURF.asphalt); B.ground.color(0x5d6066).flat(ax, az, bx, bz, CURB + 0.008, 9); };
+    const hedge = (ax, az, bx, bz) => crate((ax + bx) / 2, (az + bz) / 2, bx - ax, 1.1, bz - az, 0x3d7434, 0, CURB, 0x4b8a3f);
+    const door = (x, z, w, h, col = 0xe4e4e0) => { B.flat.color(col).box(x, CURB, z, w, h, 0.16); for (let k = 1; k < 6; k++) B.flat.color(0xb9bbbb).box(x, CURB + (h * k) / 6, z - 0.09, w, 0.05, 0.02); };
+    const marker = (x, z) => {
+      const g = new THREE.Group(); g.position.set(x, CURB + 0.03, z);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb36bff, transparent: true, opacity: 0.9, depthWrite: false }));
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 3.2, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0xb36bff, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+      beam.position.y = 1.6; g.add(ring, beam); group.add(g);
+      return g;
+    };
+    spots.homes = []; spots.pois = spots.pois || [];
+    const addHome = (id, name, x, z, view) => {
+      spots.homes.push({ id, name, x, z, r: 2.9, yaw: Math.PI, view, marker: marker(x, z) });
+      spots.pois.push({ x, z, color: '#b36bff', letter: 'H', name });
+    };
+    // a private lane across the block, from the street on the west to the coast road
+    drive(ix0, 302, ix1, 307);
+    kicker(ix0 + 7, 304.5, 1, 0, 3, 0.9, 1.3);
+
+    // ---- apartment: a six-storey block with balconies and a garage entrance on the street side
+    const ax0 = ix0 + 2, ax1 = ix0 + 26, az0 = iz0 + 8, az1 = iz0 + 24, amx = (ax0 + ax1) / 2;
+    building(ax0, az0, ax1, az1, 21, 0xd9cdb6, { band: 0x6d5a4a, roof: 0x3d4046 });
+    for (let k = 1; k < 6; k++) for (const bx of [-7, 7]) {
+      B.flat.color(0xece6d8).box(amx + bx, CURB + 3.4 * k + 0.4, az0 - 0.6, 5, 0.2, 1.2);
+      B.flat.color(0x3b3f46).box(amx + bx, CURB + 3.4 * k + 0.6, az0 - 1.15, 5, 0.9, 0.06);
+    }
+    door(amx, az0 - 0.05, 6, 2.8, 0x2c3036);
+    drive(amx - 3.5, iz0, amx + 3.5, az0);
+    addHome('apt', 'Seaview Apartment', amx, az0 - 4.2, { x: amx, y: CURB + 6, z: (az0 + az1) / 2 });
+    hedge(ax1 + 3, iz0, ax1 + 4, iz0 + 24);
+
+    // ---- house: a family house with a pitched roof and its own garage and driveway
+    const hx0 = ix0 + 33, hx1 = ix0 + 49, hz0 = iz0 + 10, hz1 = iz0 + 22, gx1 = hx1 + 10, roofY = CURB + 6 + 0.7, ridge = roofY + 3, hzm = (hz0 + hz1) / 2;
+    building(hx0, hz0, hx1, hz1, 6, 0xe9dcc2, { band: 0xb7a587, roof: 0x8a3b2a });
+    const rf = B.flat.color(0x8a3b2a);
+    rf.quad(hx0 - 0.5, roofY, hz0 - 0.6, hx1 + 0.5, roofY, hz0 - 0.6, hx1 + 0.5, ridge, hzm, hx0 - 0.5, ridge, hzm);
+    rf.quad(hx1 + 0.5, roofY, hz1 + 0.6, hx0 - 0.5, roofY, hz1 + 0.6, hx0 - 0.5, ridge, hzm, hx1 + 0.5, ridge, hzm);
+    B.flat.color(0xe9dcc2).quad(hx0, roofY, hz1, hx0, roofY, hz0, hx0, ridge, hzm, hx0, ridge, hzm).quad(hx1, roofY, hz0, hx1, roofY, hz1, hx1, ridge, hzm, hx1, ridge, hzm);
+    B.flat.color(0x6b4a33).box(hx0 + 4, CURB, hz0 - 0.05, 1.3, 2.3, 0.14); // front door
+    building(hx1, hz0, gx1, hz1, 4, 0xddd0b5, { band: 0xb7a587, roof: 0x55585e });
+    door((hx1 + gx1) / 2, hz0 - 0.05, 7, 2.8);
+    drive(hx1 + 1, iz0, gx1 - 1, hz0);
+    addHome('house', 'Corner House', (hx1 + gx1) / 2, hz0 - 4.2, { x: hx1, y: CURB + 3, z: hzm });
+    hedge(hx0 - 2, iz0, hx1, iz0 + 1); hedge(gx1 + 1, iz0, ix1, iz0 + 1);
+    tree(hx0 + 2, iz0 + 4); tree(hx0 + 12, iz0 + 4);
+
+    // ---- mansion: two storeys, a pool out front and a double garage at the end
+    const mx0 = ix0 + 16, mx1 = ix0 + 50, mz0 = iz0 + 42, mz1 = iz0 + 60, mgx1 = mx1 + 12, mzm = (mz0 + mz1) / 2;
+    building(mx0, mz0, mx1, mz1, 8, 0xf3f0e8, { band: 0xd8d2c4, roof: 0x3a3d42 });
+    building(mx0 + 5, mz0 + 3, mx1 - 5, mz1 - 3, 4.5, 0xf3f0e8, { base: CURB + 8.7, band: 0xd8d2c4, roof: 0x3a3d42 });
+    for (const cx of [mx0 + 8, (mx0 + mx1) / 2, mx1 - 8]) B.flat.color(0xffffff).box(cx, CURB, mz0 - 1.6, 0.6, 8, 0.6); // porch columns
+    B.flat.color(0xd8d2c4).box((mx0 + mx1) / 2, CURB + 8, mz0 - 1.6, mx1 - mx0 - 10, 0.4, 3.4);
+    building(mx1, mz0 + 3, mgx1, mz1, 4.4, 0xe9e5db, { band: 0xd8d2c4, roof: 0x55585e });
+    door((mx1 + mgx1) / 2, mz0 + 2.95, 9, 3);
+    drive(mx1 + 1, 307, mgx1 - 1, mz0 + 3);
+    addHome('mansion', 'Ocean Mansion', (mx1 + mgx1) / 2, mz0 - 2, { x: (mx0 + mgx1) / 2, y: CURB + 5, z: mzm });
+    // the pool: water inside a low stone edge
+    const px0 = mx0 + 4, px1 = mx0 + 22, pz0 = 310, pz1 = mz0 - 4.5;
+    B.flat.color(0x2e9ad6).box((px0 + px1) / 2, CURB, (pz0 + pz1) / 2, px1 - px0, 0.04, pz1 - pz0);
+    for (const [a, b, c, d] of [[px0 - 0.6, pz0 - 0.6, px1 + 0.6, pz0], [px0 - 0.6, pz1, px1 + 0.6, pz1 + 0.6], [px0 - 0.6, pz0, px0, pz1], [px1, pz0, px1 + 0.6, pz1]]) crate((a + c) / 2, (b + d) / 2, c - a, 0.35, d - b, 0xd9d3c2, 0, CURB, 0xe6e0cf);
+    for (const tx of [ix0 + 3, ix0 + 9]) tree(tx, iz1 - 3); tree(ix1 - 3, iz1 - 3); tree(ix0 + 3, 312);
+  }
+
+  const kinds = { E: estate, L: lowrise, M: midrise, K: park, D: dirtPark, S: skatePlaza, R: skatePark, P: parking, C: construction, V: civic, H: home };
   for (let j = 0; j < N; j++) {
     for (let i = 0; i < N; i++) {
       const type = LAYOUT[j][i];
