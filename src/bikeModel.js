@@ -10,6 +10,8 @@ const CYL6 = new THREE.CylinderGeometry(1, 1, 1, 6);
 const CYL12 = new THREE.CylinderGeometry(1, 1, 1, 12);
 const CYL20 = new THREE.CylinderGeometry(1, 1, 1, 20);
 const BOX = new THREE.BoxGeometry(1, 1, 1);
+// kickstarter lever: folded angle, the bottom of the kick, and its length to the foot pad
+const KICK_REST = 1.05, KICK_DOWN = -0.5, KICK_LEN = 0.22;
 
 const tube = (b, a, c, r, g = CYL6) => b.geom(g, between(a[0], a[1], a[2], c[0], c[1], c[2], r));
 const tube2 = (b, a, c, r) => { tube(b, a, c, r); tube(b, [-a[0], a[1], a[2]], [-c[0], c[1], c[2]], r); };
@@ -134,8 +136,9 @@ export function buildBike(spec, look) {
 
   const fp = P(group, 'frame').color(paint), fd = P(group, 'detail'); // painted frame tubes / unpainted hardware
   const pl = P(group, 'plastics').color(paint), st = P(group, 'seat'), sh = P(group, 'shock');
-  const anchors = { seat: new THREE.Vector3(0, seat[1], seat[2]), pegL: new THREE.Vector3(), pegR: new THREE.Vector3(), bb: new THREE.Vector3(0, bb[1], bb[2]), tail: new THREE.Vector3() };
-  let crank = null, crankLen = 0;
+  const anchors = { seat: new THREE.Vector3(0, seat[1], seat[2]), pegL: new THREE.Vector3(), pegR: new THREE.Vector3(), bb: new THREE.Vector3(0, bb[1], bb[2]), tail: new THREE.Vector3(), kick: new THREE.Vector3() };
+  let crank = null, crankLen = 0, kick = null;
+  const gas = spec.drive.type === 'petrol';
   const steelDark = 0x1c1d20, steel = 0x8c8f94;
 
   if (style === 'bmx' || style === 'mtb') {
@@ -222,9 +225,34 @@ export function buildBike(spec, look) {
     tube2(fd.color(v === 'varg' ? 0xe8e8e8 : steelDark), [sp, sy - 0.08, 0.36], [0.05, sy - 0.02, -0.3], 0.016);
     tube2(fd, [sp, piv[1] + 0.12, piv[2] - 0.04], [0.05, sy - 0.04, -0.22], 0.014);
     st.color(spec.seat); box(st, 0, sy - 0.005, 0.2, 0.17, 0.07, 0.86, -0.03);
-    // battery / body
-    const bodyCol = v === 'surron' ? 0x16171a : v === 'varg' ? 0xf0f0f0 : 0x1a1b1e;
-    fd.color(bodyCol); box(fd, 0, sy - 0.25 * big, 0.6 * big, sp * 2 - 0.01, 0.34 * big, 0.36 * big, -0.12);
+    if (gas) {
+      // petrol single: crankcases, a finned cylinder leaning forward, radiators and a fuel tank
+      const alloy = 0x8d9096, dark = 0x2b2c30;
+      fd.color(dark); box(fd, 0, 0.09, 0.6, 0.15, 0.2, 0.34, -0.1);
+      fd.color(v === 'ktm' ? 0xf26a10 : 0x2a3a8a); box(fd, 0.078, 0.09, 0.56, 0.006, 0.12, 0.14); // clutch / ignition cover
+      fd.color(alloy); tube(fd, [0, 0.16, 0.66], [0, 0.36, 0.76], 0.062, CYL12);
+      for (let k = 0; k < 6; k++) { const f = 0.15 + k * 0.14; fd.geom(CYL12, mat(0, 0.16 + 0.2 * f, 0.66 + 0.1 * f, 0.46, 0, 0, 0.078, 0.008, 0.078)); }
+      fd.color(dark); tube(fd, [0, 0.36, 0.76], [0, 0.41, 0.785], 0.055, CYL12);
+      for (const sx of [-1, 1]) { fd.color(0x3a3b3f); box(fd, sx * (sp + 0.0), sy - 0.2, 0.84, 0.03, 0.2, 0.18, -0.25); }
+      pl.geom(BOX, mat(0, sy - 0.05, 0.7, -0.08, 0, 0, 0.18, 0.14, 0.3));
+      fd.color(0x15161a); fd.geom(CYL12, mat(0, sy + 0.025, 0.74, 0, 0, 0, 0.03, 0.012, 0.03)); // filler cap
+      // exhaust: the KTM's header leaves the front of the head, the YZ's reversed head sends it out the back
+      const ex = P(group, 'detail').color(0xb5b1aa), pts = v === 'yz'
+        ? [[0, 0.4, 0.72], [-0.05, 0.47, 0.6], [-0.1, 0.45, 0.42], [-0.12, 0.42, 0.26]]
+        : [[0, 0.36, 0.8], [-0.04, 0.24, 0.9], [-0.09, 0.1, 0.78], [-0.11, 0.14, 0.5], [-0.12, 0.3, 0.27]];
+      for (let k = 0; k < pts.length - 1; k++) tube(ex, pts[k], pts[k + 1], 0.022, CYL12);
+      ex.color(0x9a9ea5); tube(ex, [-0.12, pts[pts.length - 1][1], pts[pts.length - 1][2]], [-0.12, sy - 0.04, -0.3], 0.048, CYL12);
+      ex.color(0x2a2b2e); tube(ex, [-0.12, sy - 0.04, -0.3], [-0.12, sy - 0.02, -0.34], 0.03, CYL12);
+      // kickstarter on the right of the engine: folded up and back until you kick it
+      kick = new THREE.Group(); kick.position.set(-0.09, 0.1, 0.5); kick.rotation.x = KICK_REST; group.add(kick);
+      const kb = P(kick, 'detail').color(0x7e8187);
+      box(kb, -0.015, 0, -0.11, 0.016, 0.022, 0.22); disc(kb, 0, 0, 0, 0.022, 0.03, CYL6);
+      kb.color(0x2b2c30); box(kb, -0.045, 0, -0.22, 0.07, 0.018, 0.035);
+    } else {
+      // battery / body
+      const bodyCol = v === 'surron' ? 0x16171a : v === 'varg' ? 0xf0f0f0 : 0x1a1b1e;
+      fd.color(bodyCol); box(fd, 0, sy - 0.25 * big, 0.6 * big, sp * 2 - 0.01, 0.34 * big, 0.36 * big, -0.12);
+    }
     // side shrouds in paint
     for (const sx of [-1, 1]) {
       pl.geom(BOX, mat(sx * (sp + 0.012), sy - 0.13, 0.72 * big, -0.3, 0, 0, 0.02, 0.2 * big, 0.42 * big));
@@ -233,7 +261,7 @@ export function buildBike(spec, look) {
     fd.color(spec.accent);
     for (const sx of [-1, 1]) box(fd, sx * (sp + 0.024), sy - 0.13, 0.72 * big, 0.003, 0.05, 0.3 * big, -0.3);
     // motor + bash plate
-    fd.color(0x55585d); disc(fd, 0, 0.02 * big, 0.5 * big, 0.085 * big, sp * 2 + 0.02, CYL12);
+    if (!gas) { fd.color(0x55585d); disc(fd, 0, 0.02 * big, 0.5 * big, 0.085 * big, sp * 2 + 0.02, CYL12); }
     fd.color(0x2a2b2e); box(fd, 0, -0.1 * big, 0.56 * big, sp * 2, 0.012, 0.3 * big, 0.12);
     // rear fender + plate (paint)
     pl.geom(BOX, mat(0, sy + 0.0, -0.36, 0.2, 0, 0, 0.15, 0.02, 0.4));
@@ -370,7 +398,7 @@ export function buildBike(spec, look) {
   flag.traverse((o) => { o.userData.proc = false; });
 
   const model = {
-    group, spec, style, rearSusp, rearWheel, swing, fork, forkLower, frontWheel, crank, crankLen, headlight, flag, plate, leds,
+    group, spec, style, rearSusp, rearWheel, swing, fork, forkLower, frontWheel, crank, crankLen, headlight, flag, plate, leds, kick, kickW: 0,
     gripL, gripR, anchors, forkLen, rake, hasRearSusp: !!swing, hasFrontSusp: style !== 'bmx',
     slots: Object.keys(mats).filter((k) => k !== 'detail'),
     // Apply paint, wrap, LEDs, flag and plate. Anything missing falls back to stock.
@@ -396,6 +424,15 @@ export function buildBike(spec, look) {
       plate.visible = !!text;
       if (text && text !== plateText) { if (plate.material.map) plate.material.map.dispose(); plate.material.map = plateTexture(text); plate.material.needsUpdate = true; }
       plateText = text;
+    },
+    // kick-start: f runs 0..1 through one kick (lever swings down then springs back). Moves the
+    // foot pad anchor the rider's right foot follows, and how much it follows it (kickW)
+    setKick(f) {
+      if (!kick) return;
+      const a = f <= 0 || f >= 1 ? KICK_REST : f < 0.5 ? KICK_REST + (KICK_DOWN - KICK_REST) * Math.sin((f / 0.5) * Math.PI / 2) : KICK_DOWN + (KICK_REST - KICK_DOWN) * ((f - 0.5) / 0.5);
+      kick.rotation.x = a;
+      this.kickW = f <= 0 || f >= 1 ? 0 : Math.min(1, f / 0.12, (1 - f) / 0.2);
+      anchors.kick.set(kick.position.x - 0.05, kick.position.y + KICK_LEN * Math.sin(a), kick.position.z - KICK_LEN * Math.cos(a));
     },
     // per-frame extras: LED effects and the flag in the wind
     animate(t, speed = 0) {

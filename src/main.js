@@ -32,6 +32,7 @@ const QUALITY = {
 };
 const HEAT_NOTE = ['', 'A cruiser is on you', 'Backup is rolling', 'Roadblocks ahead', 'Bike cops — alleys won\'t save you', 'Helicopter! Find cover'];
 const DUST = { 2: [0.42, 0.55, 0.3], 3: [0.62, 0.48, 0.32] };
+const KICK_DUR = 0.5; // seconds for one swing of the kickstarter
 
 class Game {
   constructor() {
@@ -92,6 +93,8 @@ class Game {
     this.model = null; this.preview = null; this.previewId = null;
     this.safe = []; this.safeT = 0; this.dustT = 0; this.hitCop = false; this.nearT = 0;
     this.fps = { t: 0, n: 0, low: 0 }; this.frameN = 0; this.hinted = false; this.respawnGrace = 0;
+    // petrol bikes: the engine is off until you kick it into life (dies on a crash, getting off or a respawn)
+    this.engineOn = false; this.kickT = 0; this.kicks = 0; this.kickHeld = false; this.kickHint = false;
     this._v = new THREE.Vector3();
 
     this.waypoints = []; this.shop = null; this.shopLock = null;
@@ -214,7 +217,7 @@ class Game {
     if (keepPos) this.phys.reset(x, z, yaw); else this.phys.reset(h.x, h.z, h.yaw);
     this.rig.snap = true; this.safe.length = 0;
     this.burnout = false;
-    this._footUI(false); this._tricksOff();
+    this._footUI(false); this._tricksOff(); this._engineOff();
     const bp = document.getElementById('burn'); if (bp) { bp.classList.add('hidden'); document.getElementById('t-burn').classList.remove('on'); }
   }
 
@@ -535,7 +538,7 @@ class Game {
   respawn(home, quiet) {
     const p = this.phys, h = this.city.spots.home;
     if (this.cut) { this.cut = null; if (this.cutCop) this.cutCop.group.visible = false; }
-    this._footUI(false); this._tricksOff();
+    this._footUI(false); this._tricksOff(); this._engineOff();
     this.rider.endRagdoll(this.model.group);
     const s = !home && this.safe.length ? this.safe[Math.max(0, this.safe.length - 3)] : null;
     if (s) p.reset(s.x, s.z, s.yaw); else p.reset(h.x, h.z, h.yaw);
@@ -684,7 +687,7 @@ class Game {
     if (input.take('garage')) { this.openGarage(); return; }
     if (input.take('map')) { this.openMap(); return; }
     if (input.take('burn')) {
-      if (spec.drive.type !== 'electric') { this.burnout = false; hud.hint('Burnouts need a motor — try an e-bike or e-moto', 3); }
+      if (spec.drive.type === 'pedal') { this.burnout = false; hud.hint('Burnouts need a motor — try an e-bike, e-moto or dirt bike', 3); }
       else { this.burnout = !this.burnout; hud.camName(this.burnout ? 'Burnout mode on' : 'Burnout mode off'); }
       document.getElementById('burn').classList.toggle('hidden', !this.burnout);
       document.getElementById('t-burn').classList.toggle('on', this.burnout);
@@ -712,11 +715,16 @@ class Game {
     if (p.crashed) this._tricksOff();
 
     inp.throttle = s.throttle; inp.brake = s.brake; inp.steer = s.steer; inp.lean = s.lean; inp.hop = s.hop; inp.assist = st.assist; inp.rearOnly = false;
+    if (spec.drive.type === 'petrol') {
+      if (p.crashed && this.engineOn) this._engineOff();
+      this._kick(dt, s);
+      if (!this.engineOn) inp.throttle = 0; // the throttle is the kickstarter until it's running
+    }
     let frontLever = s.stoppie;
     // what your hands and feet are doing limits what you can control
     if (w.no > 0.5) {
       // no hands on the bars: no throttle grip, no brake levers, no pulling, body-lean steering only
-      if (spec.drive.type === 'electric') inp.throttle = 0;
+      if (spec.drive.type !== 'pedal') inp.throttle = 0;
       // with the foot brake kit the rear brake still works, from the pedal
       if (spec.footBrake) inp.rearOnly = true; else inp.brake = 0;
       frontLever = false; inp.hop = false; inp.steer *= 0.35;
@@ -823,7 +831,7 @@ class Game {
       const d = Math.hypot(u.x - pp.x, u.z - pp.z);
       if (u.heli) heli = Math.max(heli, 1 - d / 260); else if (u.chasing || u.state === 'block') siren = Math.max(siren, 1 - d / 230);
     }
-    this.audio.update(dt, { speed: p.speed, wheelSpeed: p.spinR * spec.rR, topSpeed: spec.drive.topSpeed, throttle: p.effThrottle, electric: spec.drive.type === 'electric', big: spec.variant === 'varg', grounded: p.rearContact || p.frontContact, surface: p.surface, skid: sliding, siren: Math.max(0, siren), heli: Math.max(0, heli), active: !p.crashed });
+    this.audio.update(dt, { speed: p.speed, wheelSpeed: p.spinR * spec.rR, topSpeed: spec.drive.topSpeed, throttle: p.effThrottle, electric: spec.drive.type === 'electric', petrol: spec.drive.type === 'petrol', engineOn: this.engineOn, big: spec.variant === 'varg', grounded: p.rearContact || p.frontContact, surface: p.surface, skid: sliding, siren: Math.max(0, siren), heli: Math.max(0, heli), active: !p.crashed });
 
     // ---- HUD
     const cp = this.cops;
@@ -935,8 +943,47 @@ class Game {
     const x = p.x, z = p.z, yaw = f.yaw;
     this._footUI(false);
     this.rider.endRagdoll(this.model.group);
-    p.reset(x, z, yaw);
+    p.reset(x, z, yaw); this._engineOff();
     this.respawnGrace = 1; this.rig.snap = false; this.audio.ui();
+  }
+
+  // ---- kick-starting a petrol bike ------------------------------------------------
+  _engineOff() {
+    const petrol = this.phys.spec && this.phys.spec.drive.type === 'petrol';
+    this.engineOn = false; this.kicks = 0; this.kickT = 0; this.kickHeld = true; this.kickHint = petrol;
+    if (this.model) this.model.setKick(0);
+    this._gasLabel();
+  }
+  _gasLabel() {
+    const el = document.getElementById('t-gas'), want = this.phys.spec && this.phys.spec.drive.type === 'petrol' && !this.engineOn ? 'KICK' : 'GAS';
+    if (el && el.textContent !== want) el.textContent = want;
+  }
+  // one press of the throttle = one kick. Each kick that doesn't catch makes the next more likely
+  _kick(dt, s) {
+    const p = this.phys;
+    if (this.kickT > 0) {
+      const was = this.kickT;
+      this.kickT = Math.max(0, this.kickT - dt);
+      this.model.setKick(1 - this.kickT / KICK_DUR);
+      if (was > KICK_DUR * 0.55 && this.kickT <= KICK_DUR * 0.55) {
+        const chance = [0.4, 0.65, 0.85, 1][Math.min(this.kicks, 3)];
+        this.kicks++;
+        if (Math.random() < chance) {
+          this.engineOn = true; this.audio.engineStart(); this.hud.camName('Engine running');
+          this.hud.hintEl.classList.remove('show'); this._gasLabel();
+        } else this.audio.kickFail();
+      }
+    }
+    if (this.engineOn || p.crashed || this.foot) return;
+    if (this.kickHint && this.state === 'play') {
+      this.kickHint = false;
+      const m = this.touchOn ? 'touch' : this.input.mode;
+      this.hud.hint(m === 'touch' ? 'Engine off: tap <b>KICK</b> to kick-start it' : m === 'gamepad' ? 'Engine off: pull <b>RT</b> to kick-start it'
+        : 'Engine off: tap <kbd>W</kbd> to kick-start it', 5);
+    }
+    const want = s.throttle > 0.3;
+    if (want && !this.kickHeld && this.kickT <= 0) { this.kickT = KICK_DUR; this.audio.kick(); }
+    this.kickHeld = want;
   }
 
   // "respawn bike": drops the bike next to you

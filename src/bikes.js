@@ -9,10 +9,10 @@ export const RIDER_MASS = 70;
 // cost is a multiple of the bike's upgradeBase. needs = mods that must be installed
 // first. group = only one of the group can be equipped at a time. noPedal = motor bikes only.
 export const MODS = [
-  { id: 'battery2', name: 'Battery Stage 2', pedal: 'Race Gearing', info: '52V → 60V', pinfo: 'Taller gears', top: 0.1, launch: 0.08, cost: 6 },
-  { id: 'battery3', name: 'Battery Stage 3', pedal: 'Pro Gearing', info: '60V → 72V', pinfo: 'Even taller gears', top: 0.08, launch: 0.04, cost: 9, needs: ['battery2', 'brakes'] },
-  { id: 'controller', name: 'Performance Controller', pedal: 'Stiff Cranks', info: 'More amps to the motor', pinfo: 'Nothing wasted in flex', top: 0.06, launch: 0.18, cost: 5 },
-  { id: 'tune', name: 'High-Current Tune', pedal: 'Clipless Pedals', info: 'Controller pushed harder', pinfo: 'Pull up as well as push', top: 0.04, launch: 0.08, cost: 2.5, needs: ['controller'] },
+  { id: 'battery2', name: 'Battery Stage 2', pedal: 'Race Gearing', info: '52V → 60V', pinfo: 'Taller gears', gas: 'Big Bore Kit', ginfo: '450cc → 478cc', top: 0.1, launch: 0.08, cost: 6 },
+  { id: 'battery3', name: 'Battery Stage 3', pedal: 'Pro Gearing', info: '60V → 72V', pinfo: 'Even taller gears', gas: 'Factory Engine Build', ginfo: 'Ported head, race cams', top: 0.08, launch: 0.04, cost: 9, needs: ['battery2', 'brakes'] },
+  { id: 'controller', name: 'Performance Controller', pedal: 'Stiff Cranks', info: 'More amps to the motor', pinfo: 'Nothing wasted in flex', gas: 'Full Exhaust System', ginfo: 'Titanium header and pipe', top: 0.06, launch: 0.18, cost: 5 },
+  { id: 'tune', name: 'High-Current Tune', pedal: 'Clipless Pedals', info: 'Controller pushed harder', pinfo: 'Pull up as well as push', gas: 'ECU Remap', ginfo: 'Fuel and ignition maps', top: 0.04, launch: 0.08, cost: 2.5, needs: ['controller'] },
   { id: 'sprocket', name: 'Big Rear Sprocket', info: 'Shorter gearing', top: -0.04, launch: 0.12, cost: 1.5 },
   { id: 'weight', name: 'Weight Reduction', info: 'Lighter parts everywhere', mass: -0.1, cost: 4, noPedal: true },
   { id: 'brakes', name: 'Brake Upgrade', info: 'Bigger discs and pads', brake: 0.25, cost: 1.5 },
@@ -200,12 +200,39 @@ export const BIKES = [
     wheelieGain: 3.8, wheelieRate: 1.0, unruly: 0.16, crashSpeed: 9, maxImpact: 15, wheelieSteer: 0.45,
     paint: 0xd9261c, accent: 0xf2f2f2, seat: 0x101010, variant: 'varg',
   },
+  // petrol motocross bikes: kick-started (drive.type 'petrol'), a touch quicker than the Varg
+  {
+    id: 'ktm', name: 'KTM 450 SX-F', brand: 'Petrol motocross', cls: 'emoto', style: 'emoto',
+    blurb: 'A 450 four-stroke that screams to the limiter. Kick it into life and hold on.',
+    price: 75000, upgradeBase: 2800,
+    mass: 104, wheelbase: 1.485, rF: 0.36, rR: 0.345, tireW: 0.1,
+    com: [0.63, 0.5], leanShift: 0.1, gyr: 0.55,
+    drive: { type: 'petrol', maxForce: 3850, power: 92000, topSpeed: 38.5 }, tuck: 0.22,
+    susp: { kF: 11500, cF: 1400, tF: 0.31, kR: 14500, cR: 1800, tR: 0.31 },
+    brake: 1.15, grip: 1.18, offroad: 1.22, cdA: 0.62,
+    pullTorque: 1.45, hop: 3.5, leanRate: 7.4, steerMax: 0.62, loopAngle: 1.38, pitchDamp: 0.6,
+    wheelieGain: 3.9, wheelieRate: 1.0, unruly: 0.17, crashSpeed: 9, maxImpact: 15, wheelieSteer: 0.45,
+    paint: 0xf26a10, accent: 0x15161a, seat: 0x111111, variant: 'ktm',
+  },
+  {
+    id: 'yz', name: 'Yamaha YZ450F', brand: 'Petrol motocross', cls: 'emoto', style: 'emoto',
+    blurb: 'Reversed engine, fat bottom end. Lifts the front in third without asking.',
+    price: 75000, upgradeBase: 2800,
+    mass: 108, wheelbase: 1.49, rF: 0.36, rR: 0.345, tireW: 0.1,
+    com: [0.63, 0.5], leanShift: 0.1, gyr: 0.55,
+    drive: { type: 'petrol', maxForce: 4000, power: 96000, topSpeed: 38 }, tuck: 0.22,
+    susp: { kF: 11800, cF: 1420, tF: 0.31, kR: 14800, cR: 1820, tR: 0.31 },
+    brake: 1.15, grip: 1.18, offroad: 1.22, cdA: 0.62,
+    pullTorque: 1.45, hop: 3.4, leanRate: 7.2, steerMax: 0.62, loopAngle: 1.38, pitchDamp: 0.6,
+    wheelieGain: 4.0, wheelieRate: 1.02, unruly: 0.16, crashSpeed: 9, maxImpact: 15, wheelieSteer: 0.45,
+    paint: 0x1f4fc4, accent: 0xf2f2f2, seat: 0x16244f, variant: 'yz',
+  },
 ];
 
 export const BIKE_BY_ID = Object.fromEntries(BIKES.map((b) => [b.id, b]));
 
-export const modName = (bike, m) => (bike.cls === 'pedal' && m.pedal ? m.pedal : m.name);
-export const modInfo = (bike, m) => (bike.cls === 'pedal' && m.pinfo ? m.pinfo : m.info);
+export const modName = (bike, m) => (bike.cls === 'pedal' && m.pedal ? m.pedal : bike.drive.type === 'petrol' && m.gas ? m.gas : m.name);
+export const modInfo = (bike, m) => (bike.cls === 'pedal' && m.pinfo ? m.pinfo : bike.drive.type === 'petrol' && m.ginfo ? m.ginfo : m.info);
 export const modFits = (bike, m) => !(m.noPedal && bike.cls === 'pedal');
 export const modPrice = (bike, m) => m.price ?? Math.round((bike.upgradeBase * m.cost) / 10) * 10;
 

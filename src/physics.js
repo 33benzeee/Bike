@@ -31,7 +31,7 @@ const SPEEDMAX_G = [0, 1.5, 4.5]; // extra forward push with each speed code, in
 // how hard a (75 kg) rider can tip the bike with their body (rad/s^2) and how much of the lock
 // they'll use to countersteer
 const LEAN = { max: 0.8, wref: 7, wn: 6, zeta: 0.9, v0: 1.5, v1: 4, wheelie: 0.9, wheelieYawT: 0.12, fastV0: 6, fastV1: 14, fast: 1, body: 9, bars: 0.6 };
-const AIR_RATE = 2.6; // rad/s: how fast a full lean flips the bike in the air (a flip in ~2.5 s)
+const AIR_RATE = 3.3; // rad/s: how fast a full lean flips the bike in the air (a flip in ~2 s)
 const SEMI = { live: 1.2, past: 0.25, catch: 0.5, damp: 1.2 };
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -199,7 +199,7 @@ export class BikePhysics {
     const assist = inp.assist || 0;
     if (backing) br = 0;
     // burnout: front brake clamped, rear wheel lit up
-    const burn = !!inp.burnout && sp.drive.type === 'electric' && this.frontContact && this.rearContact && Math.abs(u) < 4.5 && th > 0.05;
+    const burn = !!inp.burnout && sp.drive.type !== 'pedal' && this.frontContact && this.rearContact && Math.abs(u) < 4.5 && th > 0.05;
     this.burning = burn;
     if (!this.frontContact || inp.rearOnly) { bF = 0; bR = br; } else { bF = br; bR = br * 0.6; }
     if (this.frontContact && this.frontIn > bF) bF = this.frontIn; // front lever: front wheel only, never the rear

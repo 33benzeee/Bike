@@ -34,7 +34,7 @@ they go away. Everything can be overridden in **Settings**.
 
 | Action | Keyboard | Touch | Gamepad |
 | --- | --- | --- | --- |
-| Throttle | `W` / `↑` | GAS (slide up for more) | RT |
+| Throttle (kick-start a petrol bike) | `W` / `↑` | GAS (slide up for more) / KICK | RT |
 | Brake (rear brake in a wheelie) | `S` / `↓` | BRAKE | LT |
 | Steer | `A` `D` / `←` `→` | Left stick | Left stick |
 | Lean back (pull up) | `Shift` / `Q` | Stick down | Stick back |
@@ -68,9 +68,13 @@ wall? Hold brake to paddle backwards.
   point the bars. Grip caps the lean at about 45°. On the back wheel the rider twists the
   bike round its rear tyre and tips it into the turn, so a wheelie swerve swings the bike round
   to point where it's going (harder at speed, so fast swerves still show).
-- **Ten bikes** — Wheelie Bike, Trail MTB, Enduro FS (full suspension), Santa Cruz V10 (downhill), Macfox X1, Super73-RX, Surron Light Bee X,
-  Talaria Sting R, E Ride Pro-SS and the Stark Varg, each with its own weight, geometry,
-  power curve, balance point and temperament.
+- **Twelve bikes** — Wheelie Bike, Trail MTB, Enduro FS (full suspension), Santa Cruz V10 (downhill), Macfox X1, Super73-RX, Surron Light Bee X,
+  Talaria Sting R, E Ride Pro-SS, the Stark Varg, and two petrol motocross bikes, the KTM 450 SX-F and Yamaha YZ450F,
+  each with its own weight, geometry, power curve, balance point and temperament.
+- **Kick-starting** — the petrol bikes (a touch quicker than the Varg) start with the engine
+  off. Each tap of the throttle is a kick on the kickstarter (the lever swings and the
+  rider's foot rides it down); it may take a few, each more likely than the last. The engine
+  dies when you crash, get off or respawn. A synthesised four-stroke thump revs through five gears.
 - **Tricks and combos** — wheelies, manuals, stoppies, hops, air, flips, swerves, skids,
   12 o'clock scrapes, traffic near-misses, plus four hold-to-pose variations that also work
   in the air (Superman, Can-Can…). Chain them before the timer runs out to bank cash.

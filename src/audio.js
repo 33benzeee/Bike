@@ -36,6 +36,23 @@ export class GameAudio {
     this.whineGain = ctx.createGain(); this.whineGain.gain.value = 0; this.whineGain.connect(this.master);
     this.whine = osc('sine', 800, this.whineGain);
 
+    // petrol single: two saws at the firing rate (and its double) through a resonant low-pass
+    // for the thump, and exhaust rasp that pulses with each firing
+    this.engGain = ctx.createGain(); this.engGain.gain.value = 0;
+    this.engFilter = ctx.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.frequency.value = 500; this.engFilter.Q.value = 5;
+    this.engFilter.connect(this.engGain); this.engGain.connect(this.master);
+    this.e1 = osc('sawtooth', 15, this.engFilter); this.e2 = osc('sawtooth', 30.3, this.engFilter);
+    {
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.1;
+      this.raspAM = ctx.createGain(); this.raspAM.gain.value = 0.5;
+      this.raspGain = ctx.createGain(); this.raspGain.gain.value = 0;
+      src.connect(f); f.connect(this.raspAM); this.raspAM.connect(this.raspGain); this.raspGain.connect(this.master); src.start();
+      const depth = ctx.createGain(); depth.gain.value = 0.5; this.raspLfo = osc('sine', 15, depth); depth.connect(this.raspAM.gain);
+      this.raspF = f;
+    }
+    this.gear = 0; this.rev = 0;
+
     this.wind = noise('bandpass', 500, 0.6);
     this.roll = noise('lowpass', 300, 0.7);
     this.skid = noise('bandpass', 1900, 5);
@@ -101,6 +118,10 @@ export class GameAudio {
   escaped() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this._tone(f, 0.25, 'triangle', 0.16), i * 90)); }
   busted() { [392, 311, 233].forEach((f, i) => setTimeout(() => this._tone(f, 0.35, 'sawtooth', 0.14), i * 160)); }
   lost() { this._tone(300, 0.3, 'triangle', 0.14, 0.5); }
+  // kick-start: the clunk of the lever, a cough if it doesn't catch, a blip of revs if it does
+  kick() { this._burst(0.08, 260, 0.3); this._tone(120, 0.1, 'square', 0.05, 0.5); }
+  kickFail() { setTimeout(() => { this._burst(0.12, 170, 0.32); this._tone(48, 0.12, 'sawtooth', 0.12, 0.7); }, 60); setTimeout(() => this._burst(0.1, 150, 0.2), 190); }
+  engineStart() { this._burst(0.15, 200, 0.35); this.rev = 1; }
 
   // weather beds: rain intensity and wind 0..1
   weather(rain, wind) {
@@ -123,6 +144,7 @@ export class GameAudio {
     const v = Math.abs(s.speed), electric = s.electric;
     // motor: pitch from wheel speed, loudness from load
     const rpm = Math.min(1, Math.abs(s.wheelSpeed) / (s.topSpeed * 1.1));
+    if (!s.petrol) { this._set(this.engGain.gain, 0, 0.1); this._set(this.raspGain.gain, 0, 0.1); }
     if (electric) {
       const f = 55 + rpm * (s.big ? 300 : 380);
       this._set(this.m1.frequency, f); this._set(this.m2.frequency, f * 1.503);
@@ -130,6 +152,22 @@ export class GameAudio {
       this._set(this.motorGain.gain, s.active ? 0.015 + s.throttle * (0.07 + rpm * 0.05) + rpm * 0.02 : 0, 0.08);
       this._set(this.whine.frequency, 500 + rpm * 3400);
       this._set(this.whineGain.gain, s.active ? rpm * 0.018 + s.throttle * rpm * 0.03 : 0, 0.08);
+    } else if (s.petrol) {
+      this._set(this.motorGain.gain, 0); this._set(this.whineGain.gain, 0);
+      // a five-speed box: rpm runs up through each gear, with the clutch slipping in first
+      const G = [0.27, 0.44, 0.62, 0.81, 1.02], r = Math.abs(s.wheelSpeed) / s.topSpeed;
+      if (this.gear < 4 && r > G[this.gear] * 0.97) this.gear++;
+      else if (this.gear > 0 && r < G[this.gear - 1] * 0.8) this.gear--;
+      let x = r / G[this.gear];
+      if (this.gear === 0) x = Math.max(x, s.throttle * 0.55);
+      this.rev = Math.max(0, this.rev - dt * 1.6);
+      const rpm = Math.min(1.05, Math.max(x, this.rev * 0.6)), on = s.engineOn && s.active;
+      const fire = (1700 + rpm * 10500) / 120; // a single fires every other turn
+      this._set(this.e1.frequency, fire, 0.03); this._set(this.e2.frequency, fire * 2.02, 0.03); this._set(this.raspLfo.frequency, fire, 0.03);
+      this._set(this.engFilter.frequency, 260 + rpm * 1500 + s.throttle * 900, 0.04);
+      this._set(this.raspF.frequency, 600 + rpm * 1800, 0.05);
+      this._set(this.engGain.gain, on ? 0.06 + s.throttle * 0.1 + rpm * 0.05 : 0, on ? 0.05 : 0.25);
+      this._set(this.raspGain.gain, on ? 0.012 + s.throttle * (0.04 + rpm * 0.04) : 0, on ? 0.05 : 0.25);
     } else {
       this._set(this.motorGain.gain, 0); this._set(this.whineGain.gain, 0);
       // freewheel clicks when coasting, chain tick when pedalling

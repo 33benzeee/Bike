@@ -471,7 +471,7 @@ export class Menus {
   _controls() {
     const mode = this.game.input.mode;
     const keys = `<div class="keys">
-      <span><kbd>W</kbd> / <kbd>↑</kbd></span><span>Throttle (pedal)</span>
+      <span><kbd>W</kbd> / <kbd>↑</kbd></span><span>Throttle (pedal). On a petrol dirt bike with the engine off, each tap is a kick on the kickstarter: it may take a few</span>
       <span><kbd>S</kbd> / <kbd>↓</kbd></span><span>Brake — in a wheelie this is your rear brake: tap it to bring the front down</span>
       <span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span><span>Steer</span>
       <span><kbd>Shift</kbd> / <kbd>Q</kbd></span><span>Lean back — pull up into a wheelie</span>
@@ -489,7 +489,7 @@ export class Menus {
     </div>`;
     const touch = `<div class="keys">
       <span class="k"><b>Left stick</b></span><span>Slide left / right to steer. Pull <b>down</b> to lean back (wheelie), push <b>up</b> to lean forward.</span>
-      <span class="k"><b>GAS</b></span><span>Throttle — slide your thumb up the pedal for more.</span>
+      <span class="k"><b>GAS</b></span><span>Throttle — slide your thumb up the pedal for more. On a petrol dirt bike with the engine off it reads <b>KICK</b>: each tap kicks the kickstarter, and it may take a few.</span>
       <span class="k"><b>BRAKE</b></span><span>Brake. In a wheelie it's the rear brake that saves you from looping out.</span>
       <span class="k"><b>WHEELIE</b></span><span>Pulls the front wheel up. Hold GAS, press it, then balance with GAS and BRAKE. (Pulling the stick down does the same.)</span>
       <span class="k"><b>STOPPIE</b></span><span>The front brake on its own. Hold it on the ground to lift the tail into a stoppie. In a wheelie it only stops the front wheel — use BRAKE to bring the bike down. BRAKE on its own never tips you over the bars.</span>
@@ -501,7 +501,7 @@ export class Menus {
       <span class="k"><b>CAM / II</b></span><span>Change camera, pause.</span>
     </div>`;
     const pad = `<div class="keys">
-      <span class="k"><b>RT / LT</b></span><span>Throttle / brake</span>
+      <span class="k"><b>RT / LT</b></span><span>Throttle / brake. On a petrol dirt bike with the engine off, each pull of RT kicks the kickstarter</span>
       <span class="k"><b>Left stick</b></span><span>Steer, and pull back / push forward to lean</span>
       <span class="k"><b>A</b></span><span>Bunny hop</span>
       <span class="k"><b>X Y B LB</b></span><span>One-hander, no-hander, seat stander, foot drag. Click the right stick to stoppie.</span>

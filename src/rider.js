@@ -323,6 +323,8 @@ export class Rider {
         // right foot pushes the foot brake: up against the peg
         if (s === 1 && this.press > 0.01) l.target.y += 0.045 * this.press;
       }
+      // kick-starting: the right foot rides the kickstarter's pad down
+      if (s === 1 && model.kickW > 0.01) { _t.copy(A.kick); _t.y += 0.07; l.target.lerp(_t, model.kickW); }
       if (standG > 0.01) { _t.set(sx * 0.07, A.seat.y + 0.1, A.seat.z + (s ? 0.1 : -0.06)); l.target.lerp(_t, standG); }
       if (superman > 0.01) { _t.copy(l.root); _t.x += sx * 0.04; _t.y += 0.06; _t.z -= 0.86; l.target.lerp(_t, superman); }
       if (s === 0) {
