@@ -152,6 +152,18 @@ The Santa Cruz V10 is drawn with "Santa Cruz V10 Downhill Mountain Bicycle"
 by Arsen Ismailov (https://sketchfab.com/fdgasd7), licensed under CC-BY-4.0, simplified for the
 browser; see `assets/models/santa-cruz-v10-LICENSE.txt`.
 
+The KTM is drawn with "KTM 450 EXC"
+(https://sketchfab.com/3d-models/ktm-450-exc-d4a99a39c0ff48378ba47af8f8b74dea) by Motocross 3D
+(https://sketchfab.com/mx-3d), licensed under CC-BY-4.0. It was levelled, its front end turned
+straight, its side stand removed, cut into moving parts and simplified for the browser; see
+`assets/models/ktm-450-exc-LICENSE.txt`.
+
+The Yamaha YZ450F is drawn with "2022 Yamaha YZ450F"
+(https://sketchfab.com/3d-models/2022-yamaha-yz450f-dfff1637219f44d6bfa3ed3c9708d523) by Res1n
+(https://sketchfab.com/Res1n), licensed under CC-BY-4.0. Its rigged fenders were baked into the
+rest pose and it was simplified for the browser; see `assets/models/yamaha-yz450f-LICENSE.txt`.
+Neither real bike has a kickstarter: the lever on both is the game's own.
+
 The Surron Light Bee X is drawn with a model the owner supplied (a Roblox Studio OBJ export,
 `lbxformygame.obj`), converted to glTF, simplified and coloured by part, since it came without
 materials or textures.

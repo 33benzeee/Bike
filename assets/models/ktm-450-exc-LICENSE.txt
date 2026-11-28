@@ -1,0 +1,14 @@
+Model Information:
+* title:	KTM 450 EXC
+* source:	https://sketchfab.com/3d-models/ktm-450-exc-d4a99a39c0ff48378ba47af8f8b74dea
+* author:	Motocross 3D (https://sketchfab.com/mx-3d)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+This work is based on "KTM 450 EXC" (https://sketchfab.com/3d-models/ktm-450-exc-d4a99a39c0ff48378ba47af8f8b74dea) by Motocross 3D (https://sketchfab.com/mx-3d) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+Changes: levelled, front end turned straight, side stand removed, meshes split into moving parts
+and merged by part and material, meshes simplified, normals dropped (rebuilt on load), textures
+reduced to 1024 px JPEG.

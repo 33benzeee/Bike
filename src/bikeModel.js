@@ -395,6 +395,7 @@ export function buildBike(spec, look) {
   // everything built so far is the procedural look; a detailed model can hide it (bikeGlb.js)
   group.traverse((o) => { if (o.isMesh) o.userData.proc = true; });
   for (const o of [...leds, plate]) o.userData.proc = false;
+  if (kick) kick.traverse((o) => { o.userData.proc = false; }); // stays on a detailed model too
   flag.traverse((o) => { o.userData.proc = false; });
 
   const model = {

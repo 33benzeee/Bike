@@ -42,6 +42,34 @@ export const GLB_BIKES = {
     rims: /^Cylinder0(06|07|46|47)_/, // the rims (by mesh name: their material was merged with the cables')
     paint: { frame: ['M_Frame'], swingarm: ['M_Frame'], fork: ['M_Fox40_1'], seat: ['M_Seat'], shock: ['MetalOrange'] },
   },
+  // rigged for animation in the file: the fenders and plates were baked to the rest pose (see
+  // assets/models/yamaha-yz450f-LICENSE.txt), so every part hangs off one of the rig's bones
+  yz: {
+    url: 'assets/models/yamaha-yz450f.json',
+    credit: '"2022 Yamaha YZ450F" by Res1n (sketchfab.com/Res1n), CC BY 4.0',
+    creditUrl: 'https://sketchfab.com/3d-models/2022-yamaha-yz450f-dfff1637219f44d6bfa3ed3c9708d523',
+    frontWheel: /^FRONT-WHEEL-DEF_09$/, rearWheel: /^REAR-WHEEL-DEF_017$/,
+    wheelF: /^FRONT_TIRE$/, wheelR: /^REAR_TIRE$/,
+    forkLower: /^FRONT-SUS-ATTATCH_04$/,                 // lower legs, axle and caliper
+    fork: /^(FRONT-STEER_02|FUEL_CAP00[12]__FORK)$/,     // clamps, bars, front fender and number plate
+    swing: /^(SUS-REAR_013|Circle005)$/,                 // swingarm and the chain
+    forkAxis: /^FRONT-STEER_02$/, swingPivot: /^SUS-REAR_013$/, // bones: the steering one lies along the head tube
+    grips: /^HANDLEBARS$/, seat: /^FUEL_CAP005$/, pegs: /^Plane001$/, tail: /^FUEL_CAP001__BODY$/,
+    paint: { plastics: ['FENDERS', 'SHROUDS', 'FORKGUARD'], rims: ['RIMS'], seat: ['SEAT'], grips: ['HANDLEBAR'], fork: ['FORK'] },
+  },
+  // the file is one mesh per material across the whole bike, parked on its stand with the bars
+  // turned; it was levelled, straightened and cut into moving parts by prefix (FW_ front wheel,
+  // RW_ rear wheel, FL_ fork lowers, FK_ steering, SW_ swingarm, BD_ frame)
+  ktm: {
+    url: 'assets/models/ktm-450-exc.json',
+    credit: '"KTM 450 EXC" by Motocross 3D (sketchfab.com/mx-3d), CC BY 4.0',
+    creditUrl: 'https://sketchfab.com/3d-models/ktm-450-exc-d4a99a39c0ff48378ba47af8f8b74dea',
+    frontWheel: /^FW_/, rearWheel: /^RW_/, wheelF: /^FW_Tyres$/, wheelR: /^RW_Tyres$/,
+    forkLower: /^FL_/, fork: /^FK_/, swing: /^SW_/,
+    axisPts: [[0, 0, 0.6874], [0, 0.8917, 0.2348]], pivotPt: [0, 0.1479, -0.1729],
+    grips: /^FK_BAR$/, seat: /^BD_SEAT$/, pegs: /^BD_PEGS$/, tail: /^BD_TAIL$/,
+    paint: { plastics: ['Orange_Plastics'], frame: ['Orange_Metal'], rims: ['Rims'], seat: ['Black_Seat'], fork: ['Shock_Metal'] },
+  },
   surron: {
     url: 'assets/models/surron-lbx.json', // converted from the owner's Roblox Studio export (no textures: colours by part)
     frontWheel: /^(Wheellfchild001|Bikediscf001)/,
@@ -253,6 +281,8 @@ export function applyGlb(model) {
   model.anchors.tail.set(0, tb.min.y + (tb.max.y - tb.min.y) * 0.55, tb.min.z + 0.04);
   if (model.flag) { model.flag.position.copy(model.anchors.tail); model.flag.position.y -= 0.03; }
   if (model.plate) model.plate.position.set(0, model.anchors.tail.y - 0.075, model.anchors.tail.z - 0.012);
+  // petrol bikes keep the built-in kickstarter: on the right of the engine, just ahead of the peg
+  if (model.kick) { model.kick.position.set(model.anchors.pegR.x + 0.08, model.anchors.pegR.y + 0.07, model.anchors.pegR.z + 0.16); model.setKick(0); }
 
   // wheel LEDs: refit the rings to this model's rims, just outside each rim's sides
   // (the built-in rings sit inside the hub and sprocket of a wider detailed wheel)
