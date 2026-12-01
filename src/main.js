@@ -842,12 +842,15 @@ class Game {
     // ---- effects
     const rx = p.x + hx * p.rsR, rz = p.z + hz * p.rsR, ry = this.terrain.height(rx, rz);
     const sliding = (p.rearLocked || p.slipRear) && p.rearContact && !p.crashed;
-    this.effects.skid(rx, ry, rz, sliding && p.surface < 2);
+    // the back tyre scrubbing round a hard turn or a swung wheelie leaves its mark too
+    const scrub = p.rearContact && !p.crashed ? p.scrub || 0 : 0;
+    this.effects.skid(rx, ry, rz, (sliding || scrub > 0.45) && p.surface < 2);
     this.dustT -= dt;
     if (this.dustT <= 0 && !p.crashed) {
       this.dustT = 0.05;
       if (p.rearContact && DUST[p.surface] && Math.abs(p.speed) > 4) this.effects.dust(rx, ry, rz, 1, DUST[p.surface], 0.6);
       if (p.slipRear && p.rearContact && p.surface < 2) this.effects.smoke(rx, ry, rz, p.burning ? 3 : 1);
+      else if (scrub > 0.3 && Math.random() < scrub) { if (p.surface < 2) this.effects.smoke(rx, ry, rz, 1); else if (DUST[p.surface]) this.effects.dust(rx, ry, rz, 2, DUST[p.surface], 0.8); }
       if (w.drag > 0.8 && p.wheelieT > 0.2 && Math.abs(p.speed) > 3) this.effects.sparks(rx + hz * 0.34 - hx * 0.25, ry, rz - hx * 0.34 - hz * 0.25, 2, p.vx, p.vz);
       // the free hand scraping the tarmac
       if (Math.abs(p.speed) > 3) for (let i = 0; i < 2; i++) if (this.rider.handContacts[i]) { const hw = this.rider.handWorlds[i]; this.effects.sparks(hw.x, hw.y - 0.04, hw.z, 2, p.vx, p.vz); }
@@ -1168,7 +1171,8 @@ class Game {
       return;
     }
     const r = sp.rR;
-    const lean = p.lean + this.rider.w.stop * 0.09;
+    // the rider keeps their shoulders up and pushes the bike further over beneath them
+    const lean = p.lean + this.rider.w.stop * 0.09 + this.rider.turnPose(dt, p, sp);
     const sl = Math.sin(lean), cl = Math.cos(lean);
     let y = p.y + p.ryR - r * (1 - cl);
     if (!model.hasRearSusp) y += Math.min(p.rearPen, sp.susp.tR);

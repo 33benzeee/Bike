@@ -28,9 +28,10 @@ const SPEEDMAX_G = [0, 1.5, 4.5]; // extra forward push with each speed code, in
 // leaning into turns (see 'steering and lean'): how far over a bike goes at most, how quickly the
 // rider takes it there (natural frequency, rad/s), the rider's balance loop (natural frequency, damping), the
 // speeds over which pointing the bars hands over to leaning (m/s), how far a wheelie leans,
-// how hard a (75 kg) rider can tip the bike with their body (rad/s^2) and how much of the lock
-// they'll use to countersteer
-const LEAN = { max: 0.8, wref: 7, wn: 6, zeta: 0.9, v0: 1.5, v1: 4, wheelie: 0.9, wheelieYawT: 0.12, fastV0: 6, fastV1: 14, fast: 1, body: 9, bars: 0.6 };
+// how hard a (75 kg) rider can tip the bike with their body (rad/s^2), how much of the lock
+// they'll use to countersteer, and how far past the pull that holds the deepest lean the tyres
+// let the bars turn it for a moment (the rest of a quick change of direction is the hips)
+const LEAN = { max: 0.8, wref: 7, wn: 6, zeta: 0.9, v0: 1.5, v1: 4, wheelie: 0.9, wheelieYawT: 0.12, fastV0: 6, fastV1: 14, fast: 1, body: 15, bars: 0.6, gripOver: 1.3 };
 const AIR_RATE = 3.3; // rad/s: how fast a full lean flips the bike in the air (a flip in ~2 s)
 const SEMI = { live: 1.2, past: 0.25, catch: 0.5, damp: 1.2 };
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -81,7 +82,7 @@ export class BikePhysics {
     this.surface = 0; this.yawRate = 0; this.airYaw = 0; this.wheelieYaw = 0;
     this.groundPitch = 0; this.flipAccum = 0; this.airPeak = 0; this._airVy = 0; this._airU = 0; this._cn = 0; this._cny = 1; this._airStartPitch = 0;
     this.rsR = 0; this.ryR = 0; this.rsF = 0; this.ryF = 0;
-    this.assistBrake = 0; this.effThrottle = 0; this.frontG = 1; this.committed = false; this.backT = 0; this.frontIn = 0; this.scraping = false; this.burning = false; this.scrapeT = 0;
+    this.assistBrake = 0; this.effThrottle = 0; this.frontG = 1; this.committed = false; this.backT = 0; this.frontIn = 0; this.scraping = false; this.burning = false; this.scrapeT = 0; this.scrub = 0;
     this.bikeRoll = 0; this.bikeYawVel = 0;
     this.events.length = 0;
   }
@@ -546,7 +547,12 @@ export class BikePhysics {
       const b = u > 0 ? smooth(LEAN.v0, LEAN.v1, u) : 0;
       // (plus the extra a rider finds when the bars ran out of lock last step: see 'sat' below)
       const body = LEAN.body * Math.min(1, 75 / m) + (1 - b) * 60 + 40 * (this._sat || 0), u2 = Math.max(u * u, 0.04);
-      const aBars = (u2 * Math.tan(sp.steerMax * LEAN.bars)) / L;
+      // The bars only turn the bike as hard as the tyres can pull it round: a little past what
+      // the deepest lean needs, never the two-g flick a quick change of direction would ask of
+      // them. The rider's hips throw the bike over for the rest.
+      const aGrip = G * Math.tan(maxLean) * LEAN.gripOver;
+      const lock = au < 0.5 ? sp.steerMax : Math.min(sp.steerMax, Math.atan((aGrip * L) / u2));
+      const aBars = Math.min((u2 * Math.tan(sp.steerMax * LEAN.bars)) / L, aGrip);
       // never ask for more lean than body and bars can deliver between them
       let refAcc = wr * wr * (want - r) - 2 * wr * this.leanRefVel;
       refAcc = clamp(refAcc, (G * Math.sin(r) - aBars * Math.cos(r)) / hc - body, (G * Math.sin(r) + aBars * Math.cos(r)) / hc + body);
@@ -571,10 +577,11 @@ export class BikePhysics {
       const wn = LEAN.wn, z = LEAN.zeta, e = this.lean - r, ev = this.leanVel - this.leanRefVel;
       delta += b * ((L * hc * wn * wn) / u2 * e + (L * hc * 2 * z * wn) / u2 * ev);
       if (au < 0.5) delta = this.steer * sp.steerMax; // walking it, or stopped
-      // bars on full lock and still not enough: hips (and a dabbed foot) finish the job
-      const sat = au < 0.5 ? 0 : clamp((Math.abs(delta) - sp.steerMax) / (0.3 * sp.steerMax), 0, 1);
+      // bars on full lock (or turning as hard as the tyres allow) and still not enough: hips (and
+      // a dabbed foot) finish the job
+      const sat = au < 0.5 ? 0 : clamp((Math.abs(delta) - lock) / (0.3 * lock), 0, 1);
       this._sat = sat;
-      delta = clamp(delta, -sp.steerMax, sp.steerMax);
+      delta = clamp(delta, -lock, lock);
       this.steerAngle = delta;
       this._bodyAcc = clamp(bodyFF - (1 - b * (1 - sat)) * (wn * wn * e + 2 * z * wn * ev), -body, body);
       // With the front up there are no bars to turn. The rider twists the bike round its back
@@ -603,6 +610,13 @@ export class BikePhysics {
       this.lean = clamp(this.lean + this.leanVel * h, -LEAN.max - 0.2, LEAN.max + 0.2);
       // on the stop: don't keep winding up speed into it
       if (Math.abs(this.lean) >= LEAN.max + 0.2 && this.leanVel * this.lean > 0) this.leanVel = 0;
+      // How hard the back tyre is scrubbing sideways (0..1), for its marks and smoke: turning
+      // near what the tyres will hold, or swinging a wheelie round on the throttle.
+      // (On the back wheel alone it carries all the weight and all the drive as well, so it lets
+      // go sooner.)
+      const scrubT = !rearC || au < 4 ? 0 : fg > 0.5 ? clamp((Math.abs(u * yawRate) / aGrip - 0.78) / 0.17, 0, 1)
+        : clamp((Math.abs(u * yawRate) / aGrip - 0.3) / 0.25, 0, 1) * clamp(this.throttle * 1.5, 0, 1);
+      this.scrub += (scrubT - this.scrub) * Math.min(1, 20 * h);
       if (this.rearLocked && frontC && au > 3) yawRate += this.steer * 1.5 * Math.min(1, au / 8);
       if (this.burning) yawRate += this.steer * 2.4 * this.throttle; // swing the back end round: donuts
       this.airYaw = 0;
@@ -610,7 +624,7 @@ export class BikePhysics {
       // airborne: a little whip, lean follows
       this.airYaw += (this.steer * 0.7 - this.airYaw) * Math.min(1, 6 * h);
       this.leanRef = this.lean; this.leanRefVel = this.leanVel; this.steerAngle += (this.steer * sp.steerMax * 0.4 - this.steerAngle) * Math.min(1, 8 * h);
-      yawRate = this.airYaw; this.wheelieYaw = yawRate;
+      yawRate = this.airYaw; this.wheelieYaw = yawRate; this.scrub = 0;
       const la = 36 * (this.steer * 0.35 - this.lean) - 9 * this.leanVel;
       this.leanVel += la * h;
       this.lean += this.leanVel * h;

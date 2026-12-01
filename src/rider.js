@@ -128,6 +128,9 @@ export class Rider {
     this.style = 'classic'; this.newTorso = null;
 
     this.w = { one: 0, no: 0, stand: 0, drag: 0, hand: 0, stop: 0, air: 0 };
+    // turning with the body (see turnPose): the bike's lean past the pair's, the rider's roll
+    // against the bike, the hips across the seat, the twist into the turn, where the head looks
+    this.tp = { e: 0, ev: 0, rel: 0, relV: 0, push: 0, lv: null, hip: 0, twist: 0, look: 0, upright: 0 };
     this.handContact = false; this.terrain = null;
     this.hip = V(); this.torsoPitch = 0.3; this.t = 0; this.crankA = 0;
     this.firstPerson = false;
@@ -332,6 +335,50 @@ export class Rider {
     rag.x = hipM.x; rag.y = hipM.y; rag.z = hipM.z;
   }
 
+  // ---- turning with the body
+  // A rider doesn't tip over in one piece with the bike. They keep their shoulders up over the
+  // turn and push the bike down under them with their hips and knees, so the bike leans further
+  // than they do, and the two together lean just as far as the turn needs (the physics' lean is
+  // the pair's). How far the bike goes past them depends on its weight against theirs: a 14 kg
+  // BMX goes over freely while the rider barely moves, a 105 kg dirt bike only gets more lean
+  // if the rider leans less. Throwing the bike from one side to the other, the hips shove it
+  // and the bike leads, the shoulders follow. Called before the bike is posed: returns how much
+  // further than the pair the bike itself leans.
+  turnPose(dt, phys, spec) {
+    const tp = this.tp, w = this.w;
+    dt = Math.min(dt, 1 / 20);
+    const on = phys.crashed ? 0 : (1 - w.air) * (1 - w.stop) * (1 - 0.6 * w.stand);
+    const lean = phys.lean || 0, lv = phys.leanVel || 0;
+    // the hips' shove: how hard the bike is being thrown over right now (on two wheels or one)
+    const push = clamp((lv - (tp.lv ?? lv)) / Math.max(dt, 1e-3) / 14, -1, 1) * on;
+    tp.lv = lv;
+    tp.push += (push - tp.push) * Math.min(1, dt / 0.08);
+    // the bike's lean past the pair's: a share of the turn, plus a lead while the hips shove. A
+    // pedal bike is light enough that the rider's lean all but is the pair's, so it goes past
+    // less (and keeps its inside pedal off the road)
+    const pedal = spec.cls === 'pedal', share = pedal ? 0.3 : 0.45, most = pedal ? 0.18 : 0.28, deepest = pedal ? 0.86 : 0.95;
+    let eT = (clamp(share * lean, -most, most) + 0.08 * tp.push) * on;
+    eT = clamp(eT, -deepest - lean, deepest - lean); // footpegs off the road
+    // the rider's share: whatever keeps bike + rider at the pair's lean (by weight and height)
+    const q = clamp(((spec.totalMass || 85) - 70) * 0.55 / 70, 0.1, 0.95);
+    // the bike follows briskly; the shoulders a touch behind it on a softer spring, so they sway
+    // with a quick change of side
+    const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, wn = 14, wr = 11;
+    for (let i = 0; i < n; i++) {
+      tp.ev += (wn * wn * (eT - tp.e) - 2 * 0.75 * wn * tp.ev) * h; tp.e += tp.ev * h;
+      tp.relV += (wr * wr * (tp.e * (1 + q) - tp.rel) - 2 * 0.55 * wr * tp.relV) * h; tp.rel += tp.relV * h;
+    }
+    // the hips slide across the seat to the outside of the turn, and shove the other way to throw it
+    tp.hip += ((-0.08 * clamp(tp.e / 0.28, -1, 1) - 0.045 * tp.push) * on - tp.hip) * Math.min(1, dt / 0.1);
+    // shoulders turn into the corner, eyes further still
+    const turn = clamp(lean / 0.7, -1, 1) * on;
+    tp.twist += (0.3 * turn - tp.twist) * Math.min(1, dt / 0.15);
+    tp.look += ((0.42 * turn + 0.12 * (phys.steer || 0)) * (1 - w.air * 0.5) - tp.look) * Math.min(1, dt / 0.12);
+    // how far over the rider's shoulders are in the world: the head levels most of it out
+    tp.upright = lean + tp.e - tp.rel;
+    return tp.e;
+  }
+
   // tr: { one, no, stand, drag } booleans. ground: world Y under the rear wheel.
   update(dt, phys, model, tr, ground) {
     this.t += dt;
@@ -372,11 +419,18 @@ export class Rider {
     hip.z += -lean * 0.11 - Math.max(0, wheelie) * 0.06;
     hip.y += -hop * 0.07 + standG * 0.43 + superman * 0.28 + Math.abs(lean) * 0.02;
     hip.z += standG * 0.08 - superman * 0.25;
-    hip.x = phys.steer * 0.02 + w.stop * 0.04;
+    // turning (see turnPose): hips across the seat, shoulders held up against the bike's lean and
+    // turned into the corner, the head level and looking through it. Walking pace, with no lean
+    // to speak of, the rider just leans a little into the bars.
+    const tp = this.tp, slow = 1 - clamp((Math.abs(phys.speed) - 1) / 2, 0, 1);
+    hip.x = phys.steer * 0.02 + w.stop * 0.04 + tp.hip;
     this.torso.position.copy(hip);
-    this.torso.rotation.set(this.torsoPitch, phys.steer * 0.12 * (1 - w.no), -phys.steer * 0.06 + w.one * 0.08, 'YXZ');
-    this.head.rotation.set(clamp(0.12 + phys.pitch - this.torsoPitch, -0.9, 0.8), phys.steer * 0.3, 0);
+    this.torso.rotation.set(this.torsoPitch, phys.steer * 0.12 * (1 - w.no) + tp.twist, -phys.steer * 0.06 * slow + w.one * 0.08 + tp.rel, 'YXZ');
+    this.head.rotation.set(clamp(0.12 + phys.pitch - this.torsoPitch, -0.9, 0.8), phys.steer * 0.3 * slow + tp.look, 0.7 * tp.upright);
     this.torso.updateMatrix();
+    // the bike's own lean, for which elbow rides high and which knee opens
+    const bikeLean = (phys.lean || 0) + tp.e;
+    const dirt = cls === 'emoto';
 
     // ---- arms
     model.fork.updateMatrix();
@@ -394,7 +448,10 @@ export class Rider {
       if (free > 0.01) a.target.lerp(this._swingHand(s, dt, a.root, model, ground), free);
       // (keep tracking the shoulder, so a hand let go at speed starts moving with the bike)
       else { const st = this._sw[s]; st.prev.copy(a.root); model.group.localToWorld(st.prev); st.ok = true; st.on = false; st.contact = false; this.handContacts[s] = false; this.handContact = this._sw[0].contact || this._sw[1].contact; }
-      _p.set(sx * 1, -0.6, -0.5);
+      // elbows out (up and out on a motor bike: the attack position), the outside one riding
+      // high over the grip as the bike leans away beneath it
+      const outside = clamp(-sx * bikeLean / 0.6, 0, 1);
+      _p.set(sx * 1, (dirt ? -0.32 : -0.5) + 0.55 * outside, -0.5);
       ik(a.root, a.target, L_UPPER, L_FORE, _p, a.mid, a.end); a.bend.copy(_p);
       seg(a.up, a.root, a.mid, a.bend, -1); seg(a.fore, a.mid, a.end, a.bend, -1);
       a.hand.position.copy(a.end); a.hand.quaternion.copy(a.fore.quaternion);
@@ -438,7 +495,9 @@ export class Rider {
         const out = w.drag * w.air;
         if (out > 0.01) { _t.copy(l.root); _t.x += 0.72; _t.y += 0.1; _t.z += 0.3; l.target.lerp(_t, out); }
       }
-      _p.set(sx * 0.35, 0.35, 1);
+      // the inside knee opens towards the corner
+      const inside = clamp(sx * bikeLean / 0.6, 0, 1);
+      _p.set(sx * (0.35 + 0.9 * inside), 0.35, 1);
       ik(l.root, l.target, L_THIGH, L_SHIN, _p, l.mid, l.end); l.bend.copy(_p);
       seg(l.up, l.root, l.mid, l.bend, 1); seg(l.fore, l.mid, l.end, l.bend, 1);
       l.foot.position.copy(l.end); l.foot.position.z += 0.06; l.foot.position.y -= 0.03;

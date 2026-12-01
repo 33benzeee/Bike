@@ -141,10 +141,10 @@ export class CameraRig {
         cam.rotation.set(phys.pitch * 0.45 - 0.26, phys.yaw + Math.PI - phys.steer * 0.08, phys.lean * 0.65, 'YXZ');
         fovT += 12;
       } else {
-        // bolted to the bars: you feel every degree
+        // bolted to the bars: you feel every degree (the bike's own lean, deeper than the rider's)
         _v.set(0, 0.42, -0.12); model.fork.localToWorld(_v);
         cam.position.copy(_v);
-        cam.rotation.set(phys.pitch * 0.9 - 0.12, phys.yaw + Math.PI, phys.lean * 0.9, 'YXZ');
+        cam.rotation.set(phys.pitch * 0.9 - 0.12, phys.yaw + Math.PI, (phys.lean + ((rider && rider.tp) ? rider.tp.e : 0)) * 0.9, 'YXZ');
         fovT += 16;
       }
       fovT *= Math.max(0.5, Math.min(1, this.zoom)); // zooming in on these views narrows them

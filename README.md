@@ -66,9 +66,18 @@ wall? Hold brake to paddle backwards.
   tyres that holds a lean only when the turn's pull matches gravity. The rider countersteers
   (a flick of the bars the other way, visible on the front wheel) and shifts their body to
   tip it in, more body on light bikes and more bars on heavy ones; at walking pace they just
-  point the bars. Grip caps the lean at about 45°. On the back wheel the rider twists the
-  bike round its rear tyre and tips it into the turn, so a wheelie swerve swings the bike round
-  to point where it's going (harder at speed, so fast swerves still show).
+  point the bars. Grip caps the lean at about 45°, and the bars never pull the bike round
+  harder than the tyres can grip: a quick change of direction is thrown with the hips. On the
+  back wheel the rider twists the bike round its rear tyre and tips it into the turn, so a
+  wheelie swerve swings the bike round to point where it's going (harder at speed, so fast
+  swerves still show). The back tyre scrubs (marks, smoke or dust) at the limit of a turn or a
+  hard-swung wheelie.
+- **Riding with the body** — the rider doesn't tip over in one piece with the bike: they keep
+  their shoulders up and push the bike down under them, so the bike leans further than they
+  do (as far as its weight against theirs allows: a dirt bike goes well past its rider, a BMX
+  barely). Their hips slide across the seat and shove the bike from side to side, the shoulders
+  turn into the corner, the head stays level and looks through it, the outside elbow rides up
+  over the grip and the inside knee opens.
 - **Twelve bikes** — Wheelie Bike, Trail MTB, Enduro FS (full suspension), Santa Cruz V10 (downhill), Macfox X1, Super73-RX, Surron Light Bee X,
   Talaria Sting R, E Ride Pro-SS, the Stark Varg, and two petrol motocross bikes, the KTM 450 SX-F and Yamaha YZ450F,
   each with its own weight, geometry, power curve, balance point and temperament.
