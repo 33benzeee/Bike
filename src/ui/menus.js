@@ -3,12 +3,17 @@ import { BIKES, BIKE_BY_ID, MODS, MOD_BY_ID, SUSP_TUNES, PAINT_PARTS, WRAPS, LED
 import { CHALLENGES } from '../progress.js';
 import { HELMETS, RARITY, CASE_PRICE, DUPLICATE_REFUND, HELMET_MODEL_CREDIT } from '../helmets.js';
 import { RACES, MEDALS, FOOD, clock, medalCash } from '../jobs.js';
+
+// the maps, in the order the MAP button steps through them
+export const MAP_ORDER = ['city', 'city2', 'desert', 'desert2'];
+export const MAP_NAMES = { city: 'CITY', city2: 'CITY (NEW)', desert: 'DESERT', desert2: 'DESERT (NEW)' };
 import { GLB_BIKES } from '../bikeGlb.js';
 import { TIMES } from '../world/sky.js';
 import { CAM_MODES } from '../camera.js';
 import { DEVICE_LABEL } from '../device.js';
 import { HOMES, HOME_BY_ID } from '../homes.js';
 import { money } from './hud.js';
+import { RIDER_STYLES, RIDER_NAMES } from '../rider.js';
 
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 // h, s, v in 0..1 -> 0xRRGGBB
@@ -71,7 +76,8 @@ export class Menus {
     const g = this.game, au = g.audio, s = g.save;
     switch (a) {
       case 'ride': au.ui(); g.startRide(); break;
-      case 'map': au.ui(); g.applySetting('map', g.desert ? 'city' : 'desert'); break;
+      case 'map': { au.ui(); const i = MAP_ORDER.indexOf(g.mapId); g.applySetting('map', MAP_ORDER[(i + 1) % MAP_ORDER.length]); break; }
+      case 'rider': { au.ui(); const i = RIDER_STYLES.indexOf(s.data.settings.rider); g.applySetting('rider', RIDER_STYLES[(i + 1) % RIDER_STYLES.length]); this.refresh(); break; }
       case 'resume': au.ui(); g.resume(); break;
       case 'go': au.ui(); this.show(v); break;
       case 'back': au.ui(); if (this.current === 'dealer' || this.current === 'customs') g.closeShop(); else if (this.current === 'home') g.closeHome(); else this.show(this.parent); break;
@@ -175,7 +181,8 @@ export class Menus {
       <div class="menu">
         <button class="btn primary" data-a="${pause ? 'resume' : 'ride'}">${pause ? 'RESUME' : 'RIDE'}</button>
         ${pause && g.jobs.mode ? `<button class="btn" data-a="abandon">${g.jobs.mode === 'delivery' ? 'ABANDON DELIVERY' : g.jobs.mode === 'wheelie' ? 'QUIT WHEELIE RUN' : 'QUIT RACE'}</button>` : ''}
-        <button class="btn" data-a="map">MAP <small>${g.desert ? 'DESERT · tap for the city' : 'CITY · tap for the desert'}</small></button>
+        <button class="btn" data-a="map">MAP <small>${MAP_NAMES[g.mapId] || 'CITY'} · tap for ${(MAP_NAMES[MAP_ORDER[(MAP_ORDER.indexOf(g.mapId) + 1) % MAP_ORDER.length]] || '').toLowerCase()}</small></button>
+        ${(() => { const cur = RIDER_NAMES[g.save.data.settings.rider] ? g.save.data.settings.rider : 'classic', nx = RIDER_STYLES[(RIDER_STYLES.indexOf(cur) + 1) % RIDER_STYLES.length]; return `<button class="btn" data-a="rider">RIDER <small>${RIDER_NAMES[cur]} · tap for ${RIDER_NAMES[nx].toLowerCase()}</small></button>`; })()}
         <button class="btn" data-a="go" data-v="garage">GARAGE <small>${Object.keys(g.save.data.owned).filter((id) => BIKE_BY_ID[id]).length}/${BIKES.length} BIKES</small></button>
         <button class="btn" data-a="go" data-v="events">SEASON &amp; RACES <small>${g.jobs.seasonFound()}/${g.jobs.tokens.length}</small></button>
         <button class="btn" data-a="go" data-v="challenges">CHALLENGES <small>${Object.keys(g.save.data.done).length}/${CHALLENGES.length}</small></button>
@@ -472,7 +479,7 @@ export class Menus {
   _events() {
     const g = this.game, s = g.save, J = g.jobs, se = J.season, n = J.seasonFound(), total = J.tokens.length, done = s.data.season.done;
     const ft = s.data.settings.units === 'mph', dist = (m) => (ft ? `${Math.round(m * 3.281)} ft` : `${Math.round(m)} m`);
-    const races = RACES.map((r) => {
+    const races = (J.races || RACES).map((r) => {
       const b = s.data.races[r.id] || { best: null, medal: 0 }, fmt = (v) => (r.wheelie ? dist(v) : clock(v));
       return `<div class="race ${r.wheelie ? 'w' : ''}"><div class="n">${r.name}</div><div class="m m${b.medal}">${b.medal ? MEDALS[b.medal] : 'NO MEDAL'}</div>
         <div class="d">${r.wheelie ? 'Longest wheelie in 60 s' : `${dist(r.len)} · ${r.nodes.length} checkpoints`} · best ${b.best == null ? '—' : fmt(b.best)}<br>
@@ -489,7 +496,7 @@ export class Menus {
         <div class="sec">Races and wheelie runs · stop in a blue or pink ring to start</div>
         ${races}
         <div class="sec">Deliveries · stop in an orange ring to pick up an order</div>
-        <div class="race food"><div class="n">${FOOD.length} restaurants</div><div class="m m3">${money(j.earned)}</div>
+        <div class="race food"><div class="n">${(J.foods || FOOD).length} restaurants</div><div class="m m3">${money(j.earned)}</div>
           <div class="d">${j.deliveries} delivered · best streak ${j.streakBest}<br>Faster drops tip more, wheelies on the way add a bonus, crashes damage the order, and each delivery in a row adds 10%.</div></div>
       </div></div></div>`;
   }

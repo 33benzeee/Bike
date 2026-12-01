@@ -4,11 +4,14 @@
 import * as THREE from 'three';
 import { buildHelmet } from './helmets.js';
 import { circleVsObstacle } from './world/terrain.js';
+import { toGlb } from './bikeGlb.js';
+import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const V = () => new THREE.Vector3();
-const _d = V(), _p = V(), _t = V(), _f = V();
+const _d = V(), _p = V(), _t = V(), _f = V(), _x = V(), _z = V(), _q = V();
 const _m = new THREE.Matrix4(), _hit = { nx: 0, nz: 0 };
+const _flip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 const L_UPPER = 0.31, L_FORE = 0.3, L_THIGH = 0.45, L_SHIN = 0.47;
@@ -29,17 +32,67 @@ function ik(a, t, l1, l2, pole, mid, end) {
   end.copy(a).addScaledVector(_d, dc);
 }
 
-function seg(mesh, a, b) {
+// Put a limb part between joints a and b. The classic parts are unit cylinders, stretched to
+// fit. The modelled parts (userData.L = their length) keep their shape, and turn so their
+// front (+Z) faces the way the joint bends (bend * sign): knee guards stay on the knees.
+function seg(mesh, a, b, bend, sign = 1) {
   _d.subVectors(b, a);
   const len = _d.length() || 1e-5;
   mesh.position.copy(a).addScaledVector(_d, 0.5);
-  mesh.quaternion.setFromUnitVectors(UP, _d.divideScalar(len));
-  mesh.scale.y = len;
+  _d.divideScalar(len);
+  const L = mesh.userData.L;
+  if (!L) { mesh.quaternion.setFromUnitVectors(UP, _d); mesh.scale.y = len; return; }
+  if (bend) _z.copy(bend).multiplyScalar(sign); else _z.set(0, 0, 1);
+  _z.addScaledVector(_d, -_z.dot(_d));
+  if (_z.lengthSq() < 1e-8) { _z.set(0, 0, 1).addScaledVector(_d, -_d.z); if (_z.lengthSq() < 1e-8) _z.set(1, 0, 0).addScaledVector(_d, -_d.x); }
+  _z.normalize(); _x.crossVectors(_d, _z);
+  _m.makeBasis(_x, _d, _z); mesh.quaternion.setFromRotationMatrix(_m);
+  mesh.scale.y = len / L;
 }
 
 export const OUTFITS = {
   hoodie: 0x2a2e37, pants: 0x1f2126, shoes: 0xf0f0f0, gloves: 0x111111, helmet: 0xf4f4f4, visor: 0x15181d, skin: 0xd8a47c, pack: 0x8a1f1f,
 };
+
+// ---- Rider (New): the motocross rider modelled in Blender (blender/rider2_build.py) ----------
+// Seven rigid parts the IK moves like the classic figure's: torso, upper arm, forearm, hand,
+// thigh, shin and boot (one of each, used on both sides).
+export const RIDER_STYLES = ['classic', 'new'];
+export const RIDER_NAMES = { classic: 'CLASSIC', new: 'MOTOCROSS (NEW)' };
+const PART_L = { R2_upperArm: L_UPPER, R2_foreArm: L_FORE, R2_thigh: L_THIGH, R2_shin: L_SHIN };
+const PART_NAMES = ['R2_torso', 'R2_upperArm', 'R2_foreArm', 'R2_hand', 'R2_thigh', 'R2_shin', 'R2_foot'];
+let riderModel = null;
+
+export function loadRiderModel(url = 'assets/models/rider2.json') {
+  if (riderModel) return Promise.resolve(true);
+  return fetch(url).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+    .then((json) => new Promise((resolve, reject) => new GLTFLoader().parse(toGlb(json), url.slice(0, url.lastIndexOf('/') + 1), resolve, reject)))
+    .then((gltf) => {
+      const parts = {};
+      gltf.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        let n = o; while (n && !PART_NAMES.includes(n.name)) n = n.parent;
+        if (!n) return;
+        const m = o.material;
+        if (m.roughness !== undefined) m.envMapIntensity = 0.8;
+        (parts[n.name] = parts[n.name] || []).push({ geometry: o.geometry, material: m });
+      });
+      if (!PART_NAMES.every((k) => parts[k])) throw new Error('rider model is missing parts');
+      riderModel = parts;
+      return true;
+    })
+    .catch((e) => { console.warn('rider model did not load; the classic rider stays', e); return false; });
+}
+
+function riderPart(name) {
+  const list = riderModel[name];
+  let o;
+  if (list.length === 1) o = new THREE.Mesh(list[0].geometry, list[0].material);
+  else { o = new THREE.Group(); for (const p of list) { const me = new THREE.Mesh(p.geometry, p.material); me.castShadow = true; o.add(me); } }
+  o.castShadow = true;
+  o.userData.L = PART_L[name] || 0;
+  return o;
+}
 
 export class Rider {
   constructor(colors = OUTFITS) {
@@ -66,8 +119,13 @@ export class Rider {
     this.helmetMat = mats.helmet; this.visorMat = mats.visor; // restyled by the helmet the player wears
     this.helmetEyes = helm.eyes;
 
-    this.arm = [0, 1].map(() => ({ up: limb(0.047, mats.hoodie), fore: limb(0.04, mats.hoodie), hand: boxM(0.075, 0.09, 0.085, mats.gloves), mid: V(), end: V(), root: V(), target: V() }));
-    this.leg = [0, 1].map(() => ({ up: limb(0.072, mats.pants), fore: limb(0.054, mats.pants), foot: boxM(0.095, 0.075, 0.25, mats.shoes), mid: V(), end: V(), root: V(), target: V() }));
+    this.arm = [0, 1].map(() => ({ up: limb(0.047, mats.hoodie), fore: limb(0.04, mats.hoodie), hand: boxM(0.075, 0.09, 0.085, mats.gloves), mid: V(), end: V(), root: V(), target: V(), bend: new THREE.Vector3(0, 0, -1) }));
+    this.leg = [0, 1].map(() => ({ up: limb(0.072, mats.pants), fore: limb(0.054, mats.pants), foot: boxM(0.095, 0.075, 0.25, mats.shoes), mid: V(), end: V(), root: V(), target: V(), bend: new THREE.Vector3(0, 0, 1) }));
+    // the classic figure's parts, so a style change can swap them back in
+    for (const a of this.arm) a.c = { up: a.up, fore: a.fore, hand: a.hand };
+    for (const l of this.leg) l.c = { up: l.up, fore: l.fore, foot: l.foot };
+    this.classicTorso = [chest, hips, pack, hood, neck];
+    this.style = 'classic'; this.newTorso = null;
 
     this.w = { one: 0, no: 0, stand: 0, drag: 0, hand: 0, stop: 0, air: 0 };
     this.handContact = false; this.terrain = null;
@@ -85,6 +143,40 @@ export class Rider {
   setFirstPerson(on) {
     this.firstPerson = on;
     this.head.visible = !on;
+  }
+
+  // 'classic' (the original figure) or 'new' (Rider (New), once its model has loaded).
+  // Returns the style now showing.
+  setStyle(style) {
+    const on = style === 'new' && !!riderModel;
+    if (on && !this.newTorso) {
+      this.newTorso = riderPart('R2_torso'); this.torso.add(this.newTorso);
+      for (const a of this.arm) { a.n = { up: riderPart('R2_upperArm'), fore: riderPart('R2_foreArm'), hand: riderPart('R2_hand') }; this.group.add(a.n.up, a.n.fore, a.n.hand); }
+      for (const l of this.leg) { l.n = { up: riderPart('R2_thigh'), fore: riderPart('R2_shin'), foot: riderPart('R2_foot') }; this.group.add(l.n.up, l.n.fore, l.n.foot); }
+    }
+    this.style = on ? 'new' : 'classic';
+    for (const p of this.classicTorso) p.visible = !on;
+    if (this.newTorso) this.newTorso.visible = on;
+    const swap = (o, keys) => {
+      for (const k of keys) {
+        const next = on ? o.n[k] : o.c[k];
+        if (o.n) o.n[k].visible = on;
+        o.c[k].visible = !on;
+        if (o[k] !== next) { next.position.copy(o[k].position); next.quaternion.copy(o[k].quaternion); o[k] = next; }
+      }
+    };
+    for (const a of this.arm) swap(a, ['up', 'fore', 'hand']);
+    for (const l of this.leg) swap(l, ['up', 'fore', 'foot']);
+    return this.style;
+  }
+
+  // which way a limb bends, from its three joints (keeps the last one when it's straight)
+  static bendOf(o, root, mid, end) {
+    _q.subVectors(end, root);
+    const n = _q.length(); if (n < 1e-5) return;
+    _q.divideScalar(n);
+    _x.subVectors(mid, root); _x.addScaledVector(_q, -_x.dot(_q));
+    if (_x.lengthSq() > 1e-8) o.bend.copy(_x.normalize());
   }
 
   // ---- ragdoll: 13 point masses held together by distance constraints
@@ -157,15 +249,15 @@ export class Rider {
       // swing forward lifted, push back planted
       l.target.set(sx * 0.11, 0.07 + Math.max(0, -Math.sin(a)) * 0.2 * sp, Math.cos(a) * 0.34 * sp * dir + 0.02);
       _p.set(sx * 0.15, 0.3, 1);
-      ik(l.root, l.target, L_THIGH, L_SHIN, _p, l.mid, l.end);
-      seg(l.up, l.root, l.mid); seg(l.fore, l.mid, l.end);
+      ik(l.root, l.target, L_THIGH, L_SHIN, _p, l.mid, l.end); l.bend.copy(_p);
+      seg(l.up, l.root, l.mid, l.bend, 1); seg(l.fore, l.mid, l.end, l.bend, 1);
       l.foot.position.copy(l.end); l.foot.position.z += 0.06; l.foot.position.y -= 0.03; l.foot.rotation.set(0, 0, 0);
       const ar = this.arm[s];
       ar.root.set(sx * SHOULDER_W, TORSO - 0.04, 0).applyMatrix4(this.torso.matrix);
       if (cuffed) { ar.target.set(sx * 0.045, 0.1, -0.2).applyMatrix4(this.torso.matrix); _p.set(sx * 1.2, 0.1, -1); }
       else { ar.target.copy(ar.root); ar.target.x += sx * 0.07; ar.target.y -= 0.5 - sp * 0.08; ar.target.z += 0.06 - Math.cos(a) * 0.26 * sp * dir + (1 - up) * 0.3; _p.set(sx * 0.4, -0.2, -1); }
-      ik(ar.root, ar.target, L_UPPER, L_FORE, _p, ar.mid, ar.end);
-      seg(ar.up, ar.root, ar.mid); seg(ar.fore, ar.mid, ar.end);
+      ik(ar.root, ar.target, L_UPPER, L_FORE, _p, ar.mid, ar.end); ar.bend.copy(_p);
+      seg(ar.up, ar.root, ar.mid, ar.bend, -1); seg(ar.fore, ar.mid, ar.end, ar.bend, -1);
       ar.hand.position.copy(ar.end); ar.hand.quaternion.copy(ar.fore.quaternion);
     }
   }
@@ -226,10 +318,15 @@ export class Rider {
     this.head.rotation.set(0.15, 0, 0);
     for (let s = 0; s < 2; s++) {
       const a = this.arm[s], l = this.leg[s];
-      seg(a.up, P[1 + s], P[5 + s]); seg(a.fore, P[5 + s], P[7 + s]);
+      Rider.bendOf(a, P[1 + s], P[5 + s], P[7 + s]); Rider.bendOf(l, P[3 + s], P[9 + s], P[11 + s]);
+      seg(a.up, P[1 + s], P[5 + s], a.bend, -1); seg(a.fore, P[5 + s], P[7 + s], a.bend, -1);
       a.hand.position.copy(P[7 + s]); a.hand.quaternion.copy(a.fore.quaternion);
-      seg(l.up, P[3 + s], P[9 + s]); seg(l.fore, P[9 + s], P[11 + s]);
-      l.foot.position.copy(P[11 + s]); l.foot.quaternion.copy(l.fore.quaternion);
+      seg(l.up, P[3 + s], P[9 + s], l.bend, 1); seg(l.fore, P[9 + s], P[11 + s], l.bend, 1);
+      if (this.style === 'new') {
+        // the boot: toes the way the knee points, its top up the shin, the ankle on the joint
+        l.foot.quaternion.copy(l.fore.quaternion).multiply(_flip);
+        l.foot.position.set(0, 0.03, -0.06).applyQuaternion(l.foot.quaternion).negate().add(P[11 + s]);
+      } else { l.foot.position.copy(P[11 + s]); l.foot.quaternion.copy(l.fore.quaternion); }
     }
     // the camera and the cops track the body, not the scripted estimate
     rag.x = hipM.x; rag.y = hipM.y; rag.z = hipM.z;
@@ -298,8 +395,8 @@ export class Rider {
       // (keep tracking the shoulder, so a hand let go at speed starts moving with the bike)
       else { const st = this._sw[s]; st.prev.copy(a.root); model.group.localToWorld(st.prev); st.ok = true; st.on = false; st.contact = false; this.handContacts[s] = false; this.handContact = this._sw[0].contact || this._sw[1].contact; }
       _p.set(sx * 1, -0.6, -0.5);
-      ik(a.root, a.target, L_UPPER, L_FORE, _p, a.mid, a.end);
-      seg(a.up, a.root, a.mid); seg(a.fore, a.mid, a.end);
+      ik(a.root, a.target, L_UPPER, L_FORE, _p, a.mid, a.end); a.bend.copy(_p);
+      seg(a.up, a.root, a.mid, a.bend, -1); seg(a.fore, a.mid, a.end, a.bend, -1);
       a.hand.position.copy(a.end); a.hand.quaternion.copy(a.fore.quaternion);
     }
 
@@ -342,8 +439,8 @@ export class Rider {
         if (out > 0.01) { _t.copy(l.root); _t.x += 0.72; _t.y += 0.1; _t.z += 0.3; l.target.lerp(_t, out); }
       }
       _p.set(sx * 0.35, 0.35, 1);
-      ik(l.root, l.target, L_THIGH, L_SHIN, _p, l.mid, l.end);
-      seg(l.up, l.root, l.mid); seg(l.fore, l.mid, l.end);
+      ik(l.root, l.target, L_THIGH, L_SHIN, _p, l.mid, l.end); l.bend.copy(_p);
+      seg(l.up, l.root, l.mid, l.bend, 1); seg(l.fore, l.mid, l.end, l.bend, 1);
       l.foot.position.copy(l.end); l.foot.position.z += 0.06; l.foot.position.y -= 0.03;
       const toes = model.crank ? 0 : -0.45 * this.hook * (1 - w.stand) - (s === 1 ? 0.25 * this.press : 0);
       l.foot.rotation.set(superman * 1.2 + (s === 0 ? w.drag * (1 - w.air) * 0.4 : 0) + toes, 0, 0);

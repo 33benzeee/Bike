@@ -95,6 +95,16 @@ export class Terrain {
     return s;
   }
 
+  // A ground triangle (any slope), for maps modelled in Blender. Height is interpolated
+  // across it; where triangles overlap other shapes the highest wins, as for the rest.
+  addTri(ax, ay, az, bx, by, bz, cx, cy, cz, surface = SURF.concrete) {
+    const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(d) < 1e-7) return null;
+    const s = { t: 3, cx, cz, ay, by, cy, k1: (bz - cz) / d, k2: (cx - bx) / d, k3: (cz - az) / d, k4: (ax - cx) / d, surface };
+    this._insert(this.hCells, s, Math.min(ax, bx, cx), Math.max(ax, bx, cx), Math.min(az, bz, cz), Math.max(az, bz, cz));
+    return s;
+  }
+
   height(x, z) {
     const c = this.hCells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
     let h = 0, surf = 0;
@@ -103,7 +113,13 @@ export class Terrain {
       for (let i = 0; i < c.length; i++) {
         const s = c[i];
         let v;
-        if (s.t === 0) {
+        if (s.t === 3) {
+          const px = x - s.cx, pz = z - s.cz;
+          const l1 = s.k1 * px + s.k2 * pz; if (l1 < -1e-4) continue;
+          const l2 = s.k3 * px + s.k4 * pz; if (l2 < -1e-4) continue;
+          const l3 = 1 - l1 - l2; if (l3 < -1e-4) continue;
+          v = l1 * s.ay + l2 * s.by + l3 * s.cy;
+        } else if (s.t === 0) {
           if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
           v = s.h;
         } else if (s.t === 1) {

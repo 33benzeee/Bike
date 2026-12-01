@@ -3,12 +3,14 @@ import * as THREE from 'three';
 import { Terrain, circleVsObstacle } from './world/terrain.js';
 import { buildCity, CURB } from './world/city.js';
 import { buildDesert } from './world/desert.js';
+import { loadMapAssets, buildBlenderMap, MAP_FILES } from './world/blendermap.js';
+import { TrafficNet } from './traffic_net.js';
 import { Sky, TIMES } from './world/sky.js';
 import { Weather } from './world/weather.js';
 import { BikePhysics } from './physics.js';
 import { BIKES, BIKE_BY_ID, MODS, MOD_BY_ID, modFits, PAINT_PARTS, PRICES, effectiveSpec, lookOf, modPrice, modState, setModEquipped, newEntry } from './bikes.js';
 import { buildBike, poseBike } from './bikeModel.js';
-import { Rider } from './rider.js';
+import { Rider, loadRiderModel } from './rider.js';
 import { Input } from './input.js';
 import { CameraRig, CAM_MODES } from './camera.js';
 import { detectDevice } from './device.js';
@@ -36,7 +38,8 @@ const DUST = { 2: [0.42, 0.55, 0.3], 3: [0.62, 0.48, 0.32] };
 const KICK_DUR = 0.5; // seconds for one swing of the kickstarter
 
 class Game {
-  constructor() {
+  // pre: a map modelled in Blender, already loaded (see the boot code at the bottom)
+  constructor(pre = null) {
     this.device = detectDevice();
     this.save = new Save();
     const st = this.save.data.settings;
@@ -57,9 +60,14 @@ class Game {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(65, 1, 0.12, 3200);
     this.terrain = new Terrain();
-    // two maps: the city, or the desert (no traffic, cops, jobs or shops out there)
-    this.desert = st.map === 'desert';
-    this.city = this.desert ? buildDesert(this.terrain) : buildCity(this.terrain, { quality: this.q.shadows });
+    // the maps: the city and the desert (built in code), and their remakes modelled in Blender,
+    // City (New) and Desert (New). No traffic, cops, jobs or shops out in either desert.
+    let mapId = st.map || 'city';
+    if (MAP_FILES[mapId] && !(pre && pre.id === mapId)) mapId = mapId === 'desert2' ? 'desert' : 'city'; // didn't load: fall back
+    this.mapId = mapId;
+    if (MAP_FILES[mapId]) this.city = buildBlenderMap(this.terrain, pre, { quality: this.q.shadows });
+    else this.city = mapId === 'desert' ? buildDesert(this.terrain) : buildCity(this.terrain, { quality: this.q.shadows });
+    this.desert = !!this.city.desert;
     this.scene.add(this.city.group);
     this.sky = new Sky(this.scene, renderer, this.q.shadows);
     this.sky.apply(st.time === 'cycle' ? 'day' : st.time, this.city);
@@ -72,11 +80,13 @@ class Game {
     this.rider = new Rider(); this.rider.terrain = this.terrain;
     this.effects = new Effects(this.scene);
     this.audio = new GameAudio(); this.audio.setVolume(st.volume, st.mute);
-    this.traffic = new Traffic(this.scene, this.terrain, this.city, this.desert ? 0 : this.q.traffic, this.q.shadows > 1);
-    this.cops = new Cops(this.scene, this.terrain);
+    const TrafficKind = this.city.net ? TrafficNet : Traffic;
+    this.traffic = new TrafficKind(this.scene, this.terrain, this.city, this.desert ? 0 : this.q.traffic, this.q.shadows > 1);
+    this.cops = new Cops(this.scene, this.terrain, this.city.net && !this.desert ? this.city.net : null);
     if (this.desert) {
-      this.traffic.group.visible = false; this.cops.disable();
-      document.querySelector('#mapscreen .maplegend').innerHTML = '<span><i style="background:#ffb000"></i>MX park</span><span><i style="background:#ff6a2a"></i>Big Send</span><span><i style="background:#7fd17a"></i>Ridge trail · dirt jumps</span><span><i style="background:#ff4fd8"></i>Waypoint</span>';
+      if (!this.city.blender) this.traffic.group.visible = false; // (Desert (New) has a few parked cars in town)
+      this.cops.disable();
+      document.querySelector('#mapscreen .maplegend').innerHTML = this.city.legend || '<span><i style="background:#ffb000"></i>MX park</span><span><i style="background:#ff6a2a"></i>Big Send</span><span><i style="background:#7fd17a"></i>Ridge trail · dirt jumps</span><span><i style="background:#ff4fd8"></i>Waypoint</span>';
       document.querySelector('#loading p').textContent = 'Building the desert…';
     }
     this.tricks = new Tricks();
@@ -122,6 +132,8 @@ class Game {
       upgradeHelmet(this.rider.helm); this._wearHelmet();
       if (this.helmetShow && upgradeHelmet(this.helmetShow)) applyHelmet(this.helmetShow.shell, this.helmetShow.visor, this.helmetShow.def, this.helmetShow.eyes);
     });
+    // Rider (New), the motocross rider modelled in Blender: put on as soon as it arrives if chosen
+    loadRiderModel().then((ok) => { if (ok) this.rider.setStyle(this.save.data.settings.rider); });
     loadBikeModels().then(() => {
       if (this.model) applyGlb(this.model);
       if (this.preview) applyGlb(this.preview);
@@ -515,6 +527,7 @@ class Game {
     else if (key === 'camera') this.rig.set(val);
     else if (key === 'volume' || key === 'mute') this.audio.setVolume(st.volume, st.mute);
     else if (key === 'controls') this._updateControlsMode();
+    else if (key === 'rider') { if (val === 'new') loadRiderModel().then(() => this.rider.setStyle(st.rider)); else this.rider.setStyle(val); }
     else if (key === 'quality' || key === 'map') { try { localStorage.setItem('wheelie-works-save-v2', JSON.stringify(this.save.data)); } catch (e) { /* ignore */ } location.reload(); }
   }
 
@@ -1103,7 +1116,7 @@ class Game {
     }
     // one warm lamp, in the home you're nearest (it shines through the inner walls, which is fine for a home)
     const lamp = sp.homeLamp, r = near.inside[0], inside = !!this._homeAt(pp.x, pp.z);
-    if (best < 40) { lamp.position.set((r.x0 + r.x1) / 2, 3.6, (r.z0 + r.z1) / 2); lamp.distance = Math.max(r.x1 - r.x0, r.z1 - r.z0) * 0.9; }
+    if (best < 40) { lamp.position.set((r.x0 + r.x1) / 2, (near.floorY || 0) + 3.6, (r.z0 + r.z1) / 2); lamp.distance = Math.max(r.x1 - r.x0, r.z1 - r.z0) * 0.9; }
     lamp.intensity += ((best < 40 ? (inside ? 26 : 12) : 0) - lamp.intensity) * Math.min(1, dt * 3);
     // your other bikes, parked in the garage of the nearest home you own
     const d = this.save.data, own = near && d.homes[near.id] && best < 60 ? near : null;
@@ -1186,4 +1199,14 @@ class Game {
   }
 }
 
-window.__game = new Game();
+// Maps modelled in Blender are files: load the chosen one before the game is built.
+(async () => {
+  let pre = null, want = 'city';
+  try { want = (JSON.parse(localStorage.getItem('wheelie-works-save-v2') || '{}').settings || {}).map || 'city'; } catch (e) { /* no save yet */ }
+  if (MAP_FILES[want]) {
+    const p = document.querySelector('#loading p');
+    if (p) p.textContent = want === 'desert2' ? 'Loading the desert…' : 'Loading the city…';
+    try { pre = await loadMapAssets(want); } catch (e) { console.warn('map did not load, falling back', e); }
+  }
+  window.__game = new Game(pre);
+})();

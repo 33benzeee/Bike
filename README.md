@@ -89,6 +89,10 @@ wall? Hold brake to paddle backwards.
   for motor bikes), and the *Ridge Trail*: a fire road up a long hill and a singletrack back
   down with rollers, tables, a wooden drop and doubles, ending in a dirt jump line. No
   traffic, cops, jobs or shops out there. Landings are judged against the slope you land on.
+- **City (New) and Desert (New)** — the two maps remade in Blender (*MAP* steps through all
+  four). Traffic follows the roads' lanes and lights, cops chase along the same network.
+- **Rider styles** — *RIDER* on the title or pause menu swaps the classic figure for the
+  motocross rider modelled in Blender.
 - **Homes** — on the city map, the estate on the corner by the sea has three homes for sale:
   the Seaview Apartment ($150,000), the Corner House ($300,000) and the Ocean Mansion
   ($500,000). They're real buildings you go inside: the garage door rolls up as you arrive,
@@ -144,7 +148,9 @@ wall? Hold brake to paddle backwards.
 | `src/bikeModel.js`, `src/rider.js` | Procedural bike meshes; IK-posed rider and ragdoll |
 | `src/bikeGlb.js`, `assets/models/` | Detailed glTF bike models, cut into the same moving parts |
 | `src/world/` | City and desert generators, terrain/colliders, sky and lighting, day/night cycle and weather |
-| `src/traffic.js`, `src/cops.js` | Traffic and police AI |
+| `src/world/blendermap.js`, `src/world/roadnet.js`, `assets/maps/` | The maps built in Blender and their road network |
+| `src/traffic.js`, `src/traffic_net.js` | Traffic on the grid city, and on any road network (the Blender maps) |
+| `src/cops.js` | Police AI |
 | `src/tricks.js`, `src/progress.js` | Scoring, save data, challenges |
 | `src/helmets.js` | Helmet catalogue, case odds and the helmet model |
 | `src/jobs.js`, `src/seasons.js` | Deliveries, races, wheelie runs; season collectibles and rewards |

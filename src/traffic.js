@@ -16,7 +16,7 @@ export function lightState(i, j, axis, time) {
   return own < 8 ? 0 : own < 10 ? 1 : 2;
 }
 
-function carGeometry(type) {
+export function carGeometry(type) {
   const paint = new Batch(), trim = new Batch();
   const van = type === 1;
   const len = van ? 4.9 : 4.4, w = 1.84, bodyH = van ? 0.95 : 0.6, cabH = van ? 0.75 : 0.52;

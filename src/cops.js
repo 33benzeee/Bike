@@ -65,9 +65,12 @@ function heliMesh() {
   return { g, rotor, beam };
 }
 
+const _np = {};
+
 export class Cops {
-  constructor(scene, terrain) {
-    this.scene = scene; this.terrain = terrain;
+  // net: a RoadNet for the maps built in Blender; without one, the old city's grid
+  constructor(scene, terrain, net = null) {
+    this.scene = scene; this.terrain = terrain; this.net = net;
     this.units = []; this.units.sirens = false;
     this.dyn = [];
     this.heat = 0; this.maxHeat = 0; this.wanted = false;
@@ -88,12 +91,25 @@ export class Cops {
       dynO: { t: 0, x: 0, z: 0, hx: 0.98, hz: 2.35, c: 1, s: 0, y0: 0, y1: 1.6, vx: 0, vz: 0, ref: null, cop: true, stamp: 0 } };
     u.dynO.ref = u;
     this.scene.add(m.g);
-    if (x === undefined) this._placeRandom(u, 0, 0, 80, 400); else { u.x = x; u.z = z; u.yaw = yaw; u.ni = nodeOf(x); u.nj = nodeOf(z); }
+    if (x === undefined) this._placeRandom(u, 0, 0, 80, 400); else { u.x = x; u.z = z; u.yaw = yaw; u.leg = null; if (!this.net) { u.ni = nodeOf(x); u.nj = nodeOf(z); } }
     this.units.push(u);
     return u;
   }
 
   _placeRandom(u, px, pz, rMin, rMax, ahead) {
+    if (this.net) {
+      let best = null;
+      for (let t = 0; t < 40; t++) {
+        const n = this.net.randomNode(), d = Math.hypot(n.x - px, n.z - pz);
+        if (d < rMin || d > rMax) continue;
+        if (ahead && (n.x - px) * ahead.x + (n.z - pz) * ahead.z < 0 && t < 25) continue;
+        best = n; break;
+      }
+      best = best || this.net.randomNode();
+      u.x = best.x; u.z = best.z; u.leg = null; u.speed = 0;
+      u.yaw = Math.atan2(px - u.x, pz - u.z);
+      return;
+    }
     let best = null;
     for (let t = 0; t < 40; t++) {
       const i = Math.floor(Math.random() * (N + 1)), j = Math.floor(Math.random() * (N + 1));
@@ -159,7 +175,17 @@ export class Cops {
     u.x += Math.sin(u.yaw) * u.speed * dt; u.z += Math.cos(u.yaw) * u.speed * dt;
     // keep out of the blocks
     let pushed = false;
-    const r = 1.25, cb = this.terrain.carBlocks;
+    if (this.net) {
+      // stay on the road (junctions are wider than the roads: leave those alone)
+      const q = this.net.nearest(u.x, u.z, 64);
+      if (q) {
+        const lim = q.e.half + 0.6;
+        let nearNode = false;
+        for (const n of [q.e.a, q.e.b]) if (Math.hypot(u.x - n.x, u.z - n.z) < n.half + 5) nearNode = true;
+        if (!nearNode && q.d > lim) { const k = lim / q.d; u.x = q.x + (u.x - q.x) * k; u.z = q.z + (u.z - q.z) * k; pushed = true; }
+      }
+    }
+    const r = 1.25, cb = this.net ? [] : this.terrain.carBlocks;
     for (let k = 0; k < cb.length; k++) {
       const b = cb[k];
       if (u.x < b.x0 - r || u.x > b.x1 + r || u.z < b.z0 - r || u.z > b.z1 + r) continue;
@@ -180,6 +206,11 @@ export class Cops {
 
   // straight line free of blocks?
   _clear(x0, z0, x1, z1) {
+    if (this.net) {
+      const L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L / 4);
+      for (let k = 1; k <= n; k++) { const t = k / n; if (!this.net.onRoad(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 3)) return false; }
+      return true;
+    }
     const dx = x1 - x0, dz = z1 - z0, cb = this.terrain.carBlocks;
     for (let k = 0; k < cb.length; k++) {
       const b = cb[k];
@@ -193,8 +224,68 @@ export class Cops {
     return true;
   }
 
+  // ---- road network (maps built in Blender) -------------------------------------------------------
+  // distance along edge e (from a) of the point nearest (x, z)
+  _proj(e, x, z) {
+    let best = Infinity, s = 0;
+    for (let i = 1; i < e.pts.length; i++) {
+      const a = e.pts[i - 1], b = e.pts[i], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2));
+      const d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+      if (d < best) { best = d; s = e.cum[i - 1] + Math.sqrt(L2) * t; }
+    }
+    return s;
+  }
+
+  // follow u.leg along its lane; true once at the far junction
+  _follow(u, vmax, dt) {
+    const l = u.leg, e = l.e;
+    const s = this._proj(e, u.x, u.z), st = l.dir > 0 ? s : e.len - s;
+    this.net.at(e, Math.min(e.len, st + 14), Math.min(2.2, e.half * 0.4), l.dir, _np);
+    this._drive(u, _np.x, _np.z, vmax, dt);
+    return e.len - st < 9;
+  }
+
+  // the way along the road the car is on that leads best to node `to`
+  _legToward(u, to) {
+    const net = this.net, q = net.nearest(u.x, u.z, 96);
+    if (!q) return null;
+    const e = q.e, legA = e.a.legs.find((l) => l.e === e && l.dir === 1), legB = e.b.legs.find((l) => l.e === e && l.dir === -1);
+    const viaB = e.len - q.s + net.distTo[e.b.i][to.i], viaA = q.s + net.distTo[e.a.i][to.i];
+    return viaB <= viaA ? legA : legB;
+  }
+
+  _routeNet(u, gx, gz, vmax, dt) {
+    const net = this.net;
+    const g = net.nearest(gx, gz, 96);
+    if (g && g.d > g.e.half) { gx = g.x; gz = g.z; }
+    if (this._clear(u.x, u.z, gx, gz)) { this._drive(u, gx, gz, vmax, dt); u.leg = null; return; }
+    const to = net.nodeNear(gx, gz, false);
+    if (!u.leg) u.leg = this._legToward(u, to);
+    if (!u.leg) { this._drive(u, gx, gz, vmax, dt); return; }
+    if (this._follow(u, vmax, dt)) {
+      const at = net.other(u.leg);
+      u.leg = net.hop(at, to);
+    }
+  }
+
+  _patrolNet(u, dt) {
+    const net = this.net;
+    if (!u.leg) {
+      const q = net.nearest(u.x, u.z, 96);
+      if (q) { const e = q.e; u.leg = Math.random() < 0.5 ? e.a.legs.find((l) => l.e === e && l.dir === 1) : e.b.legs.find((l) => l.e === e && l.dir === -1); }
+      if (!u.leg || !u.leg.e.traffic) u.leg = net.randomNode().tlegs[0];
+    }
+    if (this._follow(u, 10.5, dt)) {
+      const at = net.other(u.leg);
+      const opts = at.tlegs.filter((l) => l.e !== u.leg.e || at.tlegs.length === 1);
+      u.leg = opts[Math.floor(Math.random() * opts.length)] || at.tlegs[0];
+    }
+  }
+
   // drive toward (gx, gz) using the road grid when the direct line is blocked
   _route(u, gx, gz, vmax, dt) {
+    if (this.net) { this._routeNet(u, gx, gz, vmax, dt); return; }
     // snap the goal to the nearest road centre line
     const ri = nodeOf(gx), rj = nodeOf(gz);
     const ddx = Math.abs(gx - roadC(ri)), ddz = Math.abs(gz - roadC(rj));
@@ -312,7 +403,10 @@ export class Cops {
       u.age += dt;
       const d = Math.hypot(u.x - p.x, u.z - p.z);
       if (u.car) {
-        if (u.state === 'patrol') {
+        if (u.state === 'patrol' && this.net) {
+          this._patrolNet(u, dt);
+          if (d > 330) this._placeRandom(u, p.x, p.z, 140, 280);
+        } else if (u.state === 'patrol') {
           // amble from junction to junction
           if (Math.hypot(u.x - roadC(u.ni), u.z - roadC(u.nj)) < 9 || u.pi < 0) {
             const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [u.ni + a, u.nj + b]).filter(([a, b]) => a >= 0 && a <= N && b >= 0 && b <= N && !(a === u.pi && b === u.pj));
@@ -343,7 +437,7 @@ export class Cops {
           if (d > 380) this._placeRandom(u, p.x, p.z, 130, 220);
         } else if (u.state === 'leave') {
           this._route(u, u.gx, u.gz, 14, dt);
-          if (d > 260 || u.age > 40) { if (this.units.filter((q) => q.car).length > 3) { this._remove(u); continue; } u.state = 'patrol'; u.pi = -1; u.ni = nodeOf(u.x); u.nj = nodeOf(u.z); }
+          if (d > 260 || u.age > 40) { if (this.units.filter((q) => q.car).length > 3) { this._remove(u); continue; } u.state = 'patrol'; u.pi = -1; u.leg = null; if (!this.net) { u.ni = nodeOf(u.x); u.nj = nodeOf(u.z); } }
         }
         // don't drive through each other
         for (const o of this.units) {
@@ -356,11 +450,12 @@ export class Cops {
           if (sd < 3.2 && sd > 0.01) { u.x += (sx / sd) * (3.2 - sd) * 0.6; u.z += (sz / sd) * (3.2 - sd) * 0.6; u.speed *= 1 - Math.min(1, dt * 2); }
         }
         const m = u.mesh;
-        m.g.position.set(u.x, 0, u.z); m.g.rotation.y = u.yaw;
+        const cy = this.net ? T.height(u.x, u.z) : 0;
+        m.g.position.set(u.x, cy, u.z); m.g.rotation.y = u.yaw;
         const lit = u.chasing || u.state === 'block';
         m.red.visible = lit && flashOn; m.blue.visible = lit && !flashOn;
         if (d < 45) {
-          const o = u.dynO; o.x = u.x; o.z = u.z; o.c = Math.cos(u.yaw); o.s = Math.sin(u.yaw);
+          const o = u.dynO; o.x = u.x; o.z = u.z; o.c = Math.cos(u.yaw); o.s = Math.sin(u.yaw); o.y0 = cy; o.y1 = cy + 1.6;
           o.vx = Math.sin(u.yaw) * u.speed; o.vz = Math.cos(u.yaw) * u.speed;
           this.dyn.push(o);
         }
@@ -479,6 +574,19 @@ export class Cops {
   _roadblock(p) {
     const sp = Math.hypot(p.vx, p.vz);
     if (sp < 7) return;
+    if (this.net) {
+      const q = this.net.nearest(p.x, p.z, 32);
+      if (!q || q.d > q.e.half || !q.e.traffic) return;
+      const dir = p.vx * q.tx + p.vz * q.tz > 0 ? 1 : -1;
+      const s = q.s + dir * (95 + sp * 2.2);
+      if (s < 28 || s > q.e.len - 28) return;
+      const at = this.net.at(q.e, s, 0, 1, {});
+      for (const o of [-2.75, 2.75]) {
+        const u = this._addCruiser('block', at.x - at.tz * o, at.z + at.tx * o, Math.atan2(at.tx, at.tz) + Math.PI / 2);
+        u.blockT = 22; u.chasing = false;
+      }
+      return;
+    }
     const ax = Math.abs(p.vx) > Math.abs(p.vz);
     // only if the player is actually on a road heading down it
     const ri = nodeOf(p.x), rj = nodeOf(p.z);

@@ -47,6 +47,20 @@ for (const r of RACES) {
   r.goals = [6.5, 11, 16].map((v) => Math.round(len / v + turns * 1.2));
 }
 
+// races on a road network (maps built in Blender): start ring { x, z, yaw }, checkpoints are node ids
+function netRace(r, net) {
+  const out = { ...r, start: null, nodes: r.cps || [] };
+  if (r.wheelie) { out.goals = WHEELIE_GOALS; out.scale = 1; return out; }
+  const pts = r.cps.map((id) => net.byId[id]).filter(Boolean);
+  out.cpts = pts.map((n) => ({ x: n.x, z: n.z }));
+  let len = pts.length ? Math.hypot(pts[0].x - r.x, pts[0].z - r.z) : 0;
+  for (let k = 1; k < pts.length; k++) len += net.distTo[pts[k - 1].i][pts[k].i];
+  const turns = Math.round(pts.length * 0.6);
+  out.len = len; out.scale = Math.max(1, Math.min(4, len / 700));
+  out.goals = [6.5, 11, 16].map((v) => Math.round(len / v + turns * 1.2));
+  return out;
+}
+
 export const clock = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`; };
 export const medalFor = (r, v) => (r.wheelie ? (v >= r.goals[2] ? 3 : v >= r.goals[1] ? 2 : v >= r.goals[0] ? 1 : 0) : (v <= r.goals[2] ? 3 : v <= r.goals[1] ? 2 : v <= r.goals[0] ? 1 : 0));
 export const medalCash = (r, m) => Math.round(MEDAL_CASH[m] * r.scale);
@@ -83,12 +97,17 @@ export class Jobs {
 
     // ---- stations: stop in the ring to start
     this.stations = [];
-    for (const f of FOOD) {
-      const p = kerb(...f.at);
+    const cj = game.city.jobs, net = game.city.net;
+    this.net = net || null;
+    this.foods = cj ? cj.food.map((f) => ({ name: f.name, p: { x: f.x, z: f.z, yaw: f.yaw } })) : FOOD.map((f) => ({ ...f, p: kerb(...f.at) }));
+    this.races = cj && net ? cj.races.map((r) => netRace(r, net)) : RACES;
+    for (const f of this.foods) {
+      const p = f.p;
       this.stations.push({ kind: 'food', def: f, x: p.x, z: p.z, r: 2.6, m: this._marker(p.x, p.z, ORANGE, 2.1, 'DELIVERY JOB') });
     }
-    for (const r of RACES) {
-      const p = kerb(...r.start);
+    for (const r of this.races) {
+      const p = r.start ? kerb(...r.start) : { x: r.x, z: r.z, yaw: r.yaw };
+      r.sp = p;
       this.stations.push({ kind: 'race', def: r, x: p.x, z: p.z, r: 2.6, m: this._marker(p.x, p.z, r.wheelie ? PINK : BLUE, 2.1, r.wheelie ? 'WHEELIE RUN' : 'RACE') });
     }
     // ---- reusable target markers
@@ -164,7 +183,24 @@ export class Jobs {
       return true;
     };
     const cand = [];
-    for (let bj = 0; bj < N; bj++) for (let bi = 0; bi < N; bi++) {
+    if (this.net) {
+      // any map shape: sample cells across the map; a spot must be reachable from a nearby road
+      const B = T.bounds - 20, CELLW = 110, nC = Math.ceil((2 * B) / CELLW);
+      for (let bj = 0; bj < nC; bj++) for (let bi = 0; bi < nC; bi++) {
+        for (let k = 0; k < 14; k++) {
+          const x = -B + (bi + rnd()) * CELLW, z = -B + (bj + rnd()) * CELLW, y = T.height(x, z), jitter = rnd();
+          if (y > 7 + (T.field ? T.fieldHeight(x, z) : 0) || y < -0.5 || !free(x, z, y)) continue;
+          if (Math.abs(T.height(x + 0.8, z) - y) > 0.3 || Math.abs(T.height(x, z + 0.8) - y) > 0.3) continue;
+          if ([sp.dealer, sp.customs, sp.home].some((s) => s && Math.hypot(s.x - x, s.z - z) < 16)) continue;
+          const q = this.net.nearest(x, z, 96);
+          if (!q || q.d > 75) continue;
+          const open = [walk(x, z, -1, 0, 12), walk(x, z, 1, 0, 12), walk(x, z, 0, -1, 12), walk(x, z, 0, 1, 12)].filter(Boolean).length;
+          if (!open) continue;
+          cand.push({ x, y, z, block: bj * nC + bi, score: (4 - open) + (y > CURB + 0.8 ? 1.5 : 0) + jitter });
+        }
+      }
+    }
+    for (let bj = 0; bj < (this.net ? 0 : N); bj++) for (let bi = 0; bi < N; bi++) {
       const x0 = roadC(bi), z0 = roadC(bj);
       for (let k = 0; k < 14; k++) {
         const x = x0 + 14 + rnd() * (PITCH - 28), z = z0 + 14 + rnd() * (PITCH - 28), y = T.height(x, z), jitter = rnd();
@@ -315,7 +351,20 @@ export class Jobs {
   _startDelivery(st) {
     const g = this.g, rnd = Math.random;
     let to = null, man = 0;
-    for (let k = 0; k < 60 && !to; k++) {
+    if (this.net) {
+      const E = this.net.trafficEdges();
+      for (let k = 0; k < 80 && !to && E.length; k++) {
+        const e = E[Math.floor(rnd() * E.length)];
+        if (e.len < 50) continue;
+        const dir = rnd() < 0.5 ? 1 : -1, s = 20 + rnd() * (e.len - 40);
+        const p = this.net.at(e, s, e.half - 2.1, dir, {});
+        man = Math.hypot(p.x - st.x, p.z - st.z) * 1.25;
+        if (man < 220 || man > 900) continue;
+        if (this.stations.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 12)) continue;
+        to = { x: p.x, z: p.z, yaw: Math.atan2(p.tx, p.tz) };
+      }
+    }
+    for (let k = 0; k < (this.net ? 0 : 60) && !to; k++) {
       const i = Math.floor(rnd() * (N + 1)), j = Math.floor(rnd() * (N + 1)), d = Math.floor(rnd() * 4);
       if (i + DIRS[d][0] < 0 || i + DIRS[d][0] > N || j + DIRS[d][1] < 0 || j + DIRS[d][1] > N) continue;
       const p = kerb(i, j, d); man = Math.abs(p.x - st.x) + Math.abs(p.z - st.z);
@@ -354,13 +403,13 @@ export class Jobs {
 
   // ---- races ----------------------------------------------------------------------
   _startRace(st) {
-    const g = this.g, r = st.def, p = g.phys, s = kerb(...r.start); // line up in the ring itself, clear of the traffic lane
+    const g = this.g, r = st.def, p = g.phys, s = r.sp || kerb(...r.start); // line up in the ring itself, clear of the traffic lane
     g.tricks.bankNow(); g._tricksOff();
     p.reset(s.x, s.z, s.yaw); g.rig.snap = true; g.respawnGrace = 1.5;
     this.lock = st; this.count = 3.2; this.locked = true; this.sanctioned = true; this._n = 4;
     if (r.wheelie) this._begin('wheelie', { def: r, t: 0, cur: 0, best: 0 });
     else {
-      this._begin('race', { def: r, t: 0, idx: 0, cps: r.nodes.map(([i, j]) => ({ x: roadC(i), z: roadC(j) })) });
+      this._begin('race', { def: r, t: 0, idx: 0, cps: r.cpts ? r.cpts.map((c) => ({ ...c })) : r.nodes.map(([i, j]) => ({ x: roadC(i), z: roadC(j) })) });
       this._gates();
     }
     g.hud.hint(r.wheelie ? `Longest single wheelie in ${WHEELIE_TIME} seconds counts · a crash ends the run` : 'Ride through every checkpoint · follow the line on the minimap', 4);
@@ -379,7 +428,7 @@ export class Jobs {
     const pay = (m > old.medal ? medalCash(r, m) - medalCash(r, old.medal) : 0) + Math.round(medalCash(r, m) * 0.15);
     sv[r.id] = { best: better ? value : old.best, medal: Math.max(m, old.medal) };
     if (pay) g.save.earn(pay);
-    if (m === 3) g.save.stat('golds', RACES.filter((q) => (sv[q.id] || {}).medal === 3).length);
+    if (m === 3) g.save.stat('golds', this.races.filter((q) => (sv[q.id] || {}).medal === 3).length);
     g.save.persist();
     this._end();
     const next = m < 3 ? ` · ${MEDALS[m + 1].toLowerCase()} at ${r.wheelie ? this._dist(r.goals[m]) : clock(r.goals[m])}` : '';

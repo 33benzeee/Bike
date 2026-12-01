@@ -76,7 +76,7 @@ export class BikePhysics {
     this.slipRear = false; this.rearLocked = false; this.frontLocked = false;
     this.wheelRotF = 0; this.wheelRotR = 0; this.spinF = 0; this.spinR = 0;
     this.hopCharge = 0; this._hopHeld = false;
-    this.pullT = 0; this.pullDir = 0; this._leanPrev = 0;
+    this.pullT = 0; this.pullDir = 0; this._leanPrev = 0; this._sat = 0;
     this.crashed = false; this.crashReason = ''; this.crashT = 0;
     this.surface = 0; this.yawRate = 0; this.airYaw = 0; this.wheelieYaw = 0;
     this.groundPitch = 0; this.flipAccum = 0; this.airPeak = 0; this._airVy = 0; this._airU = 0; this._cn = 0; this._cny = 1; this._airStartPitch = 0;
@@ -214,6 +214,18 @@ export class BikePhysics {
     // bikes get a bigger surplus and are easier to loop.
     let driveCap = Infinity;
     const semi = assist > 0 && assist < 1;
+    // Power wheelie: the torquey bikes lift the front a little on a big handful of throttle by
+    // themselves, and hold it there (above the ground under the bike, radians). It takes nearly
+    // full throttle, fades as the gears get taller, and never happens downhill or with the rider
+    // leaning over the bars. It is a target the rider holds, not a balance on a knife edge, so
+    // bumps don't make it bob up and down.
+    let pw = 0;
+    if (sp.unruly && !this.committed && inp.lean > -0.3 && gA > -0.05) {
+      pw = sp.unruly * smooth(0.7, 1, this.throttle) * clamp(1 - u / (sp.drive.topSpeed * 0.6), 0, 1) * clamp((gA + 0.05) / 0.05, 0, 1);
+      // once it has faded to a few degrees, put the front down rather than skimming the ground
+      if (pw < 0.07) pw = 0;
+    }
+    this.powerWheelie = pw;
     // With both wheels down, the extra pull (beyond what the climb itself takes) that would lift
     // the front. On a hill only the part of the weight pressing into the slope holds the front
     // down (weight * cos(slope)), while the part along it eats into the drive, so up a steep
@@ -231,7 +243,9 @@ export class BikePhysics {
         const Fhold = xc > 0 ? (m * G * xc) / yc : 0;
         if (assist >= 2 && th > 0.1) {
           const bp = Math.atan2(cx, cy);
-          const tgt = this.committed ? bp - (u < sp.drive.topSpeed * 0.8 ? 0.07 : 0.01) : (sp.unruly || 0) * 1.6 + 0.03 + gUp;
+          // not pulled up on purpose: set the front back down on the ground (measured from the
+          // ground under the bike, so a downhill never reads as "front too low")
+          const tgt = this.committed ? bp - (u < sp.drive.topSpeed * 0.8 ? 0.07 : 0.01) : gA + 0.02 + pw;
           const a = clamp(14 * (tgt - this.pitch) - 6 * this.pitchVel, -9, sp.wheelieGain);
           let F = Fhold + (a * Ie) / yc;
           if (F < 0) {
@@ -246,8 +260,11 @@ export class BikePhysics {
           let surplus = sp.wheelieGain * live * (1 - this.pitchVel / (sp.wheelieRate * live));
           // past the balance point the rider is already rolling off
           if (xc < 0) surplus *= semi ? SEMI.past : 0.12;
-          // not pulled up on purpose: float a low power-wheelie instead of looping
-          if (!this.committed) surplus = clamp(10 * ((sp.unruly || 0) * 1.6 + 0.03 + gUp - this.pitch) - 4 * this.pitchVel, -sp.wheelieGain, surplus);
+          // not pulled up on purpose (a bump, a dip, the bottom of a hill): the rider sets the front
+          // back down instead of letting the throttle carry it up, except for a big bike's small
+          // power wheelie (pw). A real wheelie only grows from a front the rider lifted themselves.
+          // Measured from the ground under the bike: on a downhill "level" is the slope, not the horizon.
+          if (!this.committed) surplus = clamp(10 * (gA + 0.02 + pw - this.pitch) - 4 * this.pitchVel, -sp.wheelieGain, surplus);
           driveCap = Math.max(0, th * (Fhold + (surplus * Ie) / yc)); th = 1;
         }
         if (!this.committed) {
@@ -257,11 +274,13 @@ export class BikePhysics {
           if (ab > bR) { bR = ab; this.assistBrake = ab; }
         }
       } else if (this.frontContact) {
-        // drive force that would just lift the front, plus what the slope itself needs
-        const slope = m * G * Math.max(0, st), lift = liftF;
-        // seated and not pulling, the rider keeps the front down (mostly — the
-        // big bikes still power-wheelie unless you lean over the bars)
-        if (inp.lean < 0.3) driveCap = slope + lift * (0.8 + (sp.unruly || 0) * (1 + Math.min(0, inp.lean)));
+        // drive force that would just lift the front, plus what the slope itself needs (the
+        // ground's slope: the bike's own pitch would feed the front lifting back into more drive)
+        const slope = m * G * Math.max(0, Math.sin(gA)), lift = liftF;
+        // seated and not pulling, the rider keeps the front down with a margin, so bumps and
+        // dips don't bounce it up and down under throttle; pull back to bring it up. A big bike
+        // on a big handful lifts it cleanly instead (well past the threshold, not hovering on it)
+        if (inp.lean < 0.3) driveCap = slope + lift * (pw > 0.06 ? 1 + 2 * pw : 0.8);
         else driveCap = slope + lift * 1.5;
       }
     } else if (this.committed && th > 0 && this.rearContact) {
@@ -272,7 +291,7 @@ export class BikePhysics {
       if (!this.frontContact) {
         const Ie = I + m * xc * xc, Fhold = xc > 0 ? (m * G * xc) / yc : 0;
         driveCap = Math.max(0, th * (Fhold + (2 * sp.wheelieGain * (1 - this.pitchVel / (2 * sp.wheelieRate)) * Ie) / yc));
-      } else driveCap = m * G * Math.max(0, st) + liftF * 2;
+      } else driveCap = m * G * Math.max(0, Math.sin(gA)) + liftF * 2;
     } else if (!this.committed && th > 0) {
       // Sim: raw once you pull the bike up yourself. Until then the rider's weight
       // is forward, so full throttle pops the front but never carries it to the
@@ -280,11 +299,11 @@ export class BikePhysics {
       const xc = cx * ct - cy * st, yc = cx * st + cy * ct + sp.rR;
       if (this.rearContact && !this.frontContact) {
         const Ie = I + m * xc * xc, Fhold = xc > 0 ? (m * G * xc) / yc : 0;
-        const soft = 0.12 + (sp.unruly || 0) * 1.2 + gUp;
+        const soft = 0.12 + (sp.unruly || 0) * 1.2 + gA; // from the ground: a downhill doesn't add a wheelie's worth
         const a = clamp(10 * (soft - this.pitch) - 4 * this.pitchVel, -2 * sp.wheelieGain, 2 * sp.wheelieGain);
         driveCap = Math.max(0, Fhold + (a * Ie) / yc);
       } else if (this.frontContact) {
-        driveCap = m * G * Math.max(0, st) + liftF * (1.1 + (sp.unruly || 0));
+        driveCap = m * G * Math.max(0, Math.sin(gA)) + liftF * (1.1 + (sp.unruly || 0));
       }
     }
     this.effThrottle = th;
@@ -525,12 +544,23 @@ export class BikePhysics {
       // a heavy one) and the rest with the bars. The slower they go the more the body (and a dab
       // of a foot) does, until at walking pace they just point the bars and hold the bike up.
       const b = u > 0 ? smooth(LEAN.v0, LEAN.v1, u) : 0;
-      const body = LEAN.body * Math.min(1, 75 / m) + (1 - b) * 60, u2 = Math.max(u * u, 0.04);
+      // (plus the extra a rider finds when the bars ran out of lock last step: see 'sat' below)
+      const body = LEAN.body * Math.min(1, 75 / m) + (1 - b) * 60 + 40 * (this._sat || 0), u2 = Math.max(u * u, 0.04);
       const aBars = (u2 * Math.tan(sp.steerMax * LEAN.bars)) / L;
       // never ask for more lean than body and bars can deliver between them
       let refAcc = wr * wr * (want - r) - 2 * wr * this.leanRefVel;
       refAcc = clamp(refAcc, (G * Math.sin(r) - aBars * Math.cos(r)) / hc - body, (G * Math.sin(r) + aBars * Math.cos(r)) / hc + body);
       this.leanRefVel += refAcc * h; this.leanRef += this.leanRefVel * h;
+      // The bars can't hold every lean: slowing through walking-to-jogging pace while right over,
+      // the reference above would keep "falling" with nothing to stop it, and the bike would
+      // follow it round in circles with the bars on full lock. Keep it to a lean this speed allows.
+      {
+        const lim = Math.max(leanCap, 0.05) + 0.05;
+        if (Math.abs(this.leanRef) > lim) {
+          this.leanRef = Math.sign(this.leanRef) * lim;
+          if (this.leanRefVel * this.leanRef > 0) this.leanRefVel = 0;
+        }
+      }
       const bodyFF = clamp(refAcc, -body, body);
       // the sideways pull that makes the bike follow that lean: the turn that holds it up, less
       // a bit to let it fall in, more to stand it up (that's the countersteer)...
@@ -541,9 +571,12 @@ export class BikePhysics {
       const wn = LEAN.wn, z = LEAN.zeta, e = this.lean - r, ev = this.leanVel - this.leanRefVel;
       delta += b * ((L * hc * wn * wn) / u2 * e + (L * hc * 2 * z * wn) / u2 * ev);
       if (au < 0.5) delta = this.steer * sp.steerMax; // walking it, or stopped
+      // bars on full lock and still not enough: hips (and a dabbed foot) finish the job
+      const sat = au < 0.5 ? 0 : clamp((Math.abs(delta) - sp.steerMax) / (0.3 * sp.steerMax), 0, 1);
+      this._sat = sat;
       delta = clamp(delta, -sp.steerMax, sp.steerMax);
       this.steerAngle = delta;
-      this._bodyAcc = clamp(bodyFF - (1 - b) * (wn * wn * e + 2 * z * wn * ev), -body, body);
+      this._bodyAcc = clamp(bodyFF - (1 - b * (1 - sat)) * (wn * wn * e + 2 * z * wn * ev), -body, body);
       // With the front up there are no bars to turn. The rider twists the bike round its back
       // tyre with their hips and the turn of the bars, and tips it in as far as that turn needs
       // (the lean that balances it, as on two wheels). So the bike swings round to point where
@@ -568,6 +601,8 @@ export class BikePhysics {
       if (inp.wobble > 0 && !frontC) la += (Math.random() - 0.5) * 14 * inp.wobble;
       this.leanVel += la * h;
       this.lean = clamp(this.lean + this.leanVel * h, -LEAN.max - 0.2, LEAN.max + 0.2);
+      // on the stop: don't keep winding up speed into it
+      if (Math.abs(this.lean) >= LEAN.max + 0.2 && this.leanVel * this.lean > 0) this.leanVel = 0;
       if (this.rearLocked && frontC && au > 3) yawRate += this.steer * 1.5 * Math.min(1, au / 8);
       if (this.burning) yawRate += this.steer * 2.4 * this.throttle; // swing the back end round: donuts
       this.airYaw = 0;
