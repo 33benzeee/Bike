@@ -39,7 +39,7 @@ const DEFAULTS = () => ({
   helmets: { owned: { white: true }, on: 'white' },
   jobs: { deliveries: 0, earned: 0, streakBest: 0 }, races: {}, season: { id: '', found: {}, done: false },
   homes: {}, homeSpawn: null, // homes owned (id: true) and the one you respawn at
-  settings: { map: 'city', assist: 1, units: 'mph', time: 'cycle', weather: 'dynamic', quality: 'auto', camera: 'chase', volume: 0.7, mute: false, controls: 'auto', hints: true },
+  settings: { map: 'city', assist: 1, units: 'mph', time: 'cycle', weather: 'dynamic', quality: 'auto', camera: 'move', zoom: 1, volume: 0.7, mute: false, controls: 'auto', hints: true },
 });
 
 export class Save {
@@ -53,6 +53,7 @@ export class Save {
       }
     } catch (e) { /* private mode or corrupt save: start fresh */ }
     // saves from before the day/night cycle start on it once
+    if (this.data.settings.camera === 'chase') this.data.settings.camera = 'move'; // the plain chase cam was removed
     if (!this.data.settings.cycleOn) { this.data.settings.time = 'cycle'; this.data.settings.cycleOn = 1; }
     for (const id of Object.keys(this.data.owned)) this.data.owned[id] = upgradeEntry(this.data.owned[id]); // older saves
     // mods that were taken off the pedal bikes (weight reduction, foot brake kit): refund them

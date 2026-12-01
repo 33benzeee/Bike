@@ -5,13 +5,14 @@ const KEYMAP = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   ShiftLeft: 'back', ShiftRight: 'back', KeyQ: 'back', KeyE: 'fwd',
   Space: 'hop', KeyX: 'stoppie',
+  Equal: 'zin', NumpadAdd: 'zin', Minus: 'zout', NumpadSubtract: 'zout', BracketRight: 'zin', BracketLeft: 'zout',
   Digit1: 't0', Digit2: 't1', Digit3: 't2', Digit4: 't3', KeyJ: 't0', KeyK: 't1', KeyL: 't2', Semicolon: 't3',
 };
 const ACTIONS = { KeyC: 'camera', KeyR: 'reset', KeyP: 'pause', Escape: 'pause', KeyG: 'garage', KeyM: 'mute', Enter: 'confirm', KeyT: 'time', KeyB: 'burn', KeyF: 'mount', KeyN: 'map' };
 
 export class Input {
   constructor() {
-    this.state = { throttle: 0, brake: 0, steer: 0, lean: 0, hop: false, stoppie: false, look: 0, tricks: [false, false, false, false] };
+    this.state = { throttle: 0, brake: 0, steer: 0, lean: 0, hop: false, stoppie: false, look: 0, zoom: 0, tricks: [false, false, false, false] };
     this.keys = {};
     this.touch = { throttle: 0, brake: 0, steer: 0, lean: 0, hop: false, stoppie: false, tricks: [false, false, false, false], active: false };
     this.queue = [];
@@ -55,7 +56,7 @@ export class Input {
     let lean = (k.back ? 1 : 0) - (k.fwd ? 1 : 0);
     let hop = !!k.hop;
     let stoppie = !!k.stoppie;
-    let look = 0;
+    let look = 0, zoom = (k.zout ? 1 : 0) - (k.zin ? 1 : 0);
     const tr = [!!k.t0, !!k.t1, !!k.t2, !!k.t3];
 
     // gamepad (standard mapping)
@@ -70,6 +71,7 @@ export class Input {
       throttle = Math.max(throttle, b(7)); brake = Math.max(brake, b(6));
       if (gx) steer = -gx; if (gl) lean = gl;
       look = dz(p.axes[2] || 0);
+      zoom += b(13) - b(12); // d-pad down / up
       hop = hop || b(0) > 0.5;
       stoppie = stoppie || b(11) > 0.5;
       tr[0] = tr[0] || b(2) > 0.5; tr[1] = tr[1] || b(3) > 0.5; tr[2] = tr[2] || b(1) > 0.5; tr[3] = tr[3] || b(4) > 0.5;
@@ -90,7 +92,7 @@ export class Input {
     if (!this.enabled) { throttle = brake = steer = lean = 0; hop = false; tr.fill(false); }
     s.throttle = throttle; s.brake = brake; s.steer = Math.max(-1, Math.min(1, steer)); s.lean = Math.max(-1, Math.min(1, lean));
     s.hop = hop;
-    s.stoppie = this.enabled && stoppie; s.look = this.enabled ? look : 0;
+    s.stoppie = this.enabled && stoppie; s.look = this.enabled ? look : 0; s.zoom = this.enabled ? Math.max(-1, Math.min(1, zoom)) : 0;
     for (let i = 0; i < 4; i++) s.tricks[i] = tr[i];
     return s;
   }

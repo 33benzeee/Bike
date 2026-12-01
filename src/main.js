@@ -68,7 +68,7 @@ class Game {
     this.phys = new BikePhysics(this.terrain);
     this.input = new Input();
     this.rig = new CameraRig(this.camera, this.terrain);
-    this.rig.set(st.camera);
+    this.rig.set(st.camera); this.rig.setZoom(st.zoom);
     this.rider = new Rider(); this.rider.terrain = this.terrain;
     this.effects = new Effects(this.scene);
     this.audio = new GameAudio(); this.audio.setVolume(st.volume, st.mute);
@@ -175,9 +175,30 @@ class Game {
       lp = { id: e.pointerId, x: e.clientX, y: e.clientY }; this.rig.dragging = true;
       try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
     });
-    cv.addEventListener('pointermove', (e) => { if (!lp || e.pointerId !== lp.id) return; this.rig.lookBy(e.clientX - lp.x, e.clientY - lp.y); lp.x = e.clientX; lp.y = e.clientY; });
+    cv.addEventListener('pointermove', (e) => { if (!lp || e.pointerId !== lp.id) return; if (!pinch) this.rig.lookBy(e.clientX - lp.x, e.clientY - lp.y); lp.x = e.clientX; lp.y = e.clientY; });
     const lookEnd = (e) => { if (lp && e.pointerId === lp.id) { lp = null; this.rig.dragging = false; } };
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(ev, lookEnd);
+    // zoom: mouse wheel, or pinch two fingers on the game view
+    cv.addEventListener('wheel', (e) => {
+      if (this.state !== 'play') return;
+      e.preventDefault();
+      const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      this._zoom(Math.exp(Math.max(-200, Math.min(200, d)) * 0.001));
+    }, { passive: false });
+    const fingers = new Map(); let pinch = 0;
+    const span = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' || this.state !== 'play') return;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size === 2) pinch = span();
+    });
+    cv.addEventListener('pointermove', (e) => {
+      const f = fingers.get(e.pointerId); if (!f) return;
+      f.x = e.clientX; f.y = e.clientY;
+      if (fingers.size === 2 && pinch > 20) { const n = span(); if (n > 1) { this._zoom(pinch / n); pinch = n; } }
+    });
+    const fingerUp = (e) => { if (fingers.delete(e.pointerId) && fingers.size < 2) pinch = 0; };
+    for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, fingerUp);
     cv.addEventListener('contextmenu', (e) => e.preventDefault());
     document.getElementById('btn-cam').addEventListener('click', (e) => { this.input.press('camera'); e.currentTarget.blur(); });
     document.getElementById('btn-pause').addEventListener('click', (e) => { this.input.press('pause'); e.currentTarget.blur(); });
@@ -686,8 +707,9 @@ class Game {
     // ---- one-shot actions
     if (input.take('pause')) { this.pause(); return; }
     if (this.cut) { this._bustScene(dt, st); return; }
-    if (input.take('camera')) { const m = this.rig.next(); st.camera = m.id; this.save.persist(); hud.camName(m.label); if (m.id === 'move') hud.hint(this.touchOn ? 'Move cam: drag anywhere on the screen to look around' : 'Move cam: hold the mouse button and drag to look around · right stick on a gamepad', 4); }
+    if (input.take('camera')) { const m = this.rig.next(); st.camera = m.id; this.save.persist(); hud.camName(m.label); if (m.id === 'move') hud.hint(this.touchOn ? 'Move cam: drag anywhere on the screen to look around · pinch to zoom' : 'Move cam: hold the mouse button and drag to look around · scroll or + / − to zoom · right stick on a gamepad', 4); }
     if (s.look) this.rig.lookBy(s.look * dt * 420, 0);
+    if (s.zoom) this._zoom(Math.exp(s.zoom * dt * 0.9));
     if (input.take('mute')) { this.applySetting('mute', !st.mute); hud.camName(st.mute ? 'Sound off' : 'Sound on'); }
     if (input.take('time')) { const k = ['cycle', ...Object.keys(TIMES)]; const n = k[(k.indexOf(st.time) + 1) % k.length]; this.applySetting('time', n); hud.camName(n === 'cycle' ? 'Day/night cycle' : TIMES[n].label); }
     if (input.take('garage')) { this.openGarage(); return; }
@@ -1025,6 +1047,14 @@ class Game {
     this.audio.ui();
     this.menus.show('home');
   }
+  // zoom the camera in or out (f < 1 = closer) and remember it
+  _zoom(f) {
+    const st = this.save.data.settings, z = this.rig.zoomBy(f);
+    if (Math.abs(z - st.zoom) < 1e-4) return;
+    st.zoom = Math.round(z * 1000) / 1000;
+    this.save.persist(); // already batched
+  }
+
   closeHome() { this.home = null; this.rig.snap = true; this.resume(); }
   buyHome(id) {
     const h = HOME_BY_ID[id], d = this.save.data;

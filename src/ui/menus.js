@@ -447,7 +447,7 @@ export class Menus {
         ${row('RIDING ASSIST', 'Easy auto-balances wheelies. Normal catches you at the balance point. Semi-sim does not hold you there but goes over slowly enough to save. Sim is raw.', seg('assist', [[2, 'Easy x0.6'], [1, 'Normal'], [0.5, 'Semi-sim x1.2'], [0, 'Sim x1.4']]))}
         ${row('TIME OF DAY', 'Cycle: 12 minutes of day, 12 of night', seg('time', [['cycle', 'Cycle'], ...Object.entries(TIMES).map(([k, t]) => [k, t.label])]))}
         ${row('WEATHER', 'Dynamic brings rain, fog and storms', seg('weather', [['dynamic', 'Dynamic'], ['clear', 'Always clear']]))}
-        ${row('CAMERA', 'Switch any time while riding.', seg('camera', CAM_MODES.map((m) => [m.id, m.label])))}
+        ${row('CAMERA', 'Switch any time while riding. Scroll, pinch or + / − to zoom.', seg('camera', CAM_MODES.map((m) => [m.id, m.label])))}
         ${row('SPEED UNITS', '', seg('units', [['mph', 'mph'], ['kmh', 'km/h']]))}
         ${row('GRAPHICS', 'Higher is sharper. Auto picks for your device and eases off if the frame rate drops. Changing this reloads.', seg('quality', [['auto', 'Auto'], ['low', 'Low'], ['med', 'Medium'], ['high', 'High']]))}
         ${row('CONTROLS', `Detected: ${DEVICE_LABEL[this.game.device.type]}. Auto switches when you touch the screen or press a key.`, seg('controls', [['auto', 'Auto'], ['touch', 'Touch'], ['keys', 'Keyboard']]))}
@@ -518,6 +518,7 @@ export class Menus {
       <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></span><span>One-hander, no-hander, seat stander, foot drag (also <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> <kbd>;</kbd>) — tap to switch a trick on, tap again to switch it off. On a one-hander the free hand hangs loose; in a wheelie deep enough for it to reach the road it drags for a bigger score. They stay on until you switch them off (or crash). With no hands you can't use the throttle, brakes or pull; with one hand you can't hop</span>
       <span><kbd>B</kbd></span><span>Burnout mode on / off — then hold throttle to light up the rear tyre, steer to spin donuts (motor bikes only)</span>
       <span><kbd>C</kbd></span><span>Change camera</span>
+      <span><kbd>Scroll</kbd> / <kbd>+</kbd> <kbd>−</kbd></span><span>Zoom the camera in and out (also <kbd>]</kbd> <kbd>[</kbd>)</span>
       <span><kbd>R</kbd></span><span>Riding: reset to the road. After a crash: get up right away, then <kbd>R</kbd> again brings your bike to you</span>
       <span><kbd>F</kbd></span><span>Get on the bike when you're standing next to it. Stopped inside one of the homes: get off and walk round</span>
       <span><kbd>G</kbd></span><span>Garage: every bike you own — pick one and it spawns right where you are</span>
@@ -536,6 +537,7 @@ export class Menus {
       <span class="k"><b>RESET / CALL BIKE</b></span><span>Riding: puts you back on the road. On foot after a crash: brings your bike to you. Walk with the stick and GAS, then tap <b>GET ON</b> next to the bike.</span>
       <span class="k"><b>Minimap</b></span><span>Tap it to open the full map, then tap anywhere to drop a waypoint.</span>
       <span class="k"><b>CAM / II</b></span><span>Change camera, pause.</span>
+      <span class="k"><b>Pinch</b></span><span>Pinch two fingers on the game view to zoom the camera in and out.</span>
     </div>`;
     const pad = `<div class="keys">
       <span class="k"><b>RT / LT</b></span><span>Throttle / brake. On a petrol dirt bike with the engine off, each pull of RT kicks the kickstarter</span>
@@ -543,6 +545,7 @@ export class Menus {
       <span class="k"><b>A</b></span><span>Bunny hop</span>
       <span class="k"><b>X Y B LB</b></span><span>One-hander, no-hander, seat stander, foot drag. Click the right stick to stoppie.</span>
       <span class="k"><b>RB / Start / Back</b></span><span>Camera, pause, reset</span>
+      <span class="k"><b>D-pad up / down</b></span><span>Zoom the camera in / out</span>
     </div>`;
     const order = mode === 'touch' ? [['TOUCH', touch], ['KEYBOARD', keys], ['GAMEPAD', pad]] : mode === 'gamepad' ? [['GAMEPAD', pad], ['KEYBOARD', keys], ['TOUCH', touch]] : [['KEYBOARD', keys], ['GAMEPAD', pad], ['TOUCH', touch]];
     return `<div class="screen center"><div class="col panel">

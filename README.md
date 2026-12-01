@@ -43,7 +43,8 @@ they go away. Everything can be overridden in **Settings**.
 | Bunny hop (hold, release) | `Space` | HOP | A |
 | One-hander / no-hander / seat stander / foot drag (tap on, tap off) | `1` `2` `3` `4` (or `J` `K` `L` `;`) | Trick buttons | X / Y / B / LB |
 | Burnout mode on/off (motor bikes): then hold throttle, steer to spin | `B` | BURNOUT | — |
-| Camera (chase, far, first person, handlebar) | `C` | CAM | RB |
+| Camera (move cam, far, first person, handlebar) | `C` | CAM | RB |
+| Zoom the camera in / out | Scroll, `+` `−` (or `]` `[`) | Pinch | D-pad up / down |
 | Reset to the road (riding) / bring the bike to you (on foot) | `R` | RESET / CALL BIKE | Back |
 | Get on the bike when standing next to it · get off inside a home | `F` | GET ON / GET OFF | — |
 | Garage: spawn any bike you own where you are | `G` | II → GARAGE | Start → GARAGE |
@@ -129,8 +130,9 @@ wall? Hold brake to paddle backwards.
   with sunrise and sunset, and weather that drifts between clear, cloudy, fog, rain,
   thunderstorms and storms: falling rain, darker skies, lightning and thunder, and wet
   roads with less grip. Settings can fix the time of day or keep the weather clear.
-- **Camera and sound** — five camera modes (including a free-look *Move cam*:
-  drag the view, or use a gamepad's right stick), synthesised audio.
+- **Camera and sound** — four camera modes (a free-look *Move cam* that settles
+  behind you: drag the view, or use a gamepad's right stick), zoom in and out
+  (scroll, pinch, `+` / `−`, remembered between rides), synthesised audio.
 
 ## Code map
 
