@@ -68,6 +68,9 @@ export const GLB_BIKES = {
     forkLower: /^FL_/, fork: /^FK_/, swing: /^SW_/,
     axisPts: [[0, 0, 0.6874], [0, 0.8917, 0.2348]], pivotPt: [0, 0.1479, -0.1729],
     grips: /^FK_BAR$/, seat: /^BD_SEAT$/, pegs: /^BD_PEGS$/, tail: /^BD_TAIL$/,
+    // FK_BAR is only the metal bar between the clamps and levers: the rubber grips are in the dark
+    // plastics past its ends, so the hands go on their middle (bike space, measured off the file)
+    grip: [0.37, 0.855, 0.985],
     paint: { plastics: ['Orange_Plastics'], frame: ['Orange_Metal'], rims: ['Rims'], seat: ['Black_Seat'], fork: ['Shock_Metal'] },
   },
   surron: {
@@ -268,7 +271,7 @@ export function applyGlb(model) {
   g.updateMatrixWorld(true);
   const toFork = new THREE.Matrix4().copy(model.fork.matrixWorld).invert().multiply(g.matrixWorld);
   const gb = boxG(find(model.fork, def.grips));
-  const gy = (gb.min.y + gb.max.y) / 2, gz = (gb.min.z + gb.max.z) / 2, gx = gb.max.x - 0.05;
+  const [gx, gy, gz] = def.grip || [gb.max.x - 0.05, (gb.min.y + gb.max.y) / 2, (gb.min.z + gb.max.z) / 2];
   model.gripL.position.copy(new THREE.Vector3(gx, gy, gz).applyMatrix4(toFork));
   model.gripR.position.copy(new THREE.Vector3(-gx, gy, gz).applyMatrix4(toFork));
   const sb = boxG(find(root, def.seat));
