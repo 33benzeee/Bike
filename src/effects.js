@@ -51,7 +51,7 @@ export class Effects {
   }
 
   sparks(x, y, z, n, vx = 0, vz = 0) {
-    for (let k = 0; k < n; k++) this.spawn(x, y + 0.05, z, vx * 0.5 + (Math.random() - 0.5) * 4, 1 + Math.random() * 3, vz * 0.5 + (Math.random() - 0.5) * 4, 0.25 + Math.random() * 0.3, 0.07, 1, 0.75 + Math.random() * 0.2, 0.3, 1, 9, 0);
+    for (let k = 0; k < n; k++) this.spawn(x, y + 0.05, z, vx * 0.5 + (Math.random() - 0.5) * 4, 1 + Math.random() * 3, vz * 0.5 + (Math.random() - 0.5) * 4, 0.25 + Math.random() * 0.3, 0.07, 1, 0.75 + Math.random() * 0.2, 0.3, 1, 9.81, 0); // Earth gravity, like everything else
   }
 
   smoke(x, y, z, n) {
