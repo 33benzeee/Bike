@@ -7,6 +7,10 @@ import { circleVsObstacle } from './world/terrain.js';
 import { toGlb } from './bikeGlb.js';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 
+// How far over bike and rider are drawn in a turn, against the lean the physics turns with:
+// below 1 they tip over less on screen while the turn itself stays just as tight
+export const LEAN_LOOK = 0.75;
+
 const UP = new THREE.Vector3(0, 1, 0);
 const V = () => new THREE.Vector3();
 const _d = V(), _p = V(), _t = V(), _f = V(), _x = V(), _z = V(), _q = V();
@@ -375,7 +379,7 @@ export class Rider {
     tp.twist += (0.3 * turn - tp.twist) * Math.min(1, dt / 0.15);
     tp.look += ((0.42 * turn + 0.12 * (phys.steer || 0)) * (1 - w.air * 0.5) - tp.look) * Math.min(1, dt / 0.12);
     // how far over the rider's shoulders are in the world: the head levels most of it out
-    tp.upright = lean + tp.e - tp.rel;
+    tp.upright = (lean + tp.e - tp.rel) * LEAN_LOOK;
     return tp.e;
   }
 
@@ -425,11 +429,11 @@ export class Rider {
     const tp = this.tp, slow = 1 - clamp((Math.abs(phys.speed) - 1) / 2, 0, 1);
     hip.x = phys.steer * 0.02 + w.stop * 0.04 + tp.hip;
     this.torso.position.copy(hip);
-    this.torso.rotation.set(this.torsoPitch, phys.steer * 0.12 * (1 - w.no) + tp.twist, -phys.steer * 0.06 * slow + w.one * 0.08 + tp.rel, 'YXZ');
+    this.torso.rotation.set(this.torsoPitch, phys.steer * 0.12 * (1 - w.no) + tp.twist, -phys.steer * 0.06 * slow + w.one * 0.08 + tp.rel * LEAN_LOOK, 'YXZ');
     this.head.rotation.set(clamp(0.12 + phys.pitch - this.torsoPitch, -0.9, 0.8), phys.steer * 0.3 * slow + tp.look, 0.7 * tp.upright);
     this.torso.updateMatrix();
     // the bike's own lean, for which elbow rides high and which knee opens
-    const bikeLean = (phys.lean || 0) + tp.e;
+    const bikeLean = ((phys.lean || 0) + tp.e) * LEAN_LOOK;
     const dirt = cls === 'emoto';
 
     // ---- arms

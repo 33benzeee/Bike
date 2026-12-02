@@ -77,7 +77,8 @@ wall? Hold brake to paddle backwards.
   do (as far as its weight against theirs allows: a dirt bike goes well past its rider, a BMX
   barely). Their hips slide across the seat and shove the bike from side to side, the shoulders
   turn into the corner, the head stays level and looks through it, the outside elbow rides up
-  over the grip and the inside knee opens.
+  over the grip and the inside knee opens. Bike and rider are drawn a quarter less leaned over
+  than the physics' lean (`LEAN_LOOK` in `src/rider.js`); the turns themselves stay as tight.
 - **Twelve bikes** — Wheelie Bike, Trail MTB, Enduro FS (full suspension), Santa Cruz V10 (downhill), Macfox X1, Super73-RX, Surron Light Bee X,
   Talaria Sting R, E Ride Pro-SS, the Stark Varg, and two petrol motocross bikes, the KTM 450 SX-F and Yamaha YZ450F,
   each with its own weight, geometry, power curve, balance point and temperament.

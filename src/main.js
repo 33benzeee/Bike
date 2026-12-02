@@ -10,7 +10,7 @@ import { Weather } from './world/weather.js';
 import { BikePhysics } from './physics.js';
 import { BIKES, BIKE_BY_ID, MODS, MOD_BY_ID, modFits, PAINT_PARTS, PRICES, effectiveSpec, lookOf, modPrice, modState, setModEquipped, newEntry } from './bikes.js';
 import { buildBike, poseBike } from './bikeModel.js';
-import { Rider, loadRiderModel } from './rider.js';
+import { Rider, loadRiderModel, LEAN_LOOK } from './rider.js';
 import { Input } from './input.js';
 import { CameraRig, CAM_MODES } from './camera.js';
 import { detectDevice } from './device.js';
@@ -1164,7 +1164,9 @@ class Game {
     if (p.crashed) {
       if (!this.foot) this.rider.beginRagdoll(this.scene, g, p, this.terrain);
       g.position.set(p.x - hx * sp.wheelbase * 0.4, p.y - 0.05, p.z - hz * sp.wheelbase * 0.4);
-      g.rotation.set(-p.pitch, p.yaw, -p.lean, 'YXZ');
+      // ease from the lean as drawn to the physics' own as the bike goes down, without a snap
+      this._leanOff = (this._leanOff || 0) * Math.exp(-dt / 0.25);
+      g.rotation.set(-p.pitch, p.yaw, -(p.lean + this._leanOff), 'YXZ');
       g.updateMatrixWorld(true);
       poseBike(model, p, dt);
       if (this.foot) this.rider.updateWalk(dt, this.foot); else this.rider.updateRagdoll(dt, p.rag);
@@ -1172,7 +1174,8 @@ class Game {
     }
     const r = sp.rR;
     // the rider keeps their shoulders up and pushes the bike further over beneath them
-    const lean = p.lean + this.rider.w.stop * 0.09 + this.rider.turnPose(dt, p, sp);
+    const lean = (p.lean + this.rider.turnPose(dt, p, sp)) * LEAN_LOOK + this.rider.w.stop * 0.09;
+    this._leanOff = lean - p.lean;
     const sl = Math.sin(lean), cl = Math.cos(lean);
     let y = p.y + p.ryR - r * (1 - cl);
     if (!model.hasRearSusp) y += Math.min(p.rearPen, sp.susp.tR);
