@@ -190,6 +190,10 @@ export class Jobs {
         for (let k = 0; k < 14; k++) {
           const x = -B + (bi + rnd()) * CELLW, z = -B + (bj + rnd()) * CELLW, y = T.height(x, z), jitter = rnd();
           if (y > 7 + (T.field ? T.fieldHeight(x, z) : 0) || y < -0.5 || !free(x, z, y)) continue;
+          // at street level: no higher than a kerb or a step or two above the nearest road (a low
+          // flat roof passes every other test, and you can't get up there)
+          const q0 = this.net.nearest(x, z, 96);
+          if (!q0 || y > T.height(q0.x, q0.z) + 1.2) continue;
           if (Math.abs(T.height(x + 0.8, z) - y) > 0.3 || Math.abs(T.height(x, z + 0.8) - y) > 0.3) continue;
           if ([sp.dealer, sp.customs, sp.home].some((s) => s && Math.hypot(s.x - x, s.z - z) < 16)) continue;
           const q = this.net.nearest(x, z, 96);

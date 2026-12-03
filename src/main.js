@@ -858,8 +858,11 @@ class Game {
     }
 
     this._visual(dt, { one: tk[0], no: tk[1], stand: tk[2], drag: tk[3] });
-    this.rider.setFirstPerson(this.rig.id === 'first' && !p.crashed);
     if (this.foot) this.rig.foot(dt, this.foot); else this.rig.update(dt, p, model, this.rider);
+    // hide the head from the inside: in first person, and on the bars cam when the rider leans out
+    // over the bars far enough that the camera is in the helmet (the KTM's attack position)
+    const inHelmet = this.rig.id === 'bars' && this.rider.headWorld(this._v).distanceTo(this.rig.camera.position) < 0.42;
+    this.rider.setFirstPerson((this.rig.id === 'first' || inHelmet) && !p.crashed);
     this.sky.update(pp.x, pp.y, pp.z);
 
     // headlight

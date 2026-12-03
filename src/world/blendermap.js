@@ -248,7 +248,8 @@ export function buildBlenderMap(terrain, assets, { quality = 2 } = {}) {
   group.traverse((o) => { if (o.isMesh && !o.matrixAutoUpdate) o.updateMatrix(); });
 
   const net = D.net && Object.keys(D.net.nodes).length ? new RoadNet(D.net) : null;
-  const parked = D.parked.map(([x, y, z, rot, type, color]) => ({ x, y, z, rot, type, color }));
+  // (leave out any that ended up under a roof in the file: there's one inside the desert's gas station)
+  const parked = D.parked.map(([x, y, z, rot, type, color]) => ({ x, y, z, rot, type, color })).filter((p) => terrain.height(p.x, p.z) < p.y + 1.2);
   for (const p of parked) terrain.addBox(p.x, p.z, 0.95, p.type ? 2.45 : 2.2, p.rot, p.y - 0.5, p.y + (p.type ? 1.9 : 1.45));
 
   return {
