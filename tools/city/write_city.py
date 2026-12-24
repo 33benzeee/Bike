@@ -41,11 +41,11 @@ def write_all(OUT, sections, cm, cb, cp, sites, log):
             add(o, kind, nm.replace('_', ' ').title(), lod)
     net = defaultdict(list)
     for q in sites.NETP: net[q[0]].append(q)
-    for path, title, mesh, groups in (('roads_highways/highways', 'Expressways, bridge ramps and slip roads', 'highways', ('highway_piers', 'highway_lights', 'highway_signs', 'median_barriers', 'billboards', 'traffic')), ('infrastructure/rail_and_subway', 'Rail lines, trains and elevated subway', 'rail', ('tracks', 'catenary', 'trains', 'tunnels', 'elevated_subway', 'elevated_stations')), ('infrastructure/waterfront', 'River, harbour, piers and ships', 'water', ('piers', 'ships'))):
+    for path, title, mesh, groups in (('roads_highways/highways', 'Expressways, bridge ramps and slip roads', 'highways', ('highway_piers', 'highway_lights', 'highway_signs', 'median_barriers', 'billboards', 'traffic')), ('infrastructure/rail_and_subway', 'Rail lines, trains and elevated subway', 'rail', ('tracks', 'catenary', 'trains', 'tunnels', 'elevated_subway', 'elevated_stations', 'crossing_gates')), ('infrastructure/waterfront', 'River, harbour, piers and ships', 'water', ('piers', 'ships'))):
         o = Out(OUT, path + '.gltf', os.path.basename(path), dict(component=path.split('/')[0])); o.add_mesh(o.group('surfaces'), sites.NET[mesh])
         for g in groups:
             k = o.group(g)
-            for q in net.get(g, []): o.place(k, q[1], q[7], 0, q[2], q[3], q[4], q[5], q[6])
+            for q in net.get(g, []): o.place(k, q[1], q[7], 0, q[2], q[3], q[4], q[5], q[6], pitch=q[8])
         add(o, path.split('/')[0], title)
     big = [q for q in net.get('bridges', []) if q[1] != 'brg_bascule']; NM = {n: t for n, t in zip([b[0] for b in L.bridges], ('Meridian Narrows Bridge', 'Northgate Arch Bridge', 'Longpoint Cantilever Bridge', 'Borough Cable Bridge', 'Old Harbour Bridge'))}
     for lod in (0, 1):
@@ -99,7 +99,7 @@ def overview(OUT, sections, cb, net, sites, idx, log):
     r = __import__('random').Random(4)                     # parks keep their trees as small cones
     cone = np.array([[math.cos(a) * 1., 0, math.sin(a) * 1.] for a in (0, 2.09, 4.19)] + [[0, 2.4, 0]]); ci = np.array([0, 3, 1, 1, 3, 2, 2, 3, 0])
     for q in G.props:
-        if q[0] == 'trees' and q[8]: s = q[6] * 3.6; add('trees', cone * s + [q[2], .6, q[4]], np.tile(np.array(lin('#4f6b36')) * r.uniform(.7, 1.2), (4, 1)), ci)
+        if q[0] == 'trees' and q[8]: s = q[6] * 3.6; add('trees_' + q[8].split('/')[1], cone * s + [q[2], .6, q[4]], np.tile(np.array(lin('#4f6b36')) * r.uniform(.7, 1.2), (4, 1)), ci)
     acc, views, prim, nodes, blob, off = [], [], [], [dict(name='new_meridian_overview', children=[])], [], 0; meshes = []; tris = 0
     def put(a, t):
         nonlocal off

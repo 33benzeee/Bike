@@ -167,7 +167,7 @@ ramps = []        # (from xz at y=8, to xz at y=0, width)
 bridges = []
 for n, Lb, u, v in BR:
     x, z = I.w(u, v); bridges.append((n, x, z, -math.radians(I.deg))); 
-    for s in (-1, 1): ramps.append((I.w(u + s * Lb / 2, v), I.w(u + s * (Lb / 2 + 178), v), 24))
+    for s in (-1, 1): ramps.append((I.w(u + s * Lb / 2, v), I.w(u + s * (Lb / 2 + (164 if u < 0 < s else 178)), v), 24))
 highways = [dict(name='Eastern Expressway', pts=[(2460, Z0), (2560, -3900), (3180, -2900), (3240, -1500), (3230, 200), (3250, 1500), (3330, 2050), (3560, 2330), (4100, 2420)], w=24),
             dict(name='Western Expressway', pts=[(-4260, Z0), (-4240, -3000), (-4175, -1600), (-4160, 0), (-4160, 900), (-4420, 1500), (-5000, 1720), (X0, 1760)], w=24)]
 for h in highways: h['line'] = LineString(smooth(h['pts'], 4))
@@ -178,14 +178,32 @@ def side_ramp(h, s0, sgn, dirn):          # slip road beside a highway: leaves t
 for h, ss in ((highways[0], (1500, 3700, 5300, 6350)), (highways[1], (1500, 3300, 5000))):
     for s in ss: side_ramp(h, s, 1, 1); side_ramp(h, s, 1, -1)
 CORR = unary_union([h['line'].buffer(h['w'] / 2 + 5, cap_style='flat') for h in highways] + [LineString(r[:2]).buffer(r[2] / 2 + 3, cap_style='flat') for r in ramps] + [LineString([I.w(u - L / 2, v), I.w(u + L / 2, v)]).buffer(17, cap_style='flat') for _, L, u, v in BR])
+MASON = {'brg_suspension_steel': [(434, 480, 26)], 'brg_suspension_stone': [(340, 380, 23)], 'brg_truss_cantilever': [(364, 380, 22)], 'brg_cable_stayed': [(364, 380, 14)], 'brg_arch_steel': [(222, 249, 28), (278, 286, 15), (308, 318, 15), (342, 352, 15), (374, 380, 15)]}      # masonry on the ground: from, to along the deck, half width
+MASON = unary_union([I.rect(*sorted((u + s * a, u + s * b))[:1], v - w, sorted((u + s * a, u + s * b))[1], v + w) for n, _, u, v in BR for a, b, w in MASON[n] for s in (-1, 1)])
+PORTALS = unary_union([I.rect(20, 3855, 56, 3896), box(-4202, 3415, -4166, 3456), box(-4846, 100, -4824, 131)]); CORR = unary_union([CORR, MASON.buffer(1.5), PORTALS])
 CORR = unary_union([CORR] + [a.buffer(8, cap_style='flat') for a in AUX])
 def longer(a, b, k): d = math.hypot(b[0] - a[0], b[1] - a[1]); return LineString([a, (b[0] + (b[0] - a[0]) / d * k, b[1] + (b[1] - a[1]) / d * k)])
 RAMP = unary_union([longer(r[0], r[1], 100 if r[2] < 12 else 0).buffer(r[2] / 2 + .4, cap_style='flat') for r in ramps] + [substring(highways[0]['line'], highways[0]['line'].length - 175, highways[0]['line'].length + 1).buffer(12.4, cap_style='flat')])
 CORR = CORR.union(RAMP.buffer(1.5))
 rail = LineString(smooth([(X1, -1180), (4300, -1100), (3700, -500), (3368, 300), (3366, 1000), (3366, 1700), (2950, 2350), (2300, 2750), (1700, 3060)], 4)); RAIL = rail.buffer(8, cap_style='flat')
-rail2 = LineString(smooth([(-4800, Z0), (-4770, -2600), (-4766, -1300), (-4470, -300), (-4300, 60), (-4300, 700)], 4)); RAIL2 = rail2.buffer(8, cap_style='flat')
+rail2 = LineString(smooth([(-4800, Z0), (-4790, -2600), (-4795, -1300), (-4835, -800), (-4835, 110)], 4)); RAIL2 = rail2.buffer(8, cap_style='flat')
 RAILS = unary_union([RAIL, RAIL2])
-roads[:] = [r for r in roads if r.line.length > 12]
+# streets end at ramp walls, bridge masonry and tunnel mouths; the ones that would run along a railway or under a bridge approach are left out
+def low(a, b, w, k=62): d = math.hypot(b[0] - a[0], b[1] - a[1]); return LineString([(a[0] + (b[0] - a[0]) * k / d, a[1] + (b[1] - a[1]) * k / d), b]).buffer(w / 2 + .4, cap_style='flat')
+SOLID = unary_union([low(*r) for r in ramps] + [substring(highways[0]['line'], highways[0]['line'].length - 112, highways[0]['line'].length - 4).buffer(12.4, cap_style='flat'), MASON])
+UNDER = [(I.rect(u - s_ - 178, v - 15, u + s_ + 178, v + 15), I.line((u - 1000, v), (u + 1000, v))) for _, L_, u, v in BR for s_ in [L_ / 2]]
+def steep(p, l):                          # angle between a piece of road and a line, 0..90 degrees
+    a, b = np.array(p.coords[0]), np.array(p.coords[-1]); m = l.project(Point((a + b) / 2)); q = l.interpolate(min(l.length, m + 3)); o = l.interpolate(max(0, m - 3)); t = np.array([q.x - o.x, q.y - o.y]); return math.degrees(math.acos(min(1, abs(float((b - a) @ t)) / (np.hypot(*(b - a)) * np.hypot(*t) + 1e-9))))
+new = []
+for r in roads:
+    g = r.line
+    if r.cls != 'ring':
+        for z, l in UNDER + [(q.buffer(8 + r.w / 2, cap_style='flat'), q) for q in (rail, rail2)]:
+            for p in lines(g.intersection(z)):
+                if p.length > 24 and steep(p, l) < 38: g = g.difference(p.buffer(.05))
+        g = g.difference(SOLID.buffer(max(3, r.w / 2 - r.sw), cap_style='flat', join_style='mitre'))
+    new += [Road(p, r.w, r.sw, r.cls, r.d) for p in lines(g) if p.length > (12 if p.equals(r.line) else 34)]
+roads[:] = new
 
 # ---- blocks -----------------------------------------------------------------------------------------------------------
 row = unary_union([r.line.buffer(r.w / 2, cap_style='flat' if r.cls != 'avenue' else 'square', join_style='mitre', mitre_limit=2) for r in roads])
@@ -202,6 +220,10 @@ for d in D.values():
     g = d['area'].intersection(unary_union([CORR, RAILS.buffer(2)])).difference(row).difference(S_ALL).difference(RAMP.buffer(.5))
     for p in polys(g.buffer(-.6).buffer(.6).simplify(.3)):
         if p.area > 40: blocks.append(dict(d=d['name'], poly=Polygon(p.exterior), sw=1.5, corr=True, yard='gravel', occ=[]))
+rest = land.buffer(-29).difference(unary_union([row, S_ALL, CORR, RAILS.buffer(2), RAMP.buffer(2), canal.buffer(24), liberty.buffer(2)])).difference(unary_union([b['poly'].buffer(.5) for b in blocks]))      # land no street grid reaches: meadows with trees
+dt_ = STRtree([d['area'] for d in D.values()])
+for p in polys(rest.buffer(-6).buffer(5.9).simplify(.3)):
+    if p.area > 350: blocks.append(dict(d=list(D)[int(dt_.nearest(p.representative_point()))], poly=Polygon(p.exterior), sw=1.5, green=True, yard='grass', occ=[]))
 # ---- library -------------------------------------------------------------------------------------------------------------
 A = {}; BYTAG = defaultdict(list)
 for f in sorted(glob.glob(LIB + '/*.json')):
@@ -248,11 +270,11 @@ def outward(poly, a, b):
 ENT = I.rect(-560, -330, -90, 330)      # the theatre district in Midtown
 REC['bright_mile'] = dict(anchor=({'entertainment': 1}, 2, .5), ave={'entertainment': 6, 'core_low': 1, 'hotel': .5}, side={'entertainment': 4, 'core_low': 2, 'restaurant': .5, 'core_mid': 1}, set=0, yard='concrete', peak=(150, 9999))
 for k_, v_ in REC.items():
-    if k_ not in ('suburb', 'industrial'): v_['side'] = {**v_['side'], 'fire_station': .05, 'police_station': .03, 'corner_store': .3 if k_ in ('harlem', 'tenement', 'brooklyn', 'queens', 'village', 'uptown', 'georgetown') else 0}; v_['anchor'] = ({**v_['anchor'][0], 'hospital': .05}, *v_['anchor'][1:])
+    if k_ not in ('suburb', 'industrial'): v_['side'] = {**v_['side'], 'fire_station': .05, 'police_station': .03, 'corner_store': .3 if k_ in ('harlem', 'tenement', 'brooklyn', 'queens', 'village', 'uptown', 'georgetown') else 0}; v_['ave'] = {**v_['ave'], 'corner_store': .12 if k_ not in ('midtown', 'financial', 'loop', 'strip') else 0}; v_['anchor'] = ({**v_['anchor'][0], 'hospital': .05}, *v_['anchor'][1:])
 LANDMARKS = []   # (x, z, name pattern, facing (dx, dz) or None): a chosen building gets the block that contains the point
 def at_(e, t, w, s): return (e['a'][0] + e['t'][0] * (t + w / 2) - e['n'][0] * s, e['a'][1] + e['t'][1] * (t + w / 2) - e['n'][1] * s)
 def fill_block(bi, B):
-    if B.get('corr'): return
+    if B.get('corr') or B.get('green'): return
     d = D[B['d']]; P = B['poly']; rec = REC['bright_mile' if d['name'] == 'midtown' and ENT.contains(P.centroid) else d['recipe']]; f = d['frame']; r = random.Random(bi * 7919 + 13); occ = []; B['occ'] = occ; dn = B['d']
     if P.area < 230 or P.buffer(-5.5).is_empty: B['yard'] = 'pavers'; return
     B['yard'] = rec['yard']; PP = P.buffer(.35, join_style='mitre'); pc = P.centroid; cx, cz = CENTERS.get(dn, (pc.x, pc.y)); pk, rad = rec['peak']; dist_ = math.hypot(pc.x - cx, pc.y - cz)
@@ -302,23 +324,30 @@ def fill_block(bi, B):
                     if t + q['w'] < t1 - 1 and ok(g): put(dn, bi, q, x, z, e['ry'], r=r); occ.append(g); hist.append((x, z, e, q, t)); t += q['w'] + r.uniform(*rec['gap'])
                     else: t += 3
                 B.setdefault('houses', []).extend(hist); hist = []; continue
-            seq = []; t = t0; prev = None; run = 0
+            seq = []; t = t0; prev = None; run = 0; tail = None
+            cn = [(x, w) for x, w in pl if (x.get('corner') or not x['attached']) and x['h'] <= max(limit * 1.3, 26)] or [(x, w) for x, w in pool({'corner_store': 1, 'prewar_apt': .5}) if x.get('corner') and x['h'] <= max(limit * 1.3, 26)]      # buildings with windows on the side street
+            if t1 > e['L'] - .6 and r.random() < .9:                  # the far corner is chosen first, the row fills up to it
+                c = [(x, w) for x, w in cn if x['w'] <= t1 - t0 and ok(rectp(*at(e, t1 - x['w'], x['w'], x['d'], s), e['ry'], x['w'] - .06, x['d']).buffer(-.12, join_style='mitre'))]
+                if c: q = r.choices([x for x, _ in c], [w * (.1 if x['name'] in hist[-6:] else 1) for x, w in c])[0]; tail = (q, r.randrange(len(q['ways']))); t1 -= q['w']; hist.append(q['name'])
             while True:
                 left = t1 - t; c = [(x, w) for x, w in pl if x['w'] <= left + .5 and x['h'] <= max(limit * 1.3, 26)]
                 if not c: break
                 atcorner = (t < .6) or None
+                if atcorner and r.random() < .9: c = [(x, w) for x, w in cn if x['w'] <= left + .5 and ok(rectp(*at(e, t, x['w'], x['d'], s), e['ry'], x['w'] - .06, x['d']).buffer(-.12, join_style='mitre'))] or c
                 if prev and run > 0 and prev[0]['w'] <= left + .5: q, wy = prev; run -= 1
                 else:
-                    ws = [w * (3.5 if (x.get('corner') or not x['attached']) and atcorner else (.15 if x.get('corner') and not atcorner and x['attached'] is False else 1)) * (.05 if x['name'] in hist[-4:] else 1) for x, w in c]
+                    ws = [w * (3.5 if (x.get('corner') or not x['attached']) and atcorner else (.15 if x.get('corner') and not atcorner and x['attached'] is False else 1)) * (1e-6 if x['name'] in hist[-2:] and x['w'] > 9 else .05 if x['name'] in hist[-4:] else 1) for x, w in c]
                     q = r.choices([x for x, _ in c], ws)[0]; wy = r.randrange(len(q['ways'])); run = r.choice([0, 0, 1, 2, 3, 4]) if q['w'] < 8 and not atcorner and set(q['tags']) & {'brownstone', 'townhouse', 'queens_row'} else 0
                 seq.append((q, wy)); hist.append(q['name']); prev = (q, wy); t += q['w']
+            if tail: t1 += tail[0]['w']; seq.append(tail)
             if not seq: continue
             tot = sum(q['w'] for q, _ in seq); fit = (t1 - t0) / tot
             if 1.0 < fit <= 1.12 or .95 < fit < 1: sx = fit
             else: sx = 1.0
             last = seq[-1][0]; t = t0
-            for q, wy in seq:
+            for k_, (q, wy) in enumerate(seq):
                 w = q['w'] * sx
+                if tail and k_ == len(seq) - 1: t = max(t, t1 - w)
                 for dd in (0, 1.5, 4):
                     x, z = at(e, t, w, q['d'], s + dd * 0); g = rectp(x, z, e['ry'], w - .06, q['d'])
                     if ok(g.buffer(-.12, join_style='mitre')): put(dn, bi, q, x, z, e['ry'], sx, way=wy, r=r); occ.append(g); break

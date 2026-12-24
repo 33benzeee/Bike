@@ -81,7 +81,7 @@ def build_mall():
     with comp('government/national_mall'):
         cap = one('civ_capitol'); ob = one('civ_obelisk'); mem = one('civ_memorial_temple'); av = []
         if cap: put(cap, -3292, z0, -1, 0); av.append(foot(cap, -3292, z0, -1, 0, 14)); surf('capital', 'plazas', 'pavers', av[-1].union(box(-3400, z0 - 60, -3280, z0 + 60)).intersection(P), .17); av[-1] = av[-1].union(box(-3400, z0 - 60, -3280, z0 + 60))
-        if ob: put(ob, -4250 + ob['d'] / 2, z0, 1, 0); q = Point(-4250, z0).buffer(52, 16); av.append(q); surf('capital', 'plazas', 'pavers', q.difference(foot(ob, -4250 + ob['d'] / 2, z0, 1, 0, 0)), .17)
+        if ob: put(ob, -4250 + ob['d'] / 2, z0, 1, 0); q = Point(-4250, z0).buffer(52, 16); av.append(q); surf('capital', 'plazas', 'pavers', q, .17)
         if mem: put(mem, -4935, z0, 1, 0); q = foot(mem, -4935, z0, 1, 0, 12).union(box(-4935, z0 - 40, -4880, z0 + 40)); av.append(q); surf('capital', 'plazas', 'pavers', q.intersection(P), .17)
         pool = box(-4850, z0 - 22, -4330, z0 + 22); av.append(pool.buffer(6)); surf('capital', 'pools', 'water', pool, -.1); wallp('capital', 'pools', 'stone', pool, -.8, .3, True); rim = pool.buffer(1.2, join_style='mitre').difference(pool); surf('capital', 'plazas', 'smooth', rim, .3); wallp('capital', 'plazas', 'smooth', pool.buffer(1.2, join_style='mitre'), .15, .3); surf('capital', 'plazas', 'pavers', pool.buffer(6, join_style='mitre').difference(pool.buffer(1.2, join_style='mitre')).difference(unary_union([a for a in av[:-1]])), .17)
         AV = unary_union(av); path = unary_union([box(-4870, z0 + s * 52 - 5, -3400, z0 + s * 52 + 5) for s in (-1, 1)] + [box(x - 4, z0 - 92, x + 4, z0 + 92) for x in range(-4100, -3420, 170)]).intersection(P).difference(AV); surf('capital', 'park_paths', 'gravel', path, .17); surf('capital', 'park_lawn', 'grass', P.difference(AV).difference(path), .15)
@@ -214,24 +214,24 @@ def build_airport():
         def clip(p): return p.intersection(P.buffer(-6))
         pave = []; rw = []
         for v, u0, u1 in ((330, -960, 1040), (690, -600, 1040)):
-            rr = F.rect(u0, v - 25, u1, v + 25); rw.append((v, u0, u1)); pave.append(rr.buffer(8, join_style='mitre')); surf(d, 'runways', 'asphalt', rr, .19)
+            rr = F.rect(u0, v - 25, u1, v + 25); rw.append((v, u0, u1)); pave.append(rr.buffer(8, join_style='mitre')); surf(d, 'runways', 'asphalt', rr, .19); surf(d, 'runway_shoulders', 'tar', pave[-1].difference(rr), .17)
             q = lambda a, b, c, e: surf(d, 'runway_markings', 'paint', F.rect(a, b, c, e), .21)
             for u in np.arange(u0 + 120, u1 - 120, 50): q(u, v - .45, u + 30, v + .45)
             for s in (-1, 1): q(u0 + 4, v + s * 23.6 - .45, u1 - 4, v + s * 23.6 + .45)
             for e_, sg in ((u0, 1), (u1, -1)):
                 for k in range(12): o = -21 + k * 3.8; a, b = sorted((e_ + sg * 8, e_ + sg * 38)); q(a, v + o - .9, b, v + o + .9)
                 for s in (-1, 1): a, b = sorted((e_ + sg * 300, e_ + sg * 345)); q(a, v + s * 10 - 3, b, v + s * 10 + 3)
-        tw = [F.rect(-960, 175, 1040, 198)] + [F.rect(u - 12, 190, u + 12, 320) for u in (-945, -480, 0, 480, 1025)] + [F.rect(u - 12, 340, u + 12, 680) for u in (-585, 100, 1025)] + [F.rect(u - 12, 90, u + 12, 190) for u in (-560, -80, 520, 860)]; apron = unary_union([F.rect(-420, -190, 620, 100), F.rect(-760, -190, -420, -60), F.rect(620, -190, 900, 20)]); pave += tw + [apron]
+        tw = [F.rect(-960, 175, 1040, 198)] + [F.rect(u - 12, 190, u + 12, 320) for u in (-945, -480, 0, 480, 1025)] + [F.rect(u - 12, 340, u + 12, 680) for u in (-585, 100, 1025)] + [F.rect(u - 12, 90, u + 12, 190) for u in (-560, -80, 520, 860)]; term = one('hub_airport_terminal'); apron = unary_union([F.rect(-420, -262 + term['d'], 620, 100), F.rect(-420, -190, 620, 100), F.rect(-760, -190, -420, -60), F.rect(620, -190, 900, 20)]); pave += tw + [apron]
         surf(d, 'taxiways', 'asphalt', clip(unary_union(tw).difference(apron)), .175); surf(d, 'apron', 'concrete', clip(apron), .175)
         for u, v0, v1 in [(u, 190, 320) for u in (-945, -480, 0, 480, 1025)]: surf(d, 'taxi_lines', 'paint_yellow', F.rect(u - .2, v0, u + .2, v1), .195)
         surf(d, 'taxi_lines', 'paint_yellow', F.rect(-960, 186, 1040, 186.4), .195)
         for v, u0, u1 in rw:
             for u in np.arange(u0, u1 + 1, 60):
                 for s in (-1, 1): x, z = F.w(u, v + s * 26.5); prop('airfield', 'os_bollard_cast_iron', x, z, 0, s=.5)
-        term = one('hub_airport_terminal'); v0 = -260
+        v0 = -260
         if term: x, z = F.w(60, v0); put(term, x, z, *north, d); av.append(foot(term, x, z, *north, 1)); vb = v0 + term['d']
         else: vb = -200
-        pier = one('hub_airport_concourse'); planes = names('hub_airliner_.*'); jets = names('hub_private_jet')
+        pier = one('hub_airport_concourse'); planes = names('hub_airliner_narrow'); wide = names('hub_airliner_wide'); jets = names('hub_private_jet')
         if pier:
             lng = max(pier['w'], pier['d']); xl = pier['w'] >= pier['d']
             for u in (-10, 130) if 0 else (-60, 180):
@@ -240,11 +240,11 @@ def build_airport():
                 site(d, pier, x, z, ry); av.append(F.rect(u - 20, vb, u + 20, vb + lng))
                 for k in range(3):
                     for s in (-1, 1):
-                        if planes and r.random() < .85: e = A[r.choice(planes)]; x, z = F.w(u + s * (24 + e['w'] / 2), vb + 28 + k * 47); prop('aircraft', e['name'], x, z, along(*(X * -s)), .18)
-        for u in list(range(-370, -120, 62)) + list(range(260, 590, 62)):                       # remote stands
-            if planes and r.random() < .85: e = A[r.choice(planes)]; x, z = F.w(u, 48 - e['w'] / 2 + 20); prop('aircraft', e['name'], x, z, along(*(-south)), .18)
+                        if planes and r.random() < .85: e = A[r.choice(planes)]; x, z = F.w(u + s * (24 + e['w'] / 2), vb + 30 + k * 45); prop('aircraft', e['name'], x, z, along(*(X * -s)), .18)
+        for u in (-370, -296, -222, 330, 404, 478, 552):                                      # remote stands for the wide-body jets
+            if wide and r.random() < .9: e = A[r.choice(wide)]; x, z = F.w(u, 48 - e['w'] / 2 + 20); prop('aircraft', e['name'], x, z, along(*(-south)), .18)
         for u, v in [(u, 100 - 60) for u in (-400,)]: pass
-        for u in range(-400, 600, 62): surf(d, 'taxi_lines', 'paint_yellow', F.rect(u + 29.8, -20, u + 30.2, 78), .195)
+        for u in (-407, -333, -259, -185, 293, 367, 441, 515, 589): surf(d, 'taxi_lines', 'paint_yellow', F.rect(u - .2, -20, u + .2, 78), .195)
         sv = names('truck_(box|tanker|delivery).*|bus_coach|car_van.*')
         for k in range(46): u, v = r.uniform(-400, 600), r.uniform(-165, 90); x, z = F.w(u, v); q = Point(x, z).buffer(9); (sv and not any(a.intersects(q) for a in av) and not any(math.hypot(g[2] - x, g[4] - z) < 34 for g in G.props if g[0] == 'aircraft')) and prop('service_vehicles', r.choice(sv), x, z, r.choice([0, 1.57, 3.14, 4.71]) - .11, .18)
         hang = one('hub_hangar'); 
@@ -266,14 +266,20 @@ def build_airport():
         gl = P.difference(pv.buffer(10)).intersection(F.rect(-1200, -700, 1200, v0 - 30)); [prop('trees', one(TREES, r), x, z, r.uniform(0, 6.28), s=r.uniform(.8, 1.1)) for x, z in scatter(gl.buffer(-4), 21, r)]
 
 # ================================================================ highways, rail, bridges, water
-EL = Polygon(); TRACK_Y = 7.02; NETP = []
-def netp(group, e, x, y, z, ry, sx=1., way=0):
+EL = Polygon(); TRACK_Y = 7.02; NETP = []; DECKS = []
+def netp(group, e, x, y, z, ry, sx=1., way=0, pitch=0.):
     if isinstance(e, str): e = one(e)
-    if e: NETP.append((group, e['name'], round(x, 2), y, round(z, 2), ry, sx, way))
+    if e: NETP.append((group, e['name'], round(x, 2), y, round(z, 2), ry, sx, way, pitch))
+def flow(line, offs, yf, r, s0, s1, mean, tr=.2, both=True):
+    """traffic in the lanes at `offs` metres right of the line; lanes left of it drive the other way"""
+    cr, bu, tk = [A[n] for n in names(CARS)], [A[n] for n in names('bus_.*')], [A[n] for n in names('truck_.*')]
+    for off in offs:
+        s = s0 + r.expovariate(1 / mean) * .8 + 4; sg = 1 if off > 0 or not both else -1
+        while s < s1: x, z, tx, tz = next(walk(line, 1e9, s))[1:]; u = r.random(); e = r.choice(tk) if u < (tr if abs(off) > 5 else .06) else r.choice(bu) if u > .97 else r.choice(cr); g = e['d'] / 2; netp('traffic', e, x - tz * off, (yf(s - g) + yf(s + g)) / 2 + .01, z + tx * off, face(tx * sg, tz * sg), 1., r.randrange(len(e['ways'])), -sg * math.atan2(yf(s + g) - yf(s - g), 2 * g)); s += e['d'] + 14 + r.expovariate(1 / mean)
 def modules(group, e, line, y=0., pick=None):
     """linear pieces end to end along a curve, slightly stretched to fit"""
     if isinstance(e, str): e = one(e)
-    if not e: return
+    if not e or line.length < 1: return
     n = max(1, round(line.length / e['w'])); st = line.length / n
     for i in range(n):
         a, b = line.interpolate(i * st), line.interpolate((i + 1) * st); ln = math.hypot(b.x - a.x, b.y - a.y); netp(group, (pick(i) if pick else e), (a.x + b.x) / 2, y, (a.y + b.y) / 2, along(b.x - a.x, b.y - a.y), ln / e['w'] * 1.004)
@@ -288,17 +294,25 @@ def build_net():
         for s, x, z, tx, tz in walk(l, 30, 12, 60): netp('highway_piers', 'inf_viaduct_pier_24', x, 0, z, along(tx, tz)) if not rw.contains(Point(x, z)) and base.contains(Point(x, z)) and yf(s) > 7.9 else None
         for s, x, z, tx, tz in walk(l, 52, 20, 180): netp('highway_lights', 'inf_light_mast', x, 8., z, along(tx, tz))
         for s, x, z, tx, tz in walk(l, 900, 420, 300): netp('highway_signs', 'inf_gantry_sign', x, 8., z, along(tx, tz))
-        cr, bu, tr = [A[n] for n in names(CARS)], [A[n] for n in names('bus_.*')], [A[n] for n in names('truck_.*')]; rt = random.Random(hi + 40)
-        for off in (2.4, 6., 9.6, -2.4, -6., -9.6):
-            s = 60 + rt.expovariate(1 / 60)
-            while s < T - 200: x, z, tx, tz = next(walk(l, 1e9, s))[1:]; sg = 1 if off > 0 else -1; u = rt.random(); e = rt.choice(tr) if u < (.3 if abs(off) > 9 else .06) else rt.choice(bu) if u > .97 else rt.choice(cr); netp('traffic', e, x - tz * off, 8., z + tx * off, face(tx * sg, tz * sg)); s += e['d'] + 14 + rt.expovariate(1 / 75)
+        flow(l, (2.4, 6., 9.6, -2.4, -6., -9.6), yf, random.Random(hi + 40), 60, T - 12, 75)
         for s, x, z, tx, tz in walk(l, 640, 300, 300): x, z = x + tz * 15.2, z - tx * 15.2; netp('billboards', 'inf_billboard', x, .15, z, face(-tx, -tz)) if not rw.contains(Point(x, z).buffer(1.5)) and L.land.contains(Point(x, z)) else None
         jb = one('inf_jersey_barrier')
         if jb: modules('median_barriers', jb, substring(l, 0, T - 175 if end else T), 8.)
         for a in L.AUX: 
             if a.distance(l) < 20: ribbon(H, a, 10.5, lambda s: 8., 'exit_lanes', [(4.4, 'paint', None)], 10, gaps=[(0, 1e9, 1), (0, 1e9, -1)])
     sm = lambda t: t * t * (3 - 2 * t)
-    for i, (a, b, w) in enumerate(L.ramps): ln = LineString([a, b]); T = ln.length; ribbon(H, ln, w, lambda s, T=T: 8 * (1 - sm(s / T)), 'bridge_ramps' if w > 12 else 'slip_ramps', [(-.2, 'paint', Y), (.2, 'paint', Y), (-6, 'dash', None), (6, 'dash', None)] if w > 12 else [(-3.9, 'paint', None), (3.9, 'paint', None)], 7)
+    for i, (a, b, w) in enumerate(L.ramps):
+        ln = LineString([a, b]); T = ln.length; P = ribbon(H, ln, w, lambda s, T=T: 8 * (1 - sm(s / T)), 'bridge_ramps' if w > 12 else 'slip_ramps', [(-.2, 'paint', Y), (.2, 'paint', Y), (-3.8, 'dash', None), (3.8, 'dash', None), (-7.3, 'paint', None), (7.3, 'paint', None)] if w > 12 else [(-3.9, 'paint', None), (3.9, 'paint', None)], 7)
+        for p, q in zip(P[:-1], P[1:]) if w > 12 else ():                                           # raised walkways carry on from the bridge deck
+            f = lambda c, o, y: (c[0] + c[2] * o, c[4] + y, c[1] + c[3] * o)
+            for o in (1, -1): i_, o_ = o * 7.75, o * 11.6; H.quad('bridge_ramps_walkway', 'sidewalk', *([f(p, o_, .2), f(q, o_, .2), f(q, i_, .2), f(p, i_, .2)] if o > 0 else [f(p, i_, .2), f(q, i_, .2), f(q, o_, .2), f(p, o_, .2)])); H.quad('bridge_ramps_walkway', 'concrete', *([f(p, i_, 0), f(p, i_, .2), f(q, i_, .2), f(q, i_, 0)] if o > 0 else [f(q, i_, 0), f(q, i_, .2), f(p, i_, .2), f(p, i_, 0)]))
+    rt = random.Random(91)                                                                           # cars and trucks on the big bridges, their ramps and the slip roads
+    for n, Lb, u, v in L.BR:
+        ra = [r for r in L.ramps if r[2] > 12 and abs(I.l(*r[0])[1] - v) < 1]; ra.sort(key=lambda r: I.l(*r[0])[0]); a, b = ra[0][1], ra[1][1]; l0, l1 = (math.dist(r[0], r[1]) for r in ra); ln = LineString([a, b]); T = ln.length
+        yf = lambda s: 8 * (1 - sm(min(1, max(0, 1 - s / l0)))) if s < l0 else 8 * (1 - sm(min(1, max(0, (s - T + l1) / l1)))) if s > T - l1 else 8 + 8 * (1 + math.cos(2 * math.pi * (s - l0 - Lb / 2) / Lb))
+        flow(ln, (1.95, 5.6, -1.95, -5.6), yf, rt, 8, T - 10, 38)
+    for (a, b, w), (h, s0, dr) in zip([r for r in L.ramps if r[2] < 12], [(h, *m) for h in L.highways for m in h.get('merges', [])]):
+        ln = LineString([a, b] if dr > 0 else [b, a]); T = ln.length; flow(ln, (.01,), lambda s, T=T, dr=dr: 8 * (1 - sm(min(1, max(0, s / T if dr > 0 else 1 - s / T)))), rt, 6, T - 6, 60, both=False)
     # ---- rail
     for nm, l in (('east_line', L.rail), ('west_line', L.rail2)): modules('tracks', 'inf_rail_track_30', l, .0)
     loco, coach, box_, tank = one('hub_locomotive'), one('hub_rail_coach'), names('hub_boxcar'), names('hub_tank_car'); r = random.Random(21)
@@ -309,26 +323,41 @@ def build_net():
     if loco and coach: train(L.rail, 1500, [loco] + [coach] * 5, 2.1); train(L.rail2, 1700, [loco] + [coach] * 5, 2.1); train(L.rail, 3900, [coach] * 4 + [loco], -2.1)
     if loco and box_: train(L.rail2, 3600, [loco] + [A[r.choice(box_ + tank)] for _ in range(14)], -2.1); train(L.rail, 200, [loco] + [A[r.choice(box_ + tank)] for _ in range(16)], -2.1)
     e = one('inf_catenary_mast')
-    if e: [netp('catenary', e, x, 0., z, along(tx, tz)) for l in (L.rail, L.rail2) for s, x, z, tx, tz in walk(l, 30, 15, 14)]
+    if e: [netp('catenary', e, x, 0., z, along(tx, tz)) for l in (L.rail, L.rail2) for s, x, z, tx, tz in walk(l, 30, 15, 14) if not any(r.line.distance(Point(x, z)) < r.w / 2 - r.sw + 6 for r in L.roads)]
     for l in (L.rail, L.rail2): NET['rail'].flat('ballast', 'gravel', l.buffer(6.5, cap_style='flat').intersection(L.land), .06)
+    gate = one('inf_rail_crossing_gate'); seen = []                                               # level crossings: the road rises to the rails and falls again
+    for rd in L.roads:
+        for rl in (L.rail, L.rail2):
+            x_ = rd.line.intersection(rl)
+            for p in [x_] if x_.geom_type == 'Point' else list(getattr(x_, 'geoms', [])):
+                if p.geom_type != 'Point' or any(math.dist(q, (p.x, p.y)) < 14 for q in seen): continue
+                m, k = rd.line.project(p), rl.project(p); a, b = rd.line.interpolate(max(0, m - 2)), rd.line.interpolate(min(rd.line.length, m + 2)); c, e = rl.interpolate(k - 2), rl.interpolate(k + 2); t = np.array([b.x - a.x, b.y - a.y]); t /= np.hypot(*t); q = np.array([e.x - c.x, e.y - c.y]); q /= np.hypot(*q); sn = max(.45, abs(t[0] * q[1] - t[1] * q[0])); h_ = rd.w / 2 - rd.sw; seen.append((p.x, p.y))
+                F = 5.2 / sn + h_ * math.sqrt(1 - min(1, sn * sn)) / sn; E = F + 11; yf = lambda s, F=F, E=E: .645 * (1 - sm(max(0, abs(s - E) - F) / 11)); at_ = lambda d, o=0.: (p.x + t[0] * d - t[1] * o, p.y + t[1] * d + t[0] * o)
+                ribbon(NET['rail'], LineString([at_(-E), at_(E)]), 2 * h_, yf, 'level_crossings', [(0, 'paint', Y)] + [(o, 'paint', None) for o in (-h_ + .25, h_ - .25)], 2.6, 0)
+                for o in (-1, 1): W_2 = 10.6 / sn; ribbon(NET['rail'], LineString([at_(-W_2, o * (h_ + rd.sw / 2 + .01)), at_(W_2, o * (h_ + rd.sw / 2 + .01))]), rd.sw, lambda s, W_2=W_2, F=F: .645 - .49 * sm(min(1, max(0, (abs(s - W_2) - F) / max(1.5, W_2 - F)))), 'level_crossings', (), 2.6, 0)
+                for sg in (1, -1): f = t * sg; ri = np.array([f[1], -f[0]]); g = np.array([p.x, p.y]) + f * (F + 2.2) + ri * (h_ + .7); netp('crossing_gates', gate, g[0], .5, g[1], face(*(-ri)))
     p, q = L.rail2.interpolate(L.rail2.length), L.rail2.interpolate(L.rail2.length - 5); netp('tunnels', 'inf_tunnel_portal_rail', p.x, 0., p.y, along(q.x - p.x, q.y - p.y))
     # ---- elevated subway
     EA = LineString(smooth([L.eb(-2080), (2700, -1750), (3110, -1876)], 0)); loop = LineString([(-3073, -834), (-2650, -834), (-2650, -102), (-3073, -102), (-3073, -834)]); seg = one('inf_el_segment'); sta = one('inf_el_station'); car = one('hub_subway_car')
-    segs = [LineString([a, b]) for l in (EA, loop) for a, b in zip(l.coords[:-1], l.coords[1:])]; EL = unary_union(segs)
+    segs = [LineString([a, b]) for l in (EA, loop) for a, b in zip(l.coords[:-1], l.coords[1:])]; EL = unary_union(segs)      # EA first
     if seg and seg != sta:
         for ln in segs:
-            T = ln.length; stops = [T * k / (max(1, round(T / 520)) + 0) - T / max(1, round(T / 520)) / 2 for k in range(1, max(1, round(T / 520)) + 1)] if sta else []; s = 0; cut = []
+            T = ln.length; stops = [T * k / (max(1, round(T / 520)) + 0) - T / max(1, round(T / 520)) / 2 for k in range(1, max(1, round(T / 520)) + 1)] if sta else []; s = 0
+            if ln.equals(segs[0]): s = 26; stops[0] = 26 + sta['w'] / 2                       # the line ends in stations, clear of the crossing
+            if ln.equals(segs[len(EA.coords) - 2]): stops[-1] = T - sta['w'] / 2
             for q in stops: s1 = q - sta['w'] / 2; modules('elevated_subway', seg, substring(ln, s, s1), 0.); modules('elevated_stations', sta, substring(ln, s1, s1 + sta['w']), 0.); s = s1 + sta['w']
-            modules('elevated_subway', seg, substring(ln, s, T), 0.)
+            if T - s > 4: modules('elevated_subway', seg, substring(ln, s, T), 0.)
             if car: train(ln, T * .2, [car] * 6, 2.1 if r.random() < .5 else -2.1, TRACK_Y)
     # ---- bridges
     for n, x, z, ry in L.bridges: netp('bridges', n, x, 0., z, ry)
     bas = one('brg_bascule.*'); mid = L.canal.centroid
     if bas:
         c = LineString([I.w(-1700, -1180), (-2900, -1240), (-3600, -1240), (-4330, -1230), (-4560, -1500), (-4640, -2200), (-4660, L.Z0 - 50)])
-        for x in (-3480, -3214, -2932, -2660, -3760): p = c.intersection(LineString([(x, -1500), (x, -1000)])); netp('bridges', bas, x, 0., p.y, math.pi / 2)
-        p = c.intersection(LineString([I.w(-2135, -1500), I.w(-2135, -900)])); netp('bridges', bas, p.x, 0., p.y, math.pi / 2 - math.radians(12))
-        for z in (-2085, -2900, -3500, -4050): p = c.intersection(LineString([(-4800, z), (-4400, z)])); netp('bridges', bas, p.x, 0., p.y, 0.)
+        for x in (-3480, -3214, -2932, -2650, -3778): p = c.intersection(LineString([(x, -1500), (x, -1000)])); netp('bridges', bas, x, -.28, p.y, math.pi / 2)
+        p = c.intersection(LineString([I.w(-2135, -1500), I.w(-2135, -900)])); netp('bridges', bas, p.x, -.28, p.y, math.pi / 2 - math.radians(12))
+        for z in (-2085, -2900, -3500, -4050): p = c.intersection(LineString([(-4800, z), (-4400, z)])); netp('bridges', bas, p.x, -.28, p.y, 0.)
+        for q in [q for q in NETP if q[1] == bas['name']]:
+            ax = np.array([math.cos(q[5]), -math.sin(q[5])]); ln = LineString([(q[2] - ax[0] * 45, q[4] - ax[1] * 45), (q[2] + ax[0] * 45, q[4] + ax[1] * 45)]); DECKS.append(ln.buffer(7.6, cap_style='flat')); flow(ln, (2.2, 5.4, -2.2, -5.4), lambda s: .01, rt, 0, 74, 40)
     # ---- water
     W = NET['water']; W.flat('river_and_harbor', 'water', L.region.buffer(900, join_style='mitre').difference(L.land.buffer(.0)), -2.5); W.flat('river_bed', 'dirt', L.region.buffer(900, join_style='mitre').difference(L.land.buffer(0)), -8., shade=.55); W.rim('edge', 'dirt', L.region.buffer(900, join_style='mitre'), -8., -2.5) if 0 else None
     fl = [('hub_ferry', 1390, 700, 1), ('hub_ferry', -1460, 600, 1), ('hub_tugboat|os_tug_x', 1400, -900, 1), ('hub_ship_bulk', -1460, 2300, 1), ('hub_ship_container', 100, 4660, 0), ('hub_tugboat|os_tug_x', -1440, -400, 1)]
@@ -381,16 +410,16 @@ def after_fill():
                 if r.random() < .25 and T: p = bk(-4.6, r.uniform(-5, 5)); prop('trees', r.choice(T), *p, r.uniform(0, 6.28), s=r.uniform(.6, .95))
                 if yp['house_mailbox'] and r.random() < .6: p = bk(-(7.0 - 0), 5.); P.contains(Point(p)) and prop('yard', yp['house_mailbox']['name'], *p, e['ry'])
                 if r.random() < .3:                                        # side fence or hedge along the back garden
-                    fe = r.choice(['house_picket_fence', 'house_chain_fence', 'house_hedge']); side = r.choice([-1, 1]) * (q['w'] / 2 + 1.6); way = r.randrange(9)
+                    fe = r.choice(['house_picket_fence', 'house_chain_fence', 'house_hedge']); side = r.choice([-1, 1]) * (q['w'] / 2 + .1); way = r.randrange(9)
                     for k_ in range(4):
-                        p = bk(q['d'] + 2 + k_ * 3, side)
-                        if free.contains(Point(p).buffer(1.2)): prop('yard', fe, *p, e['ry'] + math.pi / 2, way=way % len(A[fe]['ways']))
+                        p = bk(q['d'] + 1.4 + k_ * 3, side)
+                        if P.contains(Point(p).buffer(1.2)) and not o.buffer(-.9).contains(Point(p)): prop('yard', fe, *p, e['ry'] + math.pi / 2, way=way % len(A[fe]['ways']))
                 if cars and r.random() < .5: p = bk(-2.6, q['w'] / 2 - 2.2); prop('vehicles', r.choice(cars)['name'], *p, e['ry'] + (math.pi if r.random() < .5 else 0), .16)
             continue
         if free.is_empty: continue
         if yard == 'grass' and T:
             g = free.buffer(-1.5)
-            for x, z in scatter(g, 13 if rec != 'capital' else 16, r): r.random() < .62 and prop('trees', r.choice(T), x, z, r.uniform(0, 6.28), s=r.uniform(.6, 1.05))
+            for x, z in scatter(g, 19 if b.get('green') else 13 if rec != 'capital' else 16, r): r.random() < .62 and prop('trees', r.choice(T), x, z, r.uniform(0, 6.28), s=r.uniform(.6, 1.05))
         elif yard == 'pavers' and T and P.area > 90:
             for x, z in scatter(free.buffer(-1), 9, r): prop('trees', r.choice(T), x, z, r.uniform(0, 6.28), s=r.uniform(.6, .9)) if r.random() < .6 else (yp['st_bench'] and prop('furniture', yp['st_bench']['name'], x, z, r.uniform(0, 6.28)))
         elif yard == 'asphalt' and cars:

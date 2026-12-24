@@ -56,9 +56,10 @@ class Out:
         if pad: s.own.append(b'\0' * pad); s.off += pad
         return len(s.views) - 1
     def group(s, name, parent=0): s.nodes.append(dict(name=name, children=[])); s.nodes[parent]['children'].append(len(s.nodes) - 1); return len(s.nodes) - 1
-    def place(s, parent, name, way, lod, x, y, z, ry, sx=1., k=1., label=None):
+    def place(s, parent, name, way, lod, x, y, z, ry, sx=1., k=1., label=None, pitch=0.):
         n = dict(name=label or name, mesh=s.lib_mesh(name, way, lod), translation=[round(x, 2), round(y, 2), round(z, 2)]); a = ry % (2 * math.pi)
-        if abs(a) > 1e-4: n['rotation'] = [0, round(math.sin(a / 2), 5), 0, round(math.cos(a / 2), 5)]
+        if abs(pitch) > 1e-3: sa, ca, sp, cp = math.sin(a / 2), math.cos(a / 2), math.sin(pitch / 2), math.cos(pitch / 2); n['rotation'] = [round(v, 5) for v in (ca * sp, sa * cp, -sa * sp, ca * cp)]      # nose down when positive
+        elif abs(a) > 1e-4: n['rotation'] = [0, round(math.sin(a / 2), 5), 0, round(math.cos(a / 2), 5)]
         if abs(sx - 1) > 1e-3 or abs(k - 1) > 1e-3: n['scale'] = [round(sx * k, 3), round(k, 3), round(k, 3)]
         s.nodes.append(n); s.nodes[parent]['children'].append(len(s.nodes) - 1); s.count += 1; e = L.A[name]; s.tris += e['lods'][min(lod, len(e['lods']) - 1)]['tris']; r = max(e['w'], e['d']); s.lo = np.minimum(s.lo, [x - r, y, z - r]); s.hi = np.maximum(s.hi, [x + r, y + e['h'] * k, z + r])
     def add_mesh(s, parent, M):

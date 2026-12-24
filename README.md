@@ -166,6 +166,8 @@ wall? Hold brake to paddle backwards.
 | `src/jobs.js`, `src/seasons.js` | Deliveries, races, wheelie runs; season collectibles and rewards |
 | `src/input.js`, `src/ui/` | Keyboard/gamepad/touch input, HUD, menus, touch controls |
 | `src/audio.js`, `src/effects.js`, `src/camera.js` | Sound, particles, cameras |
+| `assets/city/`, `city.html` | New Meridian, a complete American city as glTF models, and a page to walk through it (not used by the game yet); see `assets/city/README.md` |
+| `tools/city/` | Scripts that build the city's models and lay it out |
 
 ## Credits
 
@@ -201,6 +203,10 @@ The helmets use "Full Face MTB Helmet"
 chett33 (https://sketchfab.com/chett33), licensed under CC-BY-4.0, simplified and re-painted per
 helmet; its original paint job is the Mythic "Graffiti Original". See
 `assets/models/helmet-LICENSE.txt`.
+
+The city in `assets/city/` uses open-source packs by Quaternius, Kenney, KayKit, Poly Haven and
+EZ-Tree next to models built for this project. The full list with licences is in
+`assets/city/ASSET_SOURCES.md`.
 
 Bike and brand names belong to their respective owners; this is an unaffiliated fan
 project. three.js is MIT licensed (see `vendor/THREE-LICENSE`).

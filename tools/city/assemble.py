@@ -18,6 +18,7 @@ kerb = []                                                                       
 for b in L.blocks: kerb.append((b['poly'].buffer(b['sw'], quad_segs=3), b['poly'], b.get('yard', 'concrete'), b['d'], b))
 for k, s in supers.items(): kerb.append((s['poly'].buffer(3.4 if s['kind'] not in ('port', 'isle') else .01, quad_segs=3), s['poly'], None, s['d'], None) if s['kind'] != 'isle' else (L.liberty, L.liberty, None, s['d'], None))
 landx = L.land; prom = unary_union([p.difference(p.buffer(-10.8)) for p in polys(landx)]).difference(supers['port']['poly'].buffer(20)).difference(L.canal.buffer(1)).intersection(L.region.buffer(-.5)).difference(L.liberty.buffer(1))
+DECKS = unary_union(sites.DECKS); prom = prom.difference(DECKS); kerb = [(k[0].difference(DECKS), *k[1:]) if k[0].intersects(DECKS) else k for k in kerb]      # the canal bridges run level into the street
 RAMP = L.RAMP; kt = STRtree([k[0] for k in kerb]); log('kerbs', len(kerb))
 
 # ---- sections: districts cut into ~1 km pieces ----------------------------------------------------------------------------
@@ -52,7 +53,7 @@ STYLE = {  # lamp spacing, tree spacing (0 none), parked car density, lamp type
 cand = []                                          # candidate pavement props, filtered in bulk: (group, asset, x, z, ry, y, scale, must be on pavement)
 def add(group, e, x, z, ry, pave=True, y=.15, s=1.):
     if e is not None: cand.append((group, e['name'], x, z, ry, y, s, pave, L.R.randrange(len(e['ways']))))
-dtree = STRtree([d['area'] for d in D.values()]); dn_ = list(D); BLOCKED = unary_union([L.water.buffer(1), L.canal.buffer(2), L.RAILS]); CR = L.CORR
+dtree = STRtree([d['area'] for d in D.values()]); dn_ = list(D); BLOCKED = unary_union([L.water.buffer(1), L.canal.buffer(2), L.RAIL.buffer(9), L.RAIL2.buffer(9)]); CR = L.CORR
 E1 = {k: one(k) for k in ('os_hydrant_(red|black|yellow)', 'st_bin_wire', 'st_mailbox', 'st_news_boxes', 'st_bench', 'st_bus_shelter', 'st_parking_meter', 'st_sign_stop', 'st_signal_mast', 'st_street_name', 'st_bike_rack', 'st_led_kiosk', 'st_hotdog_cart', 'st_bike_share', 'inf_subway_entrance_flat', 'st_tree_pit', 'st_bin_big', 'st_planter', 'st_food_truck', 'st_manhole', 'st_storm_drain', 'st_sign_no_parking', 'st_ped_signal', 'st_cafe_set|os_cafe_table_set')}
 trees_ = [A[n] for n in names(G.STREET_TREES)]; cars_ = [A[n] for n in names(CARS) if 'police' not in n] * 3 + [A[n] for n in names('car_police.*|truck_delivery.*|truck_box.*')]; taxis = [A[n] for n in names('car_taxi.*')]; buses = [A['bus_city']]; trucks = [A[n] for n in names('truck_(box|delivery|semi|tanker).*')]; nseg = 0
 for i, r in enumerate(roads):
@@ -60,10 +61,11 @@ for i, r in enumerate(roads):
     cut = unary_union([RAMP] + [rw[j].buffer(.05) for j in near if not (rw[j].intersection(rw[i]).area > .6 * min(rw[i].area, rw[j].area) and j > i)])
     for g in lines(r.line.difference(cut).difference(BLOCKED)):
         if g.length < 9: continue
-        q = random.Random(i * 1000003 + nseg); nseg += 1; mid = g.interpolate(.5, normalized=True); k = dtree.nearest(mid); recipe = D[dn_[int(k)]]['recipe']; LS, TS, CD, LT = STYLE[recipe]; big = r.cls in ('avenue',); sid = sec_of(mid.x, mid.y); lit = marks[sid]
+        q = random.Random(i * 1000003 + nseg); nseg += 1; mid = g.interpolate(.5, normalized=True); k = dtree.nearest(mid); recipe = D[dn_[int(k)]]['recipe']; LS, TS, CD, LT = STYLE[recipe]; sw_ = min(r.sw, 3.4 if r.cls == 'ring' else D[dn_[int(k)]]['sw'] if r.cls != 'shore' else r.sw); h = r.w / 2 - sw_; big = r.cls in ('avenue',); sid = sec_of(mid.x, mid.y); lit = marks[sid]
         c = np.array(g.coords); ends = []
         for e_, a, b in ((0, c[0], c[1]), (1, c[-1], c[-2])):                       # does this end meet a crossing? then paint a crosswalk
             t = (b - a) / np.hypot(*(b - a)); n = np.array([-t[1], t[0]]); hit = not cut.is_empty and cut.distance(Point(a)) < .3 and g.length > 24; ends.append(hit)
+            if hit and recipe == 'suburb' and not big: p = a + t * 1.6 - n * (h + .7); add('traffic_control', E1['st_sign_stop'], p[0], p[1], face(*n))
             if not hit or recipe == 'suburb' and not big: continue
             def Q(name, mat, s0, s1, o0, o1, uv=None, tint=None): p = [a + t * s + n * o for s, o in ((s0, o0), (s0, o1), (s1, o1), (s1, o0))]; lit.append((name, mat, [(x, z) for x, z in p], uv, tint))
             Q('crosswalks', 'zebra', .9, 3.9, -h, h, [(0, 0), (2 * h / 1.2, 0), (2 * h / 1.2, 1), (0, 1)]); Q('road_lines', 'paint', 5., 5.45, -h, 0) if big else None
@@ -124,19 +126,40 @@ for i, r in enumerate(roads):
 log(nseg, 'street segments', len(cand), 'candidate props')
 if cand:                                          # keep only props that stand where they should
     X = np.array([c[2] for c in cand]); Z = np.array([c[3] for c in cand]); pts = shapely.points(X, Z); pv = np.array([c[7] for c in cand]); isc = np.array([c[0] in ('vehicles', 'traffic') for c in cand])
-    onk = np.zeros(len(cand), bool); qi, _ = kt.query(pts, predicate='within'); onk[qi] = True; onk |= shapely.contains_xy(prom, X, Z)
+    def paved(p): o = np.zeros(len(p), bool); qi, _ = kt.query(p, predicate='within'); o[qi] = True; return o | shapely.contains_xy(prom, shapely.get_x(p), shapely.get_y(p))
+    onk = paved(pts); RY = np.array([c[4] for c in cand]); edge = pv & np.array([c[0] not in ('trees',) for c in cand])       # rounded corners: step back from the kerb until the piece stands on the pavement
+    for _ in range(4): i = np.flatnonzero(edge & ~onk); X[i] -= np.sin(RY[i]) * .5; Z[i] -= np.cos(RY[i]) * .5; pts[i] = shapely.points(X[i], Z[i]); onk[i] = paved(pts[i])
     occ = STRtree([L.rectp(q['x'], q['z'], q['ry'], A[q['a']]['w'] * q['sx'] + .6, A[q['a']]['d'], .3, .4) for q in L.places]); inb = np.zeros(len(cand), bool); qi, _ = occ.query(pts, predicate='within'); inb[qi] = True
     rmp = shapely.contains_xy(RAMP.buffer(2), X, Z); cor = shapely.contains_xy(CR.buffer(1), X, Z); tall = np.array([c[0] in ('street_lights', 'trees') for c in cand]); wet = shapely.contains_xy(L.water.buffer(1.5), X, Z) | shapely.contains_xy(L.canal.buffer(1), X, Z) | shapely.contains_xy(L.RAILS, X, Z); elv = shapely.contains_xy(sites.EL.buffer(9), X, Z) & np.array([c[0] in ('trees',) for c in cand])
     lot = STRtree([k[1] for k in kerb]); inl = np.zeros(len(cand), bool); qi, _ = lot.query(pts, predicate='within'); inl[qi] = True
     keep = ~inb & ~rmp & ~wet & ~(cor & tall) & ~elv & np.where(isc, ~onk, True) & np.where(pv, onk & ~inl, True)
-    for c, k in zip(cand, keep):
-        if k: G.props.append((c[0], c[1], c[2], c[5], c[3], c[4], c[6], c[8], None))
+    for c, k, x, z in zip(cand, keep, X, Z):
+        if k: G.props.append((c[0], c[1], float(x), c[5], float(z), c[4], c[6], c[8], None))
 V = [i for i, g in enumerate(G.props) if g[1].startswith(('car_', 'truck_', 'bus_'))]                       # no two vehicles in the same spot, none inside a building
 def vq(g): e = A[g[1]]; w, d = e['w'] / 2, e['d'] / 2; c, s = math.cos(g[5]), math.sin(g[5]); f = lambda a, b: (g[2] + a * c + b * s, g[4] - a * s + b * c); return [f(-w, -d), f(w, -d), f(w, d), f(-w, d)]
 VP = shapely.polygons([vq(G.props[i]) for i in V]); a, b = STRtree(VP).query(VP, predicate='intersects'); k = a < b; drop = set()
 for i, j in sorted(zip(a[k], b[k])):
     if i not in drop: drop.add(j)
 a, b = STRtree([L.rectp(q['x'], q['z'], q['ry'], A[q['a']]['w'] * q['sx'], A[q['a']]['d']) for q in L.places]).query(VP, predicate='intersects'); drop |= set(a); drop = {V[i] for i in drop}; G.props[:] = [g for i, g in enumerate(G.props) if i not in drop]; log(len(drop), 'colliding vehicles removed')
+# nothing inside pillars and bridge masonry; no tree inside another piece
+def feet(n, y=1.5):
+    e = A[n]; B = open(os.path.join(L.LIB, e['lods'][0]['bin']), 'rb').read(); s = []
+    for p in e['lods'][0]['prims']:
+        V = np.frombuffer(B, '<f4', p['n'] * 3, p['v'][0]).reshape(-1, 3); T = V[np.frombuffer(B, '<u4' if p['n'] > 65535 else '<u2', p['i'], p['v'][4]).astype(int)].reshape(-1, 3, 3); T = T[(T[..., 1].min(1) < y) & (T[..., 1].max(1) > y)]
+        for t in T:
+            q = [t[a] + (t[b] - t[a]) * (y - t[a][1]) / (t[b][1] - t[a][1]) for a, b in ((0, 1), (1, 2), (2, 0)) if (t[a][1] - y) * (t[b][1] - y) < 0]
+            if len(q) == 2: s.append(LineString([(q[0][0], q[0][2]), (q[1][0], q[1][2])]))
+    return unary_union([Polygon(g.exterior) for g in polys(unary_union(shapely.buffer(s, .3, quad_segs=1)))]) if s else Polygon()
+def spot(g, x, z, ry, sx=1.): c, s = math.cos(ry), math.sin(ry); return shapely.transform(g, lambda P: np.column_stack([x + P[:, 0] * sx * c + P[:, 1] * s, z - P[:, 0] * sx * s + P[:, 1] * c]))
+FT = {}; big_ = [spot(FT.setdefault(q[1], feet(q[1])), q[2], q[4], q[5], q[6]) for q in sites.NETP if q[0] in ('highway_piers', 'highway_signs', 'billboards', 'elevated_subway', 'elevated_stations', 'bridges', 'tunnels')]
+big_ += [spot(box(*[A[g[1]][k][j] for k in ('min', 'max') for j in (0, 2)]), g[2], g[4], g[5]) for g in G.props if g[1].startswith('inf_tunnel_portal')]
+own = [i for i, g in enumerate(G.props) if g[0] in ('vehicles', 'traffic', 'trees', 'street_lights', 'furniture', 'traffic_control', 'subway', 'lot_trees', 'lot_vehicles') and g[3] < 1]; FP = shapely.polygons([vq(G.props[i]) if G.props[i][1].startswith(('car_', 'truck_', 'bus_')) else [(G.props[i][2] + a, G.props[i][4] + b) for a, b in ((-.3, -.3), (.3, -.3), (.3, .3), (-.3, .3))] for i in own])
+a, _ = STRtree([p for g in big_ for p in polys(g)]).query(FP, predicate='intersects'); drop = {own[i] for i in set(a.tolist())}
+SOLIDP = ('house_pool', 'house_garden_shed', 'house_garage', 'house_swing', 'st_bus_shelter', 'st_bike_share', 'st_hotdog', 'st_food', 'st_led', 'st_news', 'inf_sidewalk_shed', 'inf_subway', 'st_playground', 'st_basketball', 'st_tennis', 'ind_', 'inf_site', 'inf_excavator', 'inf_portable', 'civ_', 'car_', 'truck_', 'bus_')
+O = [i for i, g in enumerate(G.props) if g[1].startswith(SOLIDP)]; TR = [i for i, g in enumerate(G.props) if g[0].endswith('trees') or g[1] == 'st_tree_pit']; a, _ = STRtree([spot(box(*[A[G.props[i][1]][k][j] for k in ('min', 'max') for j in (0, 2)]).buffer(.25, join_style='mitre'), G.props[i][2], G.props[i][4], G.props[i][5]) for i in O]).query(shapely.points([G.props[i][2] for i in TR], [G.props[i][4] for i in TR]), predicate='within'); n_ = len(drop); drop |= {TR[i] for i in set(a.tolist())}
+YD = [i for i, g in enumerate(G.props) if g[0] == 'lot_yard']; b, _ = STRtree([L.rectp(q['x'], q['z'], q['ry'], A[q['a']]['w'] * q['sx'], A[q['a']]['d']) for q in L.places]).query(shapely.points([G.props[i][2] for i in YD], [G.props[i][4] for i in YD]), predicate='within'); n_ += len(set(b.tolist())); drop |= {YD[i] for i in set(b.tolist())}
+log(n_, 'pieces in pillars, masonry or walls,', len(drop) - n_, 'trees in other pieces removed'); G.props[:] = [g for i, g in enumerate(G.props) if i not in drop]
+at = {(round(g[2], 2), round(g[4], 2)) for g in G.props if g[0] == 'trees'}; G.props[:] = [g for g in G.props if g[1] != 'st_tree_pit' or (round(g[2], 2), round(g[4], 2)) in at]      # no empty tree pits
 log(len(G.props), 'props', 'missing:', sorted(G.missing))
 
 # ---- meshes of each section -------------------------------------------------------------------------------------------------
@@ -145,8 +168,8 @@ for i, (o, lot_, mat, d, b) in enumerate(kerb):
     c = lot_.representative_point(); k = sec_of(c.x, c.y); s = sections[k]
     oo = o.difference(RAMP)
     if b is not None:
-        s['M'].flat('sidewalks', 'sidewalk' if not b.get('corr') else 'concrete', oo.difference(lot_), .15); inner = lot_.difference(RAMP); front = L.REC[D[d]['recipe']]['set'] if not b.get('corr') else 0
-        if mat == 'grass' and front < 3.2 and not b.get('landmark'): core = lot_.buffer(-(front + 9)).intersection(inner); s['L'].flat('lots', 'concrete', inner.difference(core), .15); s['L'].flat('yards', 'grass', core, .15)
+        s['M'].flat('sidewalks', 'sidewalk' if not b.get('corr') else 'concrete', oo.difference(lot_), .15); inner = lot_.difference(RAMP); front = L.REC[D[d]['recipe']]['set'] if not b.get('corr') and not b.get('green') else 0
+        if mat == 'grass' and front < 3.2 and not b.get('landmark') and not b.get('green'): core = lot_.buffer(-(front + 9)).intersection(inner); s['L'].flat('lots', 'concrete', inner.difference(core), .15); s['L'].flat('yards', 'grass', core, .15)
         else: s['L'].flat({'grass': 'yards'}.get(mat, 'lots'), mat, inner, .15)
         s['M'].rim('kerbs', 'concrete', oo, 0, .15)
     else:
@@ -176,8 +199,9 @@ for q in L.places:
     if q.get('c'): cb[q['c']].append(q)
     else: k = sec_of(q['x'], q['z']); q['sec'] = sections[k]['name']; sections[k]['b'][q['b']].append(q)
 for g in G.props: (cp[g[8]] if g[8] else sections[sec_of(g[2], g[4])]['p'])[g[0]].append(g)
-for s in sections:                                # nothing but vehicles and manholes on the roadway
+rp = [p for s in sections for p in polys(s['road'])]; rtree = STRtree(rp)                       # nothing but vehicles and manholes on the roadway
+for s in sections:
     for k in list(s['p']):
-        if k.endswith(('trees', 'street_lights', 'furniture', 'traffic_control', 'subway', 'yard')) and s['p'][k]: on = shapely.contains_xy(s['road'], [g[2] for g in s['p'][k]], [g[4] for g in s['p'][k]]); s['p'][k] = [g for g, o in zip(s['p'][k], on) if not o or 'manhole' in g[1]]
+        if k.endswith(('trees', 'street_lights', 'furniture', 'traffic_control', 'subway', 'yard')) and s['p'][k]: v = s['p'][k]; bad = set(rtree.query(shapely.points([g[2] for g in v], [g[4] for g in v]), predicate='within')[0].tolist()); s['p'][k] = [g for i, g in enumerate(v) if i not in bad or 'manhole' in g[1]]
 log('surfaces done')
 import write_city; write_city.write_all(OUT, sections, cm, cb, cp, sites, log)
