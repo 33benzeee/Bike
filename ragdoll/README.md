@@ -45,7 +45,8 @@ no stored motion, so every step he takes is a reaction to the state his body is 
 **Learning** (`train/`). He learned by trial and error in the same physics engine: many copies of
 him try things in parallel and get scored on going the asked way, staying upright and not wasting
 effort. No motion data is involved. While he learned he was shoved, loaded with weights and put on
-stairs, ramps and rubble.
+stairs, ramps and rubble. Getting up was learned backwards, on a ladder of starting positions from a
+squat down to flat on the floor, by two roads: over his back and over his belly.
 
 **No invisible hand.** The game only ever writes muscle targets, muscle strength and "this hand is
 gripping". It never applies an outside force to him and never moves his body, except to place him
@@ -53,9 +54,11 @@ at the start. The tests check that.
 
 **Hands.** To pick something up, the palms are driven to its sides from wherever they really are.
 On touch, a joint is made between hand and object. It lets go if the load drags it too far.
+Anything over 14 kg he only pushes.
 
 **Knocks.** A hard hit to the head or chest loosens his muscles for a moment, so he goes down like
-a ragdoll and has to get up again.
+a ragdoll and has to get up again. If he strains on the floor without moving, he squirms (random
+muscle twitches, different every time), goes slack and tries again from wherever that leaves him.
 
 ## Code map
 
@@ -66,7 +69,7 @@ a ragdoll and has to get up again.
 | `src/dummy.js` | Senses to brain to muscles, falling and recovery, arms and grip |
 | `src/senses.js`, `src/brain.js` | What he feels, and the network |
 | `src/view.js`, `src/main.js`, `src/input.js`, `src/sound.js` | Drawing, loop and camera, controls, thuds |
-| `train/env.cpp`, `train/gym.py`, `train/ppo.py` | The gym, its levels, and the learning |
+| `train/env.cpp`, `train/gym.py`, `train/ppo.py`, `train/school.py` | The gym, its levels, and the learning |
 | `test/stages.mjs`, `test/parity.mjs` | One measured check per build stage; game senses equal training senses |
 
 ## Tests and training
@@ -78,6 +81,9 @@ node ragdoll/test/stages.mjs            # or: stages.mjs 5 7  for just those sta
 pip install mujoco==4.2.0 jax numpy     # training needs these and g++
 python ragdoll/train/ppo.py walk runs/walk
 python ragdoll/train/export.py runs/walk/last.npz ragdoll/model/walk.bin
+
+python ragdoll/train/school.py runs/walk/last.npz runs/getup_start.npz     # standing skill for a new getup brain
+python ragdoll/train/ppo.py getup runs/getup --init runs/getup_start.npz --set LADDER=0.8
 ```
 
 `src/senses.js` and `observe()` in `train/env.cpp` must stay identical, and so must the muscle

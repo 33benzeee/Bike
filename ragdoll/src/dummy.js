@@ -163,6 +163,14 @@ export class Dummy {
     return s > 0 ? Math.sqrt(s) : inside;
   }
 
+  /** a spot just under the surface of a thing, straight in from where the palm is */
+  into(o, x, deep) {
+    const { p, R } = this.bodyOf(o), r = [x[0] - p[0], x[1] - p[1], x[2] - p[2]]; let n;
+    if (o.kind === 'ball') { const l = Math.hypot(...r) || 1; n = r.map((v) => (v / l) * o.r - v); }
+    else { const e = [0, 1, 2].map((k) => { const l = R[k] * r[0] + R[3 + k] * r[1] + R[6 + k] * r[2]; return clamp(l, -o.s[k], o.s[k]) - l; }); n = [0, 1, 2].map((k) => R[3 * k] * e[0] + R[3 * k + 1] * e[1] + R[3 * k + 2] * e[2]); }
+    const l = Math.hypot(...n); return l < 1e-4 ? [...x] : x.map((v, k) => v + n[k] * (1 + deep / l));
+  }
+
   /** nearest thing in front that arms could plausibly get to */
   pick() {
     const f = this.f; let best = null, bs = 1.25;
@@ -211,7 +219,11 @@ export class Dummy {
       const busy = want.speed > 0.05;                          // the player is steering: hands out, but he goes where he is told
       if (this.close ? face > 0.6 || face < -0.05 : face < 0.22 && face > 0.05 && Math.abs(turn) < 0.16) this.close = !this.close;
       if (!this.close && !busy) this.stepUp = [Math.abs(turn) > 0.6 ? 0 : face < 0.05 ? -0.3 : clamp(1.4 * face, 0.25, 0.6), clamp(3 * turn, -1.2, 1.2)];
+      const short = this.close && !busy && o.mass <= CARRY && Math.min(this.arms[0].gap ?? 9, this.arms[1].gap ?? 9) > 0.05;      // bent down, but can't quite get there
+      this.shortFor = short ? (this.shortFor || 0) + dt : 0;
+      if (this.shortFor > 0.7 && face > 0.2) this.stepUp = [0.3, clamp(2 * turn, -0.6, 0.6)];
       if (wide < 0.36 && o.mass <= CARRY) { half = wide; squeeze = true; mid = [p[0] - F[0] * dep * 0.35, p[1] - F[1] * dep * 0.35, z]; }   // one hand each side
+      else if (o.mass <= CARRY) { half = 0.2; mid = [p[0] - F[0] * (dep - 0.04), p[1] - F[1] * (dep - 0.04), p[2] + tall]; }      // long and light: by its near edge
       else { half = 0.2; mid = [p[0] - F[0] * (dep - 0.05), p[1] - F[1] * (dep - 0.05), clamp(p[2] + tall * 0.5, f.gnd + 0.7, f.gnd + 1.3)]; }           // too wide or too heavy: palms on the front, and push
       low = this.close || (busy && face < 0.5) ? clamp((f.gnd + 1.0 - z) / 0.65, 0, 1) * (busy ? 0.5 : 1) : 0;
     } else { half = 0.17; mid = [f.x + F[0] * 0.55, f.y + F[1] * 0.55, f.z + 0.32]; }     // nothing there: hands out, ready to push
@@ -223,7 +235,8 @@ export class Dummy {
       const palm = [V.site_xpos[P], V.site_xpos[P + 1], V.site_xpos[P + 2]];
       a.gap = o ? this.gap(o, palm) : 9;
       const w = squeeze ? half + (a.gap < 0.15 ? -0.08 : 0.05) : half;      // come in from the side, then press
-      a.target = [mid[0] + L[0] * w * sg, mid[1] + L[1] * w * sg, mid[2]]; if (squeeze && a.grip) a.target = palm;   // got it: hold still until the other hand has it too
+      a.target = [mid[0] + L[0] * w * sg, mid[1] + L[1] * w * sg, mid[2]]; if (o && !a.grip && !this.tossing && o.mass <= CARRY && a.gap < 0.2 && a.gap > 0 && (this.close || want.speed > 0.05)) a.target = this.into(o, palm, 0.08);
+      if (a.grip && !(this.both || this.tossing || this.oneHand > 1.2)) a.target = palm;   // got it: hold still until the other hand has it too
       if (o && !a.grip && !this.tossing && !this.rested && o.mass <= CARRY && a.gap < 0.045) this.grab(s, o, palm);
       if (a.grip) {                                             // a grip is only so strong
         const slip = this.stretch(s); if (slip > 0.075) { V.eq_active[a.eq] = 0; a.grip = null; this.events.push({ type: 'slip' }); if (!this.held()) { this.target = null; } }

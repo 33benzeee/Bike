@@ -46,7 +46,7 @@ export function buildLevel() {
   crate('crate_10', 10, 0.44, 3.6, -3.5, 0, { yaw: -0.2, tag: '10 kg' });
   crate('crate_25', 25, 0.6, 2.3, -4.6, 0, { yaw: 0.1, tag: '25 kg', mat: 'crateDark' });
   crate('crate_60', 60, 0.8, 4.0, -5.6, 0, { yaw: 0.5, tag: '60 kg', mat: 'crateDark' });
-  crate('long', 6, [1.1, 0.28, 0.28], 0.8, -4.2, 0, { yaw: 1.2, tag: '6 kg' });
+  crate('long', 6, [1.1, 0.34, 0.34], 0.8, -4.2, 0, { yaw: 1.2, tag: '6 kg' });
   let t = 0;                                                       // a tower to walk through
   for (let r = 0; r < 4; r++) for (let i = 0; i < 4 - r; i++) crate(`tower_${t++}`, 1.6, 0.42, 1.6, -9.6 + r * 0.22 + i * 0.44, r * 0.422, { mat: (r + i) % 2 ? 'crate' : 'crateLight', set: 'tower' });
   ball('beach', 1.2, 0.36, 1.2, 3.2);
