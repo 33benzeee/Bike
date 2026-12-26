@@ -55,7 +55,7 @@ export const SILLY = [
       build(L, 'sign', { p: [-1.15, -0.75, 0.31], yaw: 1.4, size: [0.16, 0.16, 0.3], still: true, parts: [{ mat: 'yellow', s: [0.012, 0.15, 0.31], p: [-0.09, 0, 0], pitch: 0.28, mass: 0.6 }, { mat: 'yellow', s: [0.012, 0.15, 0.31], p: [0.09, 0, 0], pitch: -0.28, mass: 0.6 }, { ghost: true, mat: 'dark', s: [0.004, 0.02, 0.1], p: [0.1, 0, 0.05], pitch: -0.28 }, { ghost: true, mat: 'dark', s: [0.004, 0.02, 0.02], p: [0.145, 0, -0.12], pitch: -0.28 }] });
       L.begin = () => { L.go = rnd(0.1, 0.6); L.pace = rnd(2.7, 3.4); L.y = rnd(-0.6, 0.6); }; L.drive = (sim) => { const w = sim.dummy.want, f = sim.dummy.f; if (sim.steer) return; w.dir = Math.atan2(L.y - f.y, 2); w.speed = sim.time > L.go && f.x < 4 ? L.pace : 0; }; return L;
     } },
-  { id: 'launch', group: 'silly', title: 'Lift off', say: 'Please keep both feet on the plank.', cam: { yaw: 1.7, dist: 6.4 }, again: 11,
+  { id: 'launch', group: 'silly', title: 'Lift off', say: 'Please keep both feet on the plank.', cam: { yaw: 1.7, dist: 6.4, phone: { yaw: 2.6, wide: 1.4 } }, again: 11,
     make: () => {
       const L = room({ start: [-1.35, 0, 0, 0.1] }); build(L, 'plank', { p: [0, 0, 0.42], size: [1.75, 0.5, 0.035], still: true, deck: true, joints: '<joint name="plank" axis="0 1 0" damping="4" range="-0.25 0.25"/>', parts: [{ mat: 'orange', s: [1.75, 0.5, 0.035], p: [0, 0, 0], mass: 18, grip: 1, first: 1 }] }); L.box('dark', 0, 0, 0.18, 0.2, 0.9, 0.36);
       L.loose.push({ name: 'weight', kind: 'box', mass: 160, s: [0.3, 0.3, 0.3], p: [1.4, 0, 5], yaw: 0, mat: 'dark' }); L.xml.eq.push('<weld name="rope" body1="weight" body2="world" active="false" solref="0.01 1"/>');
@@ -104,7 +104,7 @@ export const SILLY = [
       // starts with a jerk, then keeps speeding up until it runs out of belt
       L.drive = (sim, V) => { const f = sim.dummy.f, w = sim.dummy.want, t = Math.max(0, sim.time - 0.3), v = V.qpos[sim.joint('belt')] < -52 ? 0 : Math.min(4.4, Math.min(3 * t, L.v0) + L.more * t); V.ctrl[sim.motor('belt')] = -v; if (!sim.steer) { w.dir = Math.atan2(-f.y, 2); w.speed = Math.max(0, Math.min(3, -f.x * 1.2 + 0.2 + v * 0.4)); } }; return L;
     } },
-  { id: 'spin', group: 'silly', title: 'Roundabout', say: 'It only goes faster.', cam: { yaw: 1.9, dist: 6 }, again: 15,
+  { id: 'spin', group: 'silly', title: 'Roundabout', say: 'It only goes faster.', cam: { yaw: 1.9, dist: 6.8, phone: { wide: 2.1 } }, again: 15,
     make: () => {
       const L = room({ people: [0, 1, 2].map((i) => { const a = (i * TAU) / 3; return { start: [1.15 * Math.cos(a), 1.15 * Math.sin(a), a + 1.57, 0.32], skin: SKIN[i], traits: i ? { fear: rnd(0.2, 1), balance: 0.8 } : undefined }; }) }), r = 1.95, h = r * Math.tan(Math.PI / 8);
       build(L, 'disc', { p: [0, 0, 0.25], size: [1.75, 1.75, 0.05], still: true, deck: true, joints: '<joint name="disc" axis="0 0 1" damping="5"/>', parts: [[0, 'yellow'], [1, 'orange'], [2, 'yellow'], [3, 'orange']].map(([k, mat]) => ({ mat, s: [r, h, 0.05 - k * 0.0004], p: [0, 0, 0], yaw: (k * Math.PI) / 4, mass: 40, grip: 0.9, first: 1 })) });
