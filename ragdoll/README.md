@@ -88,7 +88,10 @@ off, guard, turn a shoulder, slip his head off its line, duck, hunch, step aside
 is random, weighted by the threat and by who he is. Arm angles are worked out on the spot
 from where the thing will really land. An unexpected knock makes him flinch, and a hard one makes him
 hold the spot. First comes a start: chin in, shoulders up, knees soft. Something big can freeze him with his arms
-out before he runs for it.
+out before he runs for it. A car does so every time: hands up, stiff as a board, and then he can't decide
+whether to run forwards or back. A fright can also make him drop what he is carrying, and then he has to
+look at it. When he really is losing his balance his arms go round in circles, until something is about to
+hit him and he needs them.
 
 **What he makes of it** (`src/feelings.js`, `src/antics.js`). Knocks leave him jumpy for a while, which adds to
 his fear, speeds him up and keeps his hands half raised. He looks where it came from, at the thing, and
@@ -174,7 +177,10 @@ The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`
 | `after` | 0.3 | how long he stays covered (s) |
 | `drama` | 1 | how much of a scene he makes of everything; fear and reaction size do the rest |
 | `beat` | 0.45 | how often a surprise takes a moment to sink in |
-| `windmill` | 0.6 | how much of the arm swinging turns into windmilling |
+| `windmill` | 1 | when he really is losing it his arms go round in circles: how big (0 never) |
+| `whirlFrom`, `whirlFor`, `whirling` | 0.72, 0.8, 9.5 | the wobble that sets that off, for about how long (s), how fast they go round (rad/s) |
+| `tight`, `heed` | 1.35, 0.3 | meanwhile: how hard his trunk holds still, how much of the whirling his balance is told about. Without these two he falls more than twice as often in Stumble |
+| `drop` | 1.2 | how easily a fright makes him drop what he carries. A tough one never does |
 | `start`, `startFor` | 1, 0.15 | the start he gives first: size, length (s) |
 | `least` | 0.4 | how much of a guard he puts up for something harmless or missing him |
 | `turnAway`, `whirl` | 0.35, 1.8 | how often he turns his back on it, how fast he turns (rad/s) |

@@ -137,13 +137,13 @@ export class Reflex {
     if (c.up && c.wobble < 0.6) u.brake = clamp(0.6 * start + (main && main.t.eta < 0.6 && !main.missing ? 0.25 * main.care : 0), 0, 0.6);
     if (main && c.up) {
       const t = main.t, stuck = main.for < main.wait + (main.freeze || 0), soon = t.eta < 0.9, after = main.for > main.end - REFLEX.after - 0.1; this.doing = stuck ? 'freezes' : main.scramble ? 'scrambles' : main.name; this.tense = 1 + (main.tense - 1) * (soon ? 1 : 0.4);
-      const go = stuck ? 0 : after ? 0.3 : main.scramble ? 1.5 : 1; u.vx += main.vx * go; u.vy += main.vy * go; u.hurry = 2.2; if (main.turn && !after && !stuck) u.wz += main.turn; if (main.scramble && !stuck && t.eta > 0.3) this.whirl(0.15);
+      const go = stuck ? 0 : after ? 0.3 : main.scramble ? 1.5 : 1; u.vx += main.vx * go; u.vy += main.vy * go; u.hurry = 2.2; if (main.turn && !after && !stuck) u.wz += main.turn; if (main.scramble && !stuck && t.eta > (main.dither ? 0.3 : 0.5)) this.whirl(0.1);
       const d = main.dither; if (d && !stuck && t.eta > 0.05) { if ((d.t -= dt) <= 0) { d.t = rnd(0.28, 0.5); d.way *= -1; } u.vx = 1.5 * d.way * F.size; u.vy = 0; u.hurry = 3; }      // forwards? no, back! no, forwards!
       if (stuck) { u.brake = main.dither ? 0.95 : 0.6; if (main.dither) { this.motors.ask('twist', 0, clamp(t.from, -0.5, 0.5), 0.8); u.crouch = Math.max(u.crouch, 0.09); } if (!c.busy) for (let s = 0; s < 2; s++) if (free(s)) { const C = P(A.chest), big = main.dither ? 1 : 0, x = 0.2 - 0.1 * big, y = (0.45 + 0.07 * big) * S1[s], q = this.limbs.point(V, s, [C[0] + x * f.c - y * f.s, C[1] + x * f.s + y * f.c, C[2] + 0.06 + 0.1 * main.near + 0.36 * big]); for (let i = 0; i < 4; i++) this.motors.ask('guard', 15 + 4 * s + i, q[i], 0.9); } }
       else if (soon) { u.crouch = Math.max(u.crouch, REFLEX.duck * main.duck, 0.06 * main.care); u.bend = Math.max(u.bend, REFLEX.bend * main.duck * (main.fold ?? 1)); }
       if (main.twist && soon && !stuck) this.motors.ask('twist', 0, main.twist, 0.7);
       if (main.lean && soon && !stuck) this.motors.ask('twist', 1, main.lean, 0.85);
-      if (main.guard && !stuck && t.eta < 0.85 + 0.2 * F.fear && !c.busy && !(this.wind > 0)) this.cover(V, f, t, main, P, free);
+      if (main.guard && !stuck && t.eta < 0.85 + 0.2 * F.fear && !c.busy && !(this.wind > 0 && t.eta > (main.dither ? 0.3 : 0.5))) this.cover(V, f, t, main, P, free);
       const o = P(t.o.id); if (main.away && t.eta < 0.16) { const y = f.yaw + t.from + (Math.sign(main.twist || main.turn) || S1[main.lead]) * 1.5; see = { at: [H[0] + Math.cos(y), H[1] + Math.sin(y), H[2] - 0.45], why: 'away from it', for: 0.2 }; } else see = { at: o, why: 'what is coming', for: t.eta };      // eyes on it, and shut at the last moment
     }
     // a start: head down and away, shoulders up, elbows in, knees soft
