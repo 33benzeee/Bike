@@ -7,6 +7,9 @@ build step, no downloaded assets (models, textures and sound are all generated i
 
 ![A no-hander wheelie on the Surron at golden hour](docs/screenshot.jpg)
 
+Also in this repo: [Just Physics](ragdoll/README.md), a separate game about a man made of boxes who
+has no animations, only muscles.
+
 ## Play
 
 Any static file server works:

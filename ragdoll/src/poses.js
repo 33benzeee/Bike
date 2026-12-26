@@ -1,0 +1,66 @@
+// Poses made up on the spot. Nothing here is stored: every target is worked out from where his
+// body and the thing he is dealing with are right now, fifty times a second.
+import { NA } from './senses.js';
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+export class Limbs {
+  constructor(mj, m, d, A) { Object.assign(this, { mj, m, d, A }); this.jac = new mj.DoubleBuffer(3 * m.nv); this.lean = [[0, 0, 0, 0], [0, 0, 0, 0]]; this.who = [null, null]; }
+
+  /**
+   * Which angles would take a palm towards a point, from where the arm really is now. Steers by
+   * the palm's Jacobian, and leans into it (a slow integral) when something holds the arm back.
+   * who: whoever is using the arm; a new user starts with a clean slate. most: effort, as how far
+   * the target may run ahead of the joint (rad).
+   */
+  reach(V, s, to, who, { eager = 1, most = 0.7, hold = 1 } = {}) {
+    const { mj, m, d, A } = this, nv = m.nv, S = 3 * A.palms[s], e = [0, 1, 2].map((k) => clamp(to[k] - V.site_xpos[S + k], -0.22 * eager, 0.22 * eager));
+    const I = this.lean[s]; if (this.who[s] !== who) { this.who[s] = who; I.fill(0); }
+    mj.mj_jacSite(m, d, this.jac, null, A.palms[s]); const J = this.jac.GetView(), cols = [0, 1, 2, 3].map((k) => A.dadr[15 + 4 * s + k]);
+    const j = [0, 1, 2].map((r) => cols.map((c) => J[r * nv + c])), M = [0, 1, 2].map((r) => [0, 1, 2].map((c) => j[r][0] * j[c][0] + j[r][1] * j[c][1] + j[r][2] * j[c][2] + j[r][3] * j[c][3] + (r === c ? 0.012 : 0)));
+    const y = solve3(M, e), out = [];
+    for (let k = 0; k < 4; k++) {
+      const i = 15 + 4 * s + k, q = V.qpos[A.qadr[i]], dq = j[0][k] * y[0] + j[1][k] * y[1] + j[2][k] * y[2];
+      I[k] = clamp(0.995 * I[k] + 0.05 * eager * hold * clamp(dq, -0.5, 0.5), -most, most);
+      out.push(clamp(q + clamp(0.9 * eager * dq, -most, most) + I[k] + 0.05 * (A.neutral[i] - q), A.lo[i] - 0.2, A.hi[i] + 0.2));
+    }
+    return out;
+  }
+
+  /**
+   * Shoulder and elbow angles that would put a palm on a point, worked out from the lengths of the
+   * arm. Many elbow positions would do; he takes the one that suits his joints, keeps the elbow
+   * roughly down and out, and is not far from where the arm is now.
+   */
+  point(V, s, to, { elbow = [-0.3, 0.6, -0.75], stiff = 1 } = {}) {
+    const A = this.A, c = 9 * A.chest, R = V.xmat, X = V.xpos, sh = 3 * A.shoulders[s], sg = s ? -1 : 1, L1 = 0.28, L2 = 0.32, r = [to[0] - X[sh], to[1] - X[sh + 1], to[2] - X[sh + 2]];
+    let t = [0, 1, 2].map((k) => R[c + k] * r[0] + R[c + 3 + k] * r[1] + R[c + 6 + k] * r[2]); const l = Math.hypot(...t) || 1e-6, d = clamp(l, 0.14, 0.592), n = t.map((v) => v / l);
+    const e = -Math.acos(clamp((d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2), -1, 1)), ca = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1), sa = Math.sqrt(1 - ca * ca), now = [0, 1, 2, 3].map((k) => V.qpos[A.qadr[15 + 4 * s + k]]);
+    const pole = [elbow[0], elbow[1] * sg, elbow[2]], dp = dot(pole, n); let u = pole.map((v, k) => v - dp * n[k]); const ul = Math.hypot(...u) || 1; u = u.map((v) => v / ul); const w = cross(n, u); let best = null, bc = 1e9;
+    for (let h = -5; h <= 6; h++) {
+      const a = h * 0.5236, E = [0, 1, 2].map((k) => n[k] * ca + (u[k] * Math.cos(a) + w[k] * Math.sin(a)) * sa), F = [0, 1, 2].map((k) => (n[k] * d - E[k] * L1) / L2), z = E.map((v) => -v), fz = dot(F, z);
+      let x = F.map((v, k) => v - fz * z[k]); const xl = Math.hypot(...x); if (xl < 1e-4) x = Math.abs(z[1]) < 0.9 ? cross([0, 1, 0], z) : [1, 0, 0]; else x = x.map((v) => v / xl); const y = cross(z, x);        // axes of the upper arm
+      const roll = -Math.asin(clamp(z[1], -1, 1)), pitch = Math.atan2(z[0], z[2]), yaw = Math.atan2(x[1], y[1]);
+      for (const q of [[pitch, roll * sg, yaw * sg, e], [wrap(pitch + Math.PI), (Math.PI - roll * sg), wrap(yaw + Math.PI) * sg, e]]) {
+        let cost = 0.25 * Math.abs(h) * 0.52; for (let k = 0; k < 4; k++) { const i = 15 + 4 * s + k; if (k === 1 && q[1] > Math.PI) q[1] -= 2 * Math.PI; cost += 6 * Math.max(0, A.lo[i] - q[k], q[k] - A.hi[i]) + 0.12 * Math.abs(q[k] - now[k]); } if (cost < bc) { bc = cost; best = q; }
+      }
+    }
+    const I = this.lean[s]; if (this.who[s] !== 'point') { this.who[s] = 'point'; I.fill(0); }
+    return best.map((q, k) => { const i = 15 + 4 * s + k, v = clamp(q, A.lo[i], A.hi[i]); I[k] = clamp(0.97 * I[k] + 0.06 * stiff * clamp(v - now[k], -0.4, 0.4), -0.5, 0.5); return v + I[k]; });        // leans into whatever holds the arm back, its own weight included
+  }
+
+  /** neck angles that point the face at a spot in the world */
+  look(V, f, at) {
+    const H = 3 * this.A.head, C = 9 * this.A.chest, R = V.xmat, r = [0, 1, 2].map((k) => at[k] - V.xpos[H + k]), l = Math.hypot(...r) || 1;
+    const c = [0, 1, 2].map((k) => (R[C + k] * r[0] + R[C + 3 + k] * r[1] + R[C + 6 + k] * r[2]) / l);        // in the chest's own frame
+    return [clamp(Math.atan2(c[1], c[0]), -1.15, 1.15), clamp(-Math.asin(clamp(c[2] - 0.05, -1, 1)), -0.6, 0.6)];
+  }
+}
+
+export function solve3(M, b) {
+  const [a, c, d] = M, det = a[0] * (c[1] * d[2] - c[2] * d[1]) - a[1] * (c[0] * d[2] - c[2] * d[0]) + a[2] * (c[0] * d[1] - c[1] * d[0]);
+  const D = (p, q, r) => p[0] * (q[1] * r[2] - q[2] * r[1]) - p[1] * (q[0] * r[2] - q[2] * r[0]) + p[2] * (q[0] * r[1] - q[1] * r[0]);
+  const rep = (i) => M.map((r, k) => r.map((v, j) => (j === i ? b[k] : v)));
+  return [0, 1, 2].map((i) => D(...rep(i)) / det);
+}
+export const NECK = [NA, NA + 1];

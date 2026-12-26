@@ -3,6 +3,8 @@
 Static three.js bike game, no build step. `npm start` serves it on port 8080. See README.md
 for the feature list and code map.
 
+`ragdoll/` is a second, separate game (an active ragdoll, no animations). See ragdoll/README.md.
+
 ## Reminders the owner asked for
 
 The owner asked to be reminded about these planned features. Bring them up when a piece of
