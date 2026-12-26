@@ -114,14 +114,16 @@ const tests = {
   },
   async silly() {
     for (const g of SILLY) {
-      const s = await scene(g.id), n = 3; let bad = 0, far = 0, fell = 0, back = 0, ms = 0; const first = [];
+      const s = await scene(g.id), n = 4; let bad = 0, far = 0, high = 0, fell = 0, back = 0, ms = 0; const first = [];
       for (let i = 0; i < n; i++) {
         s.reset(); const down = s.dummies.map(() => 0), t0 = performance.now(); let f = 0;
         run(s, 20, () => { s.dummies.forEach((D, k) => { for (const e of D.events.splice(0)) { if (!f && (e.type === 'fall' || (e.type === 'hit' && e.force > 1500))) f = s.time; if (e.type === 'fall') { fell++; down[k] = 1; } if (e.type === 'up' && down[k]) { back++; down[k] = 0; } } }); });
         ms += performance.now() - t0; first.push(f || 20); const V = s.views(); for (const x of V.qpos) bad += !Number.isFinite(x);
-        for (let b = 1; b < s.m.nbody; b++) if (!s.shots.some((o) => o.id === b && !o.live)) far = Math.max(far, Math.hypot(V.xpos[3 * b], V.xpos[3 * b + 1], V.xpos[3 * b + 2]));
+        for (let b = 1; b < s.m.nbody; b++) if (!s.shots.some((o) => o.id === b && !o.live)) { far = Math.max(far, Math.hypot(V.xpos[3 * b], V.xpos[3 * b + 1])); high = Math.max(high, Math.abs(V.xpos[3 * b + 2])); }
       }
-      ok('silly', `${g.title}: starts, restarts, stays in the room`, !bad && !s.hiccups && far < 80 && (fell < 3 || back >= 0.5 * fell), `first knock ${n2(mean(first))} s, ${fell} falls, up again ${back}, ${n2(far)} m away at most, ${Math.round(ms / (20 * n))} ms per second`); s.free();
+      const early = Math.min(...first), late = Math.max(...first);      // a thrown ball may roll a long way, but nothing takes off
+      ok('silly', `${g.title}: starts, restarts, stays on the floor`, !bad && !s.hiccups && high < 8 && far < 200 && (fell < 3 || back >= 0.5 * fell), `${fell} falls, up again ${back}, ${n2(far)} m away at most, ${Math.round(ms / (20 * n))} ms per second`);
+      ok('silly', `${g.title}: starts early, and differently`, mean(first) < 4 && late - early > 0.04, `first knock ${n2(early)} to ${n2(late)} s`); s.free();
     }
   },
 };
