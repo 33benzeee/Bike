@@ -44,7 +44,7 @@ real, what he does about it is up to him. *Showreel* plays them all.
 | Falling over, The quick way down, Down the stairs, Low wall | hands out, chin in, tumbling |
 | Something to hold, Ten fingers, Monday morning | a rail or a wall for support; things to grab; from back, belly, side and sitting |
 | Six opinions | the same ball thrown at six different characters |
-| *Bad ideas:* Wet floor, Lift off, The gauntlet, Cheap shots, Stay down, Queue, Special delivery, Roundabout, Trampoline, Big ball, small ball | ten silly machines, each with real weights, hinges, springs and motors |
+| *Bad ideas:* Rakes, Wet floor, Lift off, The gauntlet, Cheap shots, Stay down, Queue, Special delivery, Roundabout, Trampoline, Big ball, small ball | eleven silly machines, each with real weights, hinges, springs and motors |
 
 ## How it works
 
