@@ -31,7 +31,7 @@ export class Sim {
     for (const o of L.movers || []) { o.id = id('mjOBJ_BODY', o.name); o.driven = true; o.vel = (V) => { const b = 6 * o.id, w = V.cvel, c = 3 * m.body_rootid[o.id], r = [0, 1, 2].map((k) => V.xpos[3 * o.id + k] - V.subtree_com[c + k]); return [w[b + 3] + w[b + 1] * r[2] - w[b + 2] * r[1], w[b + 4] + w[b + 2] * r[0] - w[b] * r[2], w[b + 5] + w[b] * r[1] - w[b + 1] * r[0]]; }; }
     this.act = { sweeper: id('mjOBJ_ACTUATOR', 'sweeper'), gate: id('mjOBJ_ACTUATOR', 'gate') }; this.motor = (n) => id('mjOBJ_ACTUATOR', n);
     this.joint = (n) => m.jnt_qposadr[id('mjOBJ_JOINT', n)]; this.dof = (n) => m.jnt_dofadr[id('mjOBJ_JOINT', n)]; this.plateQ = this.joint('plate');
-    const brains = { walk: new Brain(files.walk), getup: new Brain(files.getup) }; if (files.fall) brains.fall = new Brain(files.fall);
+    const brains = { walk: new Brain(files.walk), getup: new Brain(files.getup) };
     this.dummies = this.people.map((p, i) => new Dummy({ mj, m, d: this.d, V: this.V, ground: this.ground, brains, level: L }, anatomy(mj, m, tags[i]), tags[i], p));
     this.dummy = this.dummies[0]; this.A = this.dummy.A; this.decks = (L.movers || []).filter((o) => o.deck);
     this.ground.extra = (x, y) => Math.max(this.looseTop(x, y), this.deckTop(x, y));

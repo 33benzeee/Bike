@@ -18,9 +18,9 @@ async function bytes(url, on) {
 }
 async function boot() {
   const engine = import('../vendor/mujoco.js');
-  const [wasm, walk, getup, fall, xml] = await Promise.all([bytes('vendor/mujoco.wasm', (n) => { play.textContent = `Loading physics… ${(n / 1048576).toFixed(1)} MB`; }), bytes('model/walk.bin'), bytes('model/getup.bin'), bytes('model/fall.bin').catch(() => null), bytes('model/humanoid.xml')]);
+  const [wasm, walk, getup, xml] = await Promise.all([bytes('vendor/mujoco.wasm', (n) => { play.textContent = `Loading physics… ${(n / 1048576).toFixed(1)} MB`; }), bytes('model/walk.bin'), bytes('model/getup.bin'), bytes('model/humanoid.xml')]);
   play.textContent = 'Waking him up…'; mj = await (await engine).default({ wasmBinary: wasm });
-  files = { humanoid: new TextDecoder().decode(xml), walk, getup, fall }; sim = new Sim(mj, files); inp = new Input($('view'));
+  files = { humanoid: new TextDecoder().decode(xml), walk, getup }; sim = new Sim(mj, files); inp = new Input($('view'));
   view = new View($('view'), sim, { low: inp.touch && Math.min(screen.width, screen.height) < 900 });
   inp.onmode = () => { $('touch').hidden = !inp.touch || mode !== 'play'; }; const fit = () => view.resize(innerWidth, innerHeight, devicePixelRatio || 1); addEventListener('resize', fit); fit();
   play.textContent = 'Play'; play.disabled = $('lab').disabled = false; window.game = { get sim() { return sim; }, view, inp, cam, tune, goals, start: begin, open, scenes: SCENES }; ui(); requestAnimationFrame(frame);

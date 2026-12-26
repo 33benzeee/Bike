@@ -6,7 +6,7 @@ import { quat } from './level.js';
 const TAU = Math.PI * 2, rnd = (a, b) => a + (b - a) * Math.random(), pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 /** an empty white room with a rack of things to throw */
-function room(o = {}) {
+export function room(o = {}) {
   const L = { theme: 'studio', map: [700, 0.04], fixed: [], loose: [], machines: [], movers: [], paint: [], xml: { world: [], act: [], sensor: [], eq: [] }, start: [0, 0, 0], ...o };
   for (let i = 0; i < 6; i++) L.loose.push({ name: `shot_${i}`, kind: 'box', mass: 3, s: [0.15, 0.15, 0.15], p: [60 + i * 2, 60, 0.16], yaw: 0, mat: 'yellow', shot: true });
   for (let i = 0; i < 6; i++) L.loose.push({ name: `ball_${i}`, kind: 'ball', mass: 3, r: 0.12, s: [0.12, 0.12, 0.12], p: [60 + i * 2, 64, 0.13], yaw: 0, mat: 'orange', shot: true });
@@ -88,8 +88,8 @@ export const SCENES = [
     make: () => { const L = addRod(room()); L.drive = (sim, V) => { if (sim.time < 0.01) L.sent = false; if (!L.sent && sim.time > 1.2) { L.sent = true; L.poke(sim, 0, pick([0, Math.PI, 1.6, -1.6]) + rnd(-0.3, 0.3), ...pick([[1100, 0.4, 1.32, 5], [1100, 0.3, 0.32, 6]])); } L.moveRod(sim, V); }; return L; } },
   { id: 'high', title: 'High fall', say: 'Pushed off a three metre block.', cam: { yaw: 1.6, dist: 6.5 }, again: 11,
     make: () => { const L = addRod(room({ start: [2.45, 0, 0] })); L.block('grey', 0.5, 3, -1.5, 1.5, 3); L.drive = (sim, V) => { if (sim.time < 0.01) L.sent = false; if (!L.sent && sim.time > 1.2) { L.sent = true; L.poke(sim, 0, Math.PI + rnd(-0.3, 0.3), 520, 0.3, 1.25, 3.5); } L.moveRod(sim, V); }; return L; } },
-  { id: 'stairs', title: 'Down the stairs', say: 'Every step is a new collision.', cam: { yaw: 1.7, dist: 6.2 }, again: 13,
-    make: () => { const L = addRod(room({ start: [0.55, 0, 0] })), n = 9; L.block('grey', -1.6, 0.95, -1.6, 1.6, n * 0.17); for (let i = 1; i < n; i++) L.block(i % 2 ? 'white' : 'grey', 0.95 + (i - 1) * 0.3, 0.95 + i * 0.3, -1.6, 1.6, (n - i) * 0.17, { step: true }); L.drive = (sim, V) => { if (sim.time < 0.01) L.sent = false; if (!L.sent && sim.time > 1.2) { L.sent = true; L.poke(sim, 0, Math.PI + rnd(-0.4, 0.4), 900, 0.34, 1.32, 5); } L.moveRod(sim, V); }; return L; } },
+  { id: 'stairs', title: 'Down the stairs', say: 'Every step is a new collision.', cam: { yaw: 1.7, dist: 6.8 }, again: 13,
+    make: () => { const L = addRod(room({ start: [0.55, 0, 0] })), n = 15; L.block('grey', -1.6, 0.95, -1.6, 1.6, n * 0.17); for (let i = 1; i < n; i++) L.block(i % 2 ? 'white' : 'grey', 0.95 + (i - 1) * 0.3, 0.95 + i * 0.3, -1.6, 1.6, (n - i) * 0.17, { step: true }); L.drive = (sim, V) => { if (sim.time < 0.01) L.sent = false; if (!L.sent && sim.time > 1.2) { L.sent = true; L.poke(sim, 0, Math.PI + rnd(-0.4, 0.4), 720, 0.3, 1.32, 4); } L.moveRod(sim, V); }; return L; } },
   { id: 'wall', title: 'Over the wall', say: 'It stops his legs. Not the rest of him.', cam: { yaw: 1.7, dist: 5 }, again: 11,
     make: () => { const L = addRod(room({ start: [-3, 0, 0] })); L.box('grey', 1.2, 0, 0.36, 0.24, 3.4, 0.72); L.drive = (sim, V) => { const w = sim.dummy.want; if (sim.time < 0.01) L.sent = false; if (!sim.steer) { w.dir = 0; w.speed = sim.dummy.f.x < 1 && sim.time < 5 ? 3 : 0; } if (!L.sent && sim.dummy.f.x > 0.1) { L.sent = true; L.poke(sim, 0, Math.PI, 520, 0.3, 1.3, 5); } L.moveRod(sim, V); }; return L; } },
   { id: 'rail', title: 'Something to hold', say: 'A wall on one side, a rail on the other. A hand goes out for them.', cam: { yaw: 2.2, dist: 4.4 },

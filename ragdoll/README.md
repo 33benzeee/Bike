@@ -58,7 +58,7 @@ Fifty times a second this happens, for every person in the world:
  senses ──► balance ──► foresee ──► reflex ──┐
    │        (how far     (what will  (guard,  │ wishes: step back, crouch, bend, hurry
    │         off he is)   hit me,     duck,   ▼
-   │                      when,       slip) brain (stand and walk | fall | get up)
+   │                      when,       slip) brain (stand and walk | get up)    
    │                      where)        │     │  an angle for every joint
  contacts ──► dazed, hurt ──────────────┤     ▼
  surroundings ──► a hand on the rail ───┴──► motors ──► torque ──► physics
@@ -72,8 +72,8 @@ for the joints they need. A layer fades in and out and its target has a top spee
 *Activation* per body part (0 slack, 1 normal, above 1 braced) scales stiffness, damping and torque
 limit together and takes time to build, like a real muscle's.
 
-**Brains** (`src/brain.js`, `model/*.bin`). Small neural networks: one for being on his feet, one for
-falling, one for getting up. Senses go in, joint targets come out. They have no clock, no memory and
+**Brains** (`src/brain.js`, `model/*.bin`). Two small neural networks: one for being on his feet and
+one for getting up. Senses go in, joint targets come out. They have no clock, no memory and
 no stored motion, so every step he takes is a reaction to the state his body is in at that moment.
 
 **Balance** (`src/balance.js`). From his centre of mass and its speed comes the *capture point*, the
@@ -89,8 +89,9 @@ is random, weighted by the threat and by who he is. Arm angles are worked out on
 from where the thing will really land. An unexpected knock makes him flinch, and a hard one makes him
 hold the spot.
 
-**Falling and getting up** (`src/falls.js`, `src/recovery.js`). Past the point of saving, the
-falling brain takes over: hands to the ground, head away from it. When he has stopped tumbling the
+**Falling and getting up** (`src/falls.js`, `src/recovery.js`). Past the point of saving he
+stops trying to stand: hands go to where he will land, hips and knees fold, and his head and
+shoulders pull away from whichever side is down, going by how his chest feels gravity. When he has stopped tumbling the
 getting-up brain starts from wherever he lies. If he strains without moving, he squirms and tries
 again.
 
@@ -98,7 +99,7 @@ again.
 heavy within reach and puts a hand on it. The hold is a joint that slips when the load is too much.
 
 **Learning** (`train/`). He learned by trial and error in the same physics engine: many copies of
-him try things in parallel and get scored on going the asked way, staying upright, landing softly and
+him try things in parallel and get scored on going the asked way, staying upright and
 not wasting effort. No motion data is involved.
 
 **No invisible hand.** The game only ever writes motor targets, motor strength and "this hand is
@@ -172,11 +173,11 @@ The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`
 | `gone` | | below these he counts as down: chest upright 0.35, pelvis upright 0.2, height 0.38 m |
 | `tip`, `drop` | 0.62, 0.75 | leaning this far and dropping: stop trying to stand |
 | `reach` | 0.75 | how far out his hands go (m) |
-| `soft`, `brace` | 0.55, 0.9 | activation while tumbling, and in his arms |
+| `soft`, `brace` | 0.9, 1.35 | activation while tumbling, and in his arms |
 | `right` | 1 | how strongly his head and shoulders pull away from the ground |
-| `side`, `back`, `front` | 0.5, 0.9, 0.4 | how far his waist bends for that when his side, back or front is down (rad) |
-| `sit`, `knee` | 0.7, 0.9 | hips and knees on the way down (rad) |
-| `early` | 0.8 | hips lower than this (m) and dropping counts as falling |
+| `side`, `back`, `front` | 0.7, 1.2, 0.6 | how far his waist bends for that when his side, back or front is down (rad) |
+| `sit`, `knee` | 0.8, 1.4 | hips and knees on the way down (rad) |
+| `early` | 0.92 | hips lower than this (m) and dropping counts as falling |
 
 **Holding on** (`GRAB` in `src/surroundings.js`): `reach` 0.85 m, `from` 0.45 (the wobble that sets it
 off), `slip` 0.09 m, `thin` 0.09 m (things thinner than this can be gripped, others only leaned on).
@@ -220,11 +221,12 @@ python ragdoll/train/export.py runs/walk/last.npz ragdoll/model/walk.bin
 
 python ragdoll/train/school.py runs/walk/last.npz runs/getup_start.npz     # standing skill for a new getup brain
 python ragdoll/train/ppo.py getup runs/getup --init runs/getup_start.npz --set LADDER=0.8
-python ragdoll/train/ppo.py fall runs/fall --init runs/getup/last.npz --std 0.45 --gamma 0.985 --kinds flat,stairs,rubble,flat
 ```
 
 `src/senses.js` and `observe()` in `train/env.cpp` must stay identical, and so must the muscle
 scales in `src/senses.js` and `train/gym.py`. Changing the body means training again.
+The gym also has `fall` lessons. The brain they made landed harder than the reflex in
+`src/falls.js`, so the game does not use one.
 
 ## Limits
 
