@@ -52,8 +52,14 @@ struct Level {
   double weight;
 };
 
+// The ladder for getting up: starting points somewhere between lying and standing, found by
+// knocking him a little further from wherever he already manages, kept while they are neither
+// easy nor hopeless.
+struct Rung { std::vector<double> q, v; int lv = -1; float ok = 0.5f; int tries = 0; };
+
 struct Env {
   mjData* d; int lv; Rng r;
+  int rung = -1; bool climb = false, scored = false; std::vector<double> q0, v0;   // where this attempt began
   double cmd[5];                 // vx, vy, turn rate, crouch (m, <=0), bend (rad)
   double act[NA], act1[NA], act2[NA];
   double air[2], con[2]; bool touch[2]; double fz[2];
@@ -66,7 +72,7 @@ struct Env {
 struct Sim {
   int n, nthr, mode; std::vector<Level> lv; std::vector<Env> e;
   float w[NW], p[NP];
-  double stat[NW]; std::mutex sm;
+  double stat[NW]; std::mutex sm; std::vector<Rung> ladder; std::mutex lm;
   // pool
   std::vector<std::thread> th; std::mutex mu; std::condition_variable cv, cvd;
   int gen = 0, left = 0; bool quit = false; std::atomic<int> cursor{0};
@@ -149,7 +155,7 @@ static void observe(const Level& L, const Env& e, const Feel& f, float* o, float
 }
 
 // Curriculum parameters, set from Python
-enum { P_VXMAX, P_VXMIN, P_VY, P_WZ, P_PUSH, P_CROUCH, P_BEND, P_ARM, P_LOAD, P_STAND, P_TERRAIN, P_EPLEN, P_NOISE, P_STRIDE, P_FALLH, P_STRONG, P_ACC, P_SPARE };
+enum { P_VXMAX, P_VXMIN, P_VY, P_WZ, P_PUSH, P_CROUCH, P_BEND, P_ARM, P_LOAD, P_STAND, P_TERRAIN, P_EPLEN, P_NOISE, P_STRIDE, P_FALLH, P_STRONG, P_ACC, P_SPARE, P_LADDER };
 
 static void newCommand(const Sim& S, Env& e) {
   Rng& r = e.r; const float* p = S.p;
@@ -178,7 +184,39 @@ static void newCommand(const Sim& S, Env& e) {
   if (e.armOv[0] && r.u() < 0.7) { e.armOv[1] = true; for (int i = 0; i < 3; i++) e.load[1][i] = e.load[0][i]; }  // both hands on one thing
 }
 
-static void place(const Sim& S, Env& e) {
+static bool sane(const mjData* d, const mjModel* m) { for (int i = 0; i < m->nq; i++) if (!(fabs(d->qpos[i]) < 40)) return false; for (int i = 0; i < m->nv; i++) if (!(fabs(d->qvel[i]) < 60)) return false; return true; }
+
+/** Start from the ladder: either a new rung (knocked further from a start he has just mastered) or an old one worth retrying. */
+static bool fromLadder(Sim& S, Env& e) {
+  const Level& L = S.lv[e.lv]; mjData* d = e.d; Rng& r = e.r; e.rung = -1;
+  if (e.climb && !e.q0.empty()) {
+    e.climb = false; mju_copy(d->qpos, e.q0.data(), L.m->nq); mju_copy(d->qvel, e.v0.data(), L.m->nv);
+    int n = (int)r.u(6, 45); double tg[NA], wild = r.u(0.2, 0.9);
+    for (int t = 0; t < n; t++) {                        // muscles going the wrong way for a moment
+      if (t % 12 == 0) for (int i = 0; i < NA; i++) tg[i] = clampd((r.u() < 0.5 ? L.neutral[i] : d->qpos[L.qadr[i]]) + r.n() * wild, L.lo[i], L.hi[i]);
+      mju_copy(d->ctrl, tg, NA); for (int k = 0; k < SUB; k++) mj_step(L.m, d);
+    }
+    if (!sane(d, L.m)) return false;
+    std::lock_guard<std::mutex> g(S.lm); int k;
+    if (S.ladder.size() < 3000) { S.ladder.emplace_back(); k = (int)S.ladder.size() - 1; }
+    else { double worst = -1; k = 0; for (int i = 0; i < 6; i++) { int c = (int)(r.u() * S.ladder.size()) % (int)S.ladder.size(); double w = fabs(S.ladder[c].ok - 0.5) + 0.02 * S.ladder[c].tries; if (w > worst) { worst = w; k = c; } } }
+    Rung& R = S.ladder[k]; R.q.assign(d->qpos, d->qpos + L.m->nq); R.v.assign(d->qvel, d->qvel + L.m->nv); R.lv = e.lv; R.ok = 0.5f; R.tries = 0; e.rung = k; return true;
+  }
+  e.climb = false; std::lock_guard<std::mutex> g(S.lm); if (S.ladder.size() < 50) return false;
+  int k = -1; double best = 9;
+  for (int i = 0; i < 6; i++) { int c = (int)(r.u() * S.ladder.size()) % (int)S.ladder.size(); if (S.ladder[c].lv != e.lv) continue; double w = fabs(S.ladder[c].ok - 0.5); if (w < best) { best = w; k = c; } }
+  if (k < 0) return false;
+  mju_copy(d->qpos, S.ladder[k].q.data(), L.m->nq); mju_copy(d->qvel, S.ladder[k].v.data(), L.m->nv); e.rung = k; return true;
+}
+
+/** How did the attempt go? */
+static void score(Sim& S, Env& e, bool ok) {
+  if (e.scored) return; e.scored = true;
+  if (e.rung >= 0) { std::lock_guard<std::mutex> g(S.lm); Rung& R = S.ladder[e.rung]; R.tries++; R.ok += (ok ? 1 - R.ok : -R.ok) * fmax(0.25, 1.0 / (R.tries + 1)); }
+  e.climb = ok;
+}
+
+static void place(Sim& S, Env& e) {
   const Level& L = S.lv[e.lv]; mjData* d = e.d; Rng& r = e.r;
   mj_resetData(L.m, d);
   double x = r.u(-8, 8), y = r.u(-8, 8), yaw = r.u(-M_PI, M_PI);
@@ -199,7 +237,9 @@ static void place(const Sim& S, Env& e) {
     d->qvel[0] = sp * cos(yaw) + r.n() * 0.15; d->qvel[1] = sp * sin(yaw) + r.n() * 0.15;
     for (int i = 3; i < 6; i++) d->qvel[i] = r.n() * 0.2;
   } else {                                                // a random heap: dropped, tumbling or part-way up
-    double k = r.u(), q[4];
+    double k = r.u(), q[4]; e.scored = false; e.rung = -1;
+    if ((e.climb || r.u() < S.p[P_LADDER]) && fromLadder(S, e)) goto placed;
+    mj_resetData(L.m, d); d->qpos[0] = x; d->qpos[1] = y; e.climb = false;
     if (k < S.p[P_SPARE]) {                               // somewhere between a deep squat and standing, feet on the floor
       double kn = r.u(0.3, 2.4), al = fmin(kn * r.u(0.35, 0.55), 0.7), th = kn - al, lean = r.u(0, 0.7), z = 0.42 * cos(al) + 0.43 * cos(th) + 0.04 * cos(lean) + 0.075;
       double qy[4] = {cos(yaw / 2), 0, 0, sin(yaw / 2)}, qt[4] = {cos(lean / 2), 0, sin(lean / 2), 0};
@@ -225,9 +265,9 @@ static void place(const Sim& S, Env& e) {
       for (int i = 0; i < NA; i++) d->qpos[L.qadr[i]] = clampd(L.neutral[i] + r.n() * 0.3, L.lo[i], L.hi[i]);
     }
     mju_copy4(d->qpos + 3, q);
-    double sv = k < S.p[P_SPARE] ? 0.25 : 1;
-    for (int i = 0; i < 3; i++) d->qvel[i] = r.n() * 0.8 * sv;
-    for (int i = 3; i < 6; i++) d->qvel[i] = r.n() * 1.2 * sv;
+    for (int i = 0; i < 6; i++) d->qvel[i] = r.n() * (i < 3 ? 0.8 : 1.2) * (k < S.p[P_SPARE] ? 0.25 : 1);
+    placed:
+    e.q0.assign(d->qpos, d->qpos + L.m->nq); e.v0.assign(d->qvel, d->qvel + L.m->nv);
   }
   for (int i = 0; i < NA; i++) { e.act[i] = e.act1[i] = e.act2[i] = 0; e.qdPrev[i] = d->qvel[L.dadr[i]]; d->ctrl[i] = d->qpos[L.qadr[i]]; }
   for (int i = 0; i < 8; i++) e.armT[i] = e.armG[i] = L.neutral[15 + i];
@@ -307,7 +347,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
   double fa = CDT / 0.2; e.vf[0] += fa * (f.comv[0] - e.vf[0]); e.vf[1] += fa * (f.comv[1] - e.vf[1]); e.vf[2] += fa * (wzw - e.vf[2]);
 
   double R[NW]; for (int k = 0; k < NW; k++) R[k] = 0;
-  const float* W = S.w; bool fall = false, quit = false;
+  const float* W = S.w; bool fall = false, quit = false, late = false;
   double sp = sqrt(e.cmd[0] * e.cmd[0] + e.cmd[1] * e.cmd[1]); bool moving = sp > 0.12 || fabs(e.cmd[2]) > 0.15;
   double ar = 0, ar2 = 0, acc = 0, lim = 0, qv2 = 0;
   for (int k = 0; k < NA; k++) {
@@ -381,6 +421,10 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
       double gap = f.foot[0][1] - f.foot[1][1], sx = f.foot[0][0] - f.foot[1][0]; R[8] = exp(-(gap - 0.2) * (gap - 0.2) / 0.02 - sx * sx / 0.03);
       e.upTime += CDT;
     } else e.upTime = 0;
+    if (S.p[P_LADDER] > 0) {                                       // up within five seconds: on to something harder
+      if (e.upTime > 0.4) { score(S, e, true); if (e.upTime > 1.2 && r.u() < 0.05) late = true; }
+      else if (e.t > 250 && e.upTime == 0) { if (!e.scored) { score(S, e, false); late = e.rung >= 0; } }
+    }
     for (int s = 0; s < 2; s++) R[20] += pow(fmax(0, fpk[s] / L.weight - 1.8), 2);
     R[21] = pow(fmax(0, mju_norm3(f.v) - 1.6), 2);
     R[22] = 0.1 * (f.w[0] * f.w[0] + f.w[1] * f.w[1] + f.w[2] * f.w[2]);
@@ -388,7 +432,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
     for (int j = 3; j < 15; j++) if (j == 3 || j == 4 || j == 9 || j == 10) { double z = d->qpos[L.qadr[j]] - L.neutral[j]; R[16] += z * z; }
   }
   R[11] = ar; R[12] = ar2; R[13] = tq2; R[14] = acc * 1e-4; R[15] = lim; R[19] = pw * 1e-3; R[26] = qv2 * 0.01; R[23] = fall;
-  bool late = e.t >= (int)p[P_EPLEN];
+  late = late || e.t >= (int)p[P_EPLEN];
   double sum = 0; for (int k = 0; k < NW; k++) { double x = W[k] * R[k]; if (k != 23) sum += x * CDT; st[k] += R[k]; }
   sum = fmax(sum, 0) + W[23] * R[23];                    // never so miserable that falling over is a way out
   rew[i] = (float)sum; done[i] = fall || quit; tout[i] = late && !fall && !quit;
@@ -458,6 +502,11 @@ void env_step(Sim* S, const float* a, float* obs, float* priv, float* rew, uint8
 void env_stats(Sim* S, double* o) { memcpy(o, S->stat, sizeof S->stat); memset(S->stat, 0, sizeof S->stat); }
 // for tests and for watching
 void env_cmd(Sim* S, int i, const double* c, int hold) { Env& e = S->e[i]; memcpy(e.cmd, c, sizeof e.cmd); e.cmdIn = hold; e.armOv[0] = e.armOv[1] = false; memset(e.load, 0, sizeof e.load); }
+void env_ladder(Sim* S, double* o) {                       // rungs, how many are in play, and how high the hips start on those
+  std::lock_guard<std::mutex> g(S->lm); o[0] = S->ladder.size(); o[1] = o[2] = o[3] = 0;
+  for (auto& R : S->ladder) { if (R.ok > 0.15 && R.ok < 0.85) { o[1]++; o[2] += R.q[2]; } if (R.ok >= 0.85) o[3]++; }
+  if (o[1]) o[2] /= o[1];
+}
 int env_nq(Sim* S) { return S->lv[0].m->nq; }
 void env_qpos(Sim* S, int i, double* q) { mju_copy(q, S->e[i].d->qpos, S->lv[0].m->nq); }
 void env_pose(Sim* S, int i, const double* q, const double* v, const double* x, const double* y, float* obs) {

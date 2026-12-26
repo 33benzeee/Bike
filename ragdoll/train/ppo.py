@@ -18,7 +18,7 @@ WALK_W = dict(track_lin=2.0, headway=1.0, step_time=2.0, limp=-0.7, track_yaw=1.
 WALK_P = dict(VXMAX=1.6, VXMIN=-0.6, VY=0.4, WZ=1.0, PUSH=0, CROUCH=0, BEND=0, ARM=0, LOAD=0, STAND=0.3, EPLEN=1000, NOISE=1, STRIDE=0.38)
 UP_W = dict(head_h=1.0, head_h3=2.0, chest_up=0.4, pelvis_up=0.4, feet_under=1.5, hips_h=1.5, up=1.5, up_pose=1.5, up_still=1.0, up_feet=0.5, crossed=-1.0,
             act_rate=-0.006, act_jerk=-0.002, torque=-0.05, acc=-0.0003, limits=-0.3, hip_dev=-0.1, power=-0.05, impact=-0.1, speed=-0.3, spin=-0.05)
-UP_P = dict(EPLEN=350, NOISE=1, FALLH=1.1, SPARE=0.35)
+UP_P = dict(EPLEN=350, NOISE=1, FALLH=1.1, SPARE=0.35, LADDER=0.6)
 
 
 def init(key, sizes, last):
@@ -167,7 +167,7 @@ def main():
         s_ = env.stats() / (T * N); score = B['r'].mean()
         if it % 10 == 0 or it == 1:
             tl = ' '.join(f'{names[i]}={s_[i] * w.get(names[i], 0):.3f}' for i in range(30) if i in names and w.get(names[i], 0))
-            msg = (f'it {it} {time.time() - t0:.0f}s rew {score * 50:.3f} fall/s {s_[39] * 50:.4f} {f'low {s_[35]:.3f} popup/s {s_[37] / max(s_[35], 1e-9) * 50:.2f}' if mode == 0 else f'up {s_[37]:.2f} upEnd {s_[35] / max(s_[38], 1e-9):.2f}'} dvx {s_[34] / max(s_[36], 1e-9):.3f} '
+            msg = (f'it {it} {time.time() - t0:.0f}s rew {score * 50:.3f} fall/s {s_[39] * 50:.4f} {f'low {s_[35]:.3f} popup/s {s_[37] / max(s_[35], 1e-9) * 50:.2f}' if mode == 0 else f'up {s_[37]:.2f} upEnd {s_[35] / max(s_[38], 1e-9):.2f} ladder {(lambda q: f"{q[0]:.0f} rungs, {q[1]:.0f} in play from {q[2]:.2f} m, {q[3]:.0f} easy")(env.ladder())}'} dvx {s_[34] / max(s_[36], 1e-9):.3f} '
                    f'std {float(jnp.exp(params["ls"]).mean()):.3f} lr {float(lr):.1e} kl {np.mean(kls):.4f} vl {float(vl):.3f} | {tl}')
             print(msg, flush=True); log.write(msg + '\n'); log.flush()
         if it % 50 == 0 or it == A.iters: save(A.out + '/last.npz', dict(p=params, on=on, pn=pn))
