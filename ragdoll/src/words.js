@@ -47,6 +47,7 @@ export const MOODS = {
 export const TOASTS = {
   fall: ['Whoops', 'He meant to do that', 'Floor!', 'Down he goes', 'Gravity 1, him 0'],
   slip: ['Lost his grip', 'Butterfingers', 'It got away'],
+  hat: ['There goes his hat', 'Hat down', 'That was a good hat'],
 };
 
 let last = '';

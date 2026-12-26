@@ -3,6 +3,7 @@
 // between those two steps, so 60 or 120 fps screens stay smooth.)
 import * as THREE from 'three';
 import { quat } from './level.js';
+import { drawHat, Googly } from './wardrobe.js';
 
 const C = {
   skin: 0xd3b0a3, floor: 0xb3a2cf, floorLine: 0x9484b3, tile: 0xb4a9cc, tileLine: 0x9a8fb8, coral: 0xe8727a, coralLight: 0xf5aaa5, mint: 0xa7d6c2,
@@ -76,7 +77,7 @@ export class View {
   load(sim) {
     const seen = this.x?.visible; this.sim = sim; if (this.w) { this.scene.remove(this.w); this.w.traverse((o) => o.geometry?.dispose()); }
     this.w = new THREE.Group(); this.w.rotation.x = -Math.PI / 2; this.scene.add(this.w);          // physics is z-up, three.js is y-up
-    this.theme(sim.level.theme || 'park'); this.level(); this.people(); this.overlay();
+    this.theme(sim.level.theme || 'park'); this.level(); this.people(); this.overlay(); if (this.wobbly) this.setGoogly(true);
     this.prev = new Float64Array(7 * sim.m.nbody); this.cur = new Float64Array(7 * sim.m.nbody); this.snap(); this.snap(); if (seen) this.showSenses(true);
   }
 
@@ -135,6 +136,7 @@ export class View {
       }
       this.bodies.push({ mesh: m, id: o.id, o });
     }
+    for (const o of L.hats || []) { const m = drawHat(THREE, o, this.mat); this.w.add(m); this.bodies.push({ mesh: m, id: o.id }); }
     for (const q of L.paint || []) { const m = new THREE.Mesh(new THREE.PlaneGeometry(q.w, q.h), this.mat[q.mat]); m.position.set(...q.p); m.receiveShadow = true; this.w.add(m); }
     for (const k of L.machines) { const g = new THREE.Group(); this.w.add(g); for (const p of k.parts) { const m = new THREE.Mesh(p.wheel ? new THREE.CylinderGeometry(p.wheel, p.wheel, p.w, 24) : chamferBox(...p.s, 0.02), this.mat[p.mat]); m.position.set(...p.p); if (p.pitch) m.rotation.y = p.pitch; m.castShadow = m.receiveShadow = true; g.add(m); } this.bodies.push({ mesh: g, id: k.id }); if (k.body === 'plate') this.plate = g.children[0]; }
   }
@@ -169,8 +171,12 @@ export class View {
 
   showSenses(on) { this.x.visible = on; for (const p of this.parts) { if (on && !p.glow) { p.glow = p.skin.clone(); p.glow.transparent = true; p.glow.opacity = 0.62; } p.mesh.material = on ? p.glow : p.skin; } }
 
+  /** googly eyes on or off (wardrobe.js); only a picture */
+  setGoogly(on) { this.wobbly = on; this.goo?.remove(); this.goo = on ? new Googly(THREE, this) : null; }
+
   /** remember where every body is after a physics step */
   snap() {
+    this.goo?.step(this.sim.V, 0.005);
     [this.prev, this.cur] = [this.cur, this.prev]; const V = this.sim.V, c = this.cur, n = this.sim.m.nbody, X = V.xpos, Q = V.xquat;
     for (let b = 0; b < n; b++) { const k = 7 * b; for (let i = 0; i < 3; i++) c[k + i] = X[3 * b + i]; for (let i = 0; i < 4; i++) c[k + 3 + i] = Q[4 * b + i]; }
   }

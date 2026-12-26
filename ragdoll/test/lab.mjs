@@ -7,6 +7,7 @@ import { make, run } from './lib.mjs';
 import { SCENES, room } from '../src/scenes.js';
 import { NA } from '../src/senses.js';
 import { N, MOTOR } from '../src/motors.js';
+import { CHOICES } from '../src/wardrobe.js';
 
 const rows = [], ok = (k, name, pass, value) => { rows.push(pass); console.log(`${pass ? 'ok  ' : 'FAIL'} ${String(k).padEnd(7)} ${name.padEnd(58)} ${value}`); };
 const n2 = (x) => (Math.round(x * 100) / 100).toString(), mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0), rnd = (a, b) => a + (b - a) * Math.random();
@@ -80,6 +81,15 @@ const tests = {
     let s = await scene('rail'), D = s.dummy, g = 0; let falls = 0; for (let i = 0; i < 4; i++) { s.reset(); run(s, 16, () => { for (const e of D.events.splice(0)) { g += e.type === 'grab'; } }); falls += D.falls; } ok('around', 'grabs the rail or the wall when he loses his balance', g >= 5 && falls <= 3, `${g} grabs in 64 s of pokes, falls ${falls}`);
     s = await one(); let seen = 0, back = 0; for (let i = 0; i < 10; i++) { seen += !!toss(s, { a: 0, speed: 8, mass: 4 }, 1.1).react; back += !!toss(s, { a: Math.PI, speed: 8, mass: 4 }, 0.6).react; } ok('around', 'cannot see behind him', back < seen, `noticed ${seen} of 10 from the front, ${back} of 10 from behind`);
     s = await scene('ice'); D = s.dummy; run(s, 14); const ice = D.falls; s = await scene('deck'); run(s, 18); console.log(`             ice for 14 s: ${ice} falls. Moving deck for 17 s: ${s.dummy.falls} falls`);
+  },
+  async hats() {
+    const line = (o) => room({ people: CHOICES.map((wear, i) => ({ start: [0, (i - 3.5) * 3, 0], wear, ...o })) }), on = (s, w) => s.hats.filter((h) => h.hat === w).every((h) => !h.lost), all = (s) => CHOICES.filter((w) => on(s, w)).length;
+    let s = await make({ level: line() }), nan = 0, press = 0, mistaken = 0; run(s, 20, () => { for (const D of s.dummies) { press = Math.max(press, D.touch.now[HEAD]); for (const e of D.events.splice(0)) mistaken += e.type === 'react' || e.type === 'hit'; } }); const stood = all(s);
+    s.dummies.forEach((D) => { D.want.speed = 0.9; }); run(s, 12, (_, t) => s.dummies.forEach((D) => { D.want.dir = Math.floor(t / 3) * 2; })); for (const x of s.V.qpos) nan += !Number.isFinite(x); const falls = s.dummies.reduce((a, D) => a + D.falls, 0);
+    ok('hats', 'stay on for 20 s of standing and a gentle walk', stood === 8 && all(s) >= 7 && !nan, `${stood} and ${all(s)} of 8`); ok('hats', 'nobody falls over because of one', falls === 0, `${falls} falls`); ok('hats', 'he does not mind it being there', mistaken === 0 && press < 60, `${mistaken} false alarms, presses with ${n2(press)} N at most`);
+    s = await make({ level: line({ alert: false }) }); const off = CHOICES.map(() => 0), hit = CHOICES.map(() => 0); for (let i = 0; i < 6; i++) { s.reset(); run(s, 0.7); s.dummies.forEach((D, k) => s.shots.length > k && k % 2 === i % 2 && s.throwAt(k, { a: rnd(-0.6, 0.6), dist: 3, speed: 8, mass: 3, at: 1.78 })); const h = s.dummies.map(() => 0); run(s, 2.5, () => s.dummies.forEach((D, k) => { h[k] = Math.max(h[k], D.touch.now[HEAD]); })); s.dummies.forEach((D, k) => { if (k % 2 === i % 2 && h[k] > 150) { hit[k]++; off[k] += !on(s, CHOICES[k]); } }); }
+    const H = hit.reduce((a, b) => a + b), F = off.reduce((a, b) => a + b); ok('hats', 'a 3 kg box to the head sends it flying', F >= 0.7 * H && H > 8, `${F} of ${H} (${CHOICES.map((w, k) => `${w} ${off[k]}/${hit[k]}`).join(', ')})`);
+    const cost = async (wear) => { const s = await one({ wear }); run(s, 1); const t = performance.now(); run(s, 6); return (performance.now() - t) / 6; }, bare = await cost(), cone = await cost('cone'), three = await cost('stack'); console.log(`             cost per second of play: ${n2(bare)} ms bare, ${n2(cone)} with a cone, ${n2(three)} with three hats`);
   },
 };
 

@@ -111,6 +111,14 @@ peak. It loosens his motors for a moment. Bad ones let go completely.
 
 ## Everything you can set
 
+**Hats** (`src/wardrobe.js`, `Hat` in the Inspector). Traffic cone, top hat, bucket, chef's hat,
+saucepan, party hat, rubber duck and three hats at once. Each is a loose body of blocks, 0.07 to
+0.55 kg, that stays on because it fits over his head and falls off when physics says so. It is put
+on when a run starts and never put back. In a scene: `{ start: [0, 0, 0], wear: 'cone' }`, or
+`'random'`, or `'none'`; `new Sim(mj, files, { wear })` sets it for everyone without one. The bucket
+comes down over his eyes, and since his eyes are lines of sight, he really cannot see in it, so
+`'random'` never picks it. Googly eyes (off by default) run in the drawing only.
+
 **Who he is** (`src/traits.js`, sliders in the Inspector). All 0 to 1. `sim.dummies[0].setTraits('nervous')`
 or `setTraits({ reflexes: 1, fear: 0 })`.
 
@@ -204,6 +212,7 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | `src/falls.js`, `src/recovery.js` | Going down, getting up |
 | `src/surroundings.js`, `src/hands.js` | Support from walls and rails; grabbing, carrying, tossing |
 | `src/traits.js` | Who he is |
+| `src/wardrobe.js` | Hats, and the googly eyes |
 | `src/view.js`, `src/main.js`, `src/input.js`, `src/sound.js` | Drawing, loop and camera, controls, thuds |
 | `train/env.cpp`, `train/gym.py`, `train/ppo.py`, `train/school.py` | The gym, its lessons, and the learning |
 | `test/stages.mjs`, `test/lab.mjs`, `test/parity.mjs` | Measured checks per build stage and per situation; game senses equal training senses |

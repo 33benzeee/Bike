@@ -42,7 +42,7 @@ export class Eyes {
     Object.assign(this, { mj, m, d, A, who, blind }); this.lattice = lattice(); const N = (this.N = this.lattice.length);
     this.rays = Array.from({ length: 2 * N }, () => ({ yaw: 0, pitch: 0 })); this.label = new Int16Array(2 * N).fill(OUT); this.dist = new Float32Array(2 * N); this.gaze = { yaw: 0, pitch: 0 }; this.closed = blind;
     this.vec = new Array(3 * N).fill(0); this.which = new Int32Array(N); this.gid = new mj.IntBuffer(N); this.far = new mj.DoubleBuffer(N);
-    this.things = new Map(); for (const o of level.loose.concat(level.movers || [])) this.things.set(o.id, o);
+    this.things = new Map(); for (const o of level.loose.concat(level.movers || [], level.hats || [])) this.things.set(o.id, o);
     this.own = m.body_rootid[A.pelvis]; this.people = new Map(); this.solid = new Set(); this.known = new Seen(ground); this.known.eyes = this; this.clear();
   }
 
@@ -86,7 +86,7 @@ export class Eyes {
       const i = off + which[j], l = T[j], id = G[j]; dist[i] = l; if (id < 0 || l < 0) { label[i] = SKY; continue; }
       const b = g[id], x = eye[0] + l * vec[3 * j], y = eye[1] + l * vec[3 * j + 1];
       if (b === 0) { label[i] = id === 0 ? FLOOR : WALL; if (id > 0) this.solid.add(id - 1); if (l < 9) this.known.mark(x, y); continue; }
-      const o = this.things.get(b), root = m.body_rootid[b]; if (root === this.own) { label[i] = SELF; continue; }
+      const o = this.things.get(b), root = m.body_rootid[b]; if (root === this.own || o?.worn) { label[i] = SELF; continue; }
       if (!o && !this.people.has(root)) { if (this.other(root) < 0) { label[i] = WALL; continue; } }
       label[i] = o ? (o.still ? FLOOR : THING) : PERSON; if (o?.still) continue; const key = o ? o.name + (o.thrownAt ?? '') : 'p' + root; let q = found.get(key); if (!q) found.set(key, (q = { o, root, near: 1e9, hits: [] })); q.hits.push(j); if (l < q.near) q.near = l;
     }
