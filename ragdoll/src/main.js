@@ -3,11 +3,13 @@ import { View } from './view.js';
 import { Input } from './input.js';
 import { Sound } from './sound.js';
 import { WALK, RUN } from './dummy.js';
-import { SCENES } from './scenes.js';
+import { LAB, GROUPS } from './lab.js';
 import { TRAITS, PEOPLE, traits } from './traits.js';
+import { SightView } from './sightview.js';
+import { TOASTS, pick, Mood, Tally } from './words.js';
 
 const $ = (id) => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const play = $('play'), snd = new Sound(); let sim, view, inp, mj, files, mode = 'menu', scene = null;
+const play = $('play'), snd = new Sound(), eyes = new SightView($('sight')), mood = new Mood(), tally = new Tally(); let sim, view, inp, mj, files, mode = 'menu', scene = null;
 const cam = { yaw: Math.PI * 0.86, pitch: 0.06, dist: 3.3, at: [0, 0, 1] }, tune = { mass: 3, speed: 8, auto: false, time: 1, slow: false, reel: false, muscle: 1, stiffness: 1, damping: 1, alert: true, who: null };
 
 // ---------------------------------------------------------------- loading
@@ -23,19 +25,19 @@ async function boot() {
   files = { humanoid: new TextDecoder().decode(xml), walk, getup }; sim = new Sim(mj, files); inp = new Input($('view'));
   view = new View($('view'), sim, { low: inp.touch && Math.min(screen.width, screen.height) < 900 });
   inp.onmode = () => { $('touch').hidden = !inp.touch || mode !== 'play'; }; const fit = () => view.resize(innerWidth, innerHeight, devicePixelRatio || 1); addEventListener('resize', fit); fit();
-  play.textContent = 'Play'; play.disabled = $('lab').disabled = false; window.game = { get sim() { return sim; }, view, inp, cam, tune, goals, start: begin, open, scenes: SCENES }; ui(); requestAnimationFrame(frame);
+  play.textContent = 'Play'; play.disabled = $('lab').disabled = false; window.game = { get sim() { return sim; }, view, inp, cam, tune, goals, start: begin, open, scenes: LAB }; ui(); requestAnimationFrame(frame);
 }
 boot().catch((e) => { console.error(e); play.textContent = 'Could not start'; $('pitch').textContent = `Something stopped the physics engine from loading: ${e.message}. Reload to try again.`; });
 
 // ---------------------------------------------------------------- worlds
 /** go to a scene of the lab, or (null) to the playground */
 function open(id) {
-  const next = id ? SCENES.find((s) => s.id === id) : null, old = sim; sim = new Sim(mj, files, next ? { level: next.make() } : {}); scene = next; view.load(sim); old.free(); acc = 0; settle();
+  const next = id ? LAB.find((s) => s.id === id) : null, old = sim; sim = new Sim(mj, files, next ? { level: next.make() } : {}); scene = next; view.load(sim); old.free(); acc = 0; settle();
   document.body.classList.toggle('lab', !!scene); $('scene').hidden = $('reel').hidden = !scene; $('scenes').hidden = true; $('l-swp').hidden = !!scene;
-  if (scene) { $('s-no').textContent = scene.no; $('s-title').textContent = scene.title; $('s-say').textContent = scene.say; cam.yaw = scene.cam.yaw + Math.PI; cam.pitch = scene.cam.pitch ?? 0.14; cam.dist = scene.cam.dist; cam.goT = 0; const f = focus(); cam.at = [f[0], f[1], f[2]]; view.pose(1); for (const b of $('l-items').children) b.firstChild.setAttribute('aria-current', b.dataset.id === id); }
+  if (scene) { $('s-no').textContent = scene.no; $('s-title').textContent = scene.title; $('s-say').textContent = scene.say; cam.yaw = scene.cam.yaw + Math.PI; cam.pitch = scene.cam.pitch ?? 0.14; cam.dist = scene.cam.dist; cam.goT = 0; const f = focus(); cam.at = [f[0], f[1], f[2]]; view.pose(1); for (const b of $('l-items').querySelectorAll('[data-id]')) b.firstChild.setAttribute('aria-current', b.dataset.id === id); }
   else { cam.goYaw = undefined; cam.yaw = Math.PI * 0.86; cam.dist = 4.1; cam.at = [0, 0, 1]; }
 }
-const step = (d) => open(SCENES[(SCENES.indexOf(scene) + d + SCENES.length) % SCENES.length].id);
+const step = (d) => open(LAB[(LAB.indexOf(scene) + d + LAB.length) % LAB.length].id);
 /** hand the sliders' settings to whoever is there */
 function settle() { sim.sweep = tune.sweep ?? 0.9; for (const D of sim.dummies) { D.muscle = tune.muscle; D.damping = tune.damping; D.stiff = tune.stiffness; D.alert = tune.alert && sim.people[sim.dummies.indexOf(D)].alert !== false; } if (tune.who) sim.dummy.setTraits(tune.who); }
 function focus() { let x = 0, y = 0, z = 0; const n = sim.dummies.length; for (const D of sim.dummies) { x += D.f.x / n; y += D.f.y / n; z += D.f.z / n; } return [x, y, z]; }
@@ -70,8 +72,8 @@ function ui() {
   $('c-alert').onchange = (e) => { tune.alert = e.target.checked; settle(); }; const rows = {};
   for (const k in TRAITS) { const l = document.createElement('label'), o = document.createElement('output'), r = document.createElement('input'); Object.assign(r, { type: 'range', min: 0, max: 100, value: TRAITS[k].d * 100 }); l.title = TRAITS[k].say; l.append(TRAITS[k].label + ' ', o, r); $('traits').append(l); o.textContent = r.value; r.oninput = () => { o.textContent = r.value; tune.who = { ...(tune.who || traits()), [k]: r.value / 100 }; settle(); }; rows[k] = [r, o]; }
   $('c-who').append(...Object.keys(PEOPLE).map((k) => new Option(k[0].toUpperCase() + k.slice(1), k))); $('c-who').onchange = (e) => { tune.who = traits(e.target.value); for (const k in rows) { rows[k][0].value = rows[k][1].textContent = Math.round(tune.who[k] * 100); } settle(); };
-  $('l-items').append(...SCENES.map((q) => { const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'); li.dataset.id = q.id; n.textContent = q.no; b.append(n, q.title); b.onclick = () => open(q.id); li.append(b); return li; }));
-  $('lab').onclick = () => { if (!scene) open(SCENES[0].id); begin(); }; $('s-prev').onclick = () => step(-1); $('s-next').onclick = () => step(1); $('s-again').onclick = again; $('s-list').onclick = () => { $('scenes').hidden = !$('scenes').hidden; }; $('l-close').onclick = () => { $('scenes').hidden = true; }; $('l-park').onclick = () => { open(null); begin(); };
+  $('l-items').append(...LAB.flatMap((q, i) => { const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'); li.dataset.id = q.id; n.textContent = q.no; b.append(n, q.title); b.onclick = () => open(q.id); li.append(b); if (q.group === LAB[i - 1]?.group || !LAB.some((s) => s.group === 'silly')) return [li]; const h = document.createElement('li'); h.className = 'group'; h.textContent = GROUPS[q.group]; return [h, li]; }));
+  $('lab').onclick = () => { if (!scene) open(LAB[0].id); begin(); }; $('s-prev').onclick = () => step(-1); $('s-next').onclick = () => step(1); $('s-again').onclick = again; $('s-list').onclick = () => { $('scenes').hidden = !$('scenes').hidden; }; $('l-close').onclick = () => { $('scenes').hidden = true; }; $('l-park').onclick = () => { open(null); begin(); };
   $('s-auto').onclick = () => { tune.reel = !tune.reel; $('s-auto').setAttribute('aria-pressed', tune.reel); }; $('s-slow').onclick = slowly;
   link('r-mass', 'o-mass', (v) => v + ' kg', (v) => { tune.mass = v; }); link('r-spd', 'o-spd', (v) => v + ' m/s', (v) => { tune.speed = v; });
   link('r-swp', 'o-swp', (v) => (v / 10).toFixed(1), (v) => { tune.sweep = sim.sweep = v / 10; }); link('r-time', 'o-time', (v) => v + '%', (v) => { tune.time = v / 100; }); $('c-auto').onchange = (e) => { tune.auto = e.target.checked; };
@@ -80,9 +82,9 @@ function ui() {
 function again() { sim.reset(); view.snap(); view.snap(); }
 function slowly() { tune.slow = !tune.slow; $('s-slow').setAttribute('aria-pressed', tune.slow); }
 function begin() { snd.start(); mode = 'play'; $('menu').hidden = true; $('hud').hidden = false; $('touch').hidden = !inp.touch; if (!scene) { cam.goYaw = cam.goYaw ?? sim.dummy.f.yaw; cam.goT = 1; } play.textContent = 'Carry on'; inp.once.clear(); inp.taps.length = 0; }
-function pause() { if (mode !== 'play') return; mode = 'menu'; $('menu').hidden = false; $('hud').hidden = true; $('touch').hidden = true; $('inspector').hidden = true; $('b-insp').setAttribute('aria-pressed', 'false'); document.body.classList.remove('inspecting'); }
+function pause() { if (mode !== 'play') return; mode = 'menu'; $('menu').hidden = false; $('hud').hidden = true; $('touch').hidden = true; $('inspector').hidden = true; $('b-insp').setAttribute('aria-pressed', 'false'); document.body.classList.remove('inspecting', 'beside'); }
 function senses() { const on = !view.x.visible; view.showSenses(on); $('b-senses').setAttribute('aria-pressed', on); }
-function insp() { const p = $('inspector'); p.hidden = !p.hidden; $('b-insp').setAttribute('aria-pressed', !p.hidden); document.body.classList.toggle('inspecting', !p.hidden && innerWidth < 900); }
+function insp() { const p = $('inspector'); p.hidden = !p.hidden; $('b-insp').setAttribute('aria-pressed', !p.hidden); document.body.classList.toggle('inspecting', !p.hidden && innerWidth < 900); document.body.classList.toggle('beside', !p.hidden); }
 
 // ---------------------------------------------------------------- throwing
 function throwAt(target, from) {
@@ -113,23 +115,24 @@ function frame(now) {
   while (acc >= DT && n < 14) { sim.step(); view.snap(); acc -= DT; n++; } if (acc > DT) acc = 0;      // too slow a machine: time stretches, physics stays true
   const p = view.pose(clamp(acc / DT, 0, 1));
   for (const q of sim.dummies) if (q !== D) q.events.length = 0;
+  if (mode === 'play') tally.rest(real);
   for (const e of D.events.splice(0)) {
-    if (e.type === 'step') snd.step(e.force); else if (e.type === 'fall') { if (mode === 'play' && !scene) toast('Whoops'); } else if (e.type === 'knock') snd.thud(e.force); else if (e.type === 'hit') snd.thud(e.force); else if (e.type === 'grab') snd.tick(); else if (e.type === 'slip' && mode === 'play') toast('Lost his grip');
+    if (mode === 'play') tally.note(e, sim.time);
+    if (e.type === 'step') snd.step(e.force); else if (e.type === 'fall') { if (mode === 'play' && !scene) toast(pick(TOASTS.fall)); } else if (e.type === 'knock') snd.thud(e.force); else if (e.type === 'hit') snd.thud(e.force); else if (e.type === 'grab') snd.tick(); else if (e.type === 'slip' && mode === 'play') toast(pick(TOASTS.slip));
   }
   if (D.state !== 'up') snd.thud(D.press[8] + D.press[0] > 900 ? D.press[8] + D.press[0] : 0);
   if (mode === 'play' && !scene) checkGoals(real);
-  if (mode === 'play' && scene) { const T = scene.again || (tune.reel ? 9 : 0); if (T && sim.time > T && (sim.time > T + 5 || sim.dummies.every((q) => q.state === 'up' && q.balance.wobble < 0.2))) { if (tune.reel) step(1); else again(); } }
+  if (mode === 'play' && scene) { const T = scene.again || (tune.reel ? scene.reel || 9 : 0); if (T && sim.time > T && (sim.time > T + 5 || sim.dummies.every((q) => q.state === 'up' && q.balance.wobble < 0.2))) { if (tune.reel) step(1); else again(); } }
 
   // camera: follows the pelvis the physics gives us
   const portrait = innerWidth < innerHeight, k = 1 - Math.exp(-real * 9), up = mode === 'menu' ? 0.02 : 0.2; for (let i = 0; i < 3; i++) cam.at[i] += (p[i] + (i === 2 ? up : 0) - cam.at[i]) * k;
   const cp = Math.cos(cam.pitch), dir = [-Math.cos(cam.yaw) * cp, -Math.sin(cam.yaw) * cp, Math.sin(cam.pitch)]; let at = cam.at;
   if (mode === 'menu') { cam.yaw += Math.sin(now / 5000) * 0.0004; if (!portrait) at = [cam.at[0] + Math.sin(cam.yaw) * -0.75, cam.at[1] + Math.cos(cam.yaw) * 0.75, cam.at[2] + 0.05]; else at = [cam.at[0], cam.at[1], cam.at[2] - 0.45]; }
   const dist = view.clear(at, dir, cam.dist * (portrait ? (sim.dummies.length > 1 ? 1.9 : 1.25) : 1)), eye = at.map((v, i) => v + dir[i] * dist); eye[2] = Math.max(eye[2], sim.ground.at(eye[0], eye[1]) + 0.18); view.look(eye, at);
-  if (mode === 'play') hud(real); view.draw();
+  if (mode === 'play') { hud(real); eyes.update(D.sight, view.x.visible, real); } view.draw();
 }
 let hudT = 0;
 function hud(dt) {
-  if ((hudT -= dt) > 0) return; hudT = 0.12; const D = sim.dummy, f = D.f, v = Math.hypot(f.comv[0], f.comv[1]); let m;
-  m = D.mood();
-  $('mood').textContent = m; $('info').textContent = `${v.toFixed(1)} m/s · ${Math.round(D.mind.load[0] + D.mind.load[1])} N on his feet`;
+  if ((hudT -= dt) > 0) return; hudT = 0.12; const D = sim.dummy, f = D.f, v = Math.hypot(f.comv[0], f.comv[1]);
+  $('mood').textContent = mood.of(D.mood(), 0.12); $('info').textContent = `${v.toFixed(1)} m/s · ${Math.round(D.mind.load[0] + D.mind.load[1])} N on his feet`; $('tally').textContent = tally.say();
 }
