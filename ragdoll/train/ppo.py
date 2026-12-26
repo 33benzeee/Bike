@@ -167,7 +167,7 @@ def main():
         s_ = env.stats() / (T * N); score = B['r'].mean()
         if it % 10 == 0 or it == 1:
             tl = ' '.join(f'{names[i]}={s_[i] * w.get(names[i], 0):.3f}' for i in range(30) if i in names and w.get(names[i], 0))
-            msg = (f'it {it} {time.time() - t0:.0f}s rew {score * 50:.3f} fall/s {s_[39] * 50:.4f} up {s_[37]:.2f} upEnd {s_[35] / max(s_[38], 1e-9):.2f} dvx {s_[34] / max(s_[36], 1e-9):.3f} '
+            msg = (f'it {it} {time.time() - t0:.0f}s rew {score * 50:.3f} fall/s {s_[39] * 50:.4f} {f'low {s_[35]:.3f} popup/s {s_[37] / max(s_[35], 1e-9) * 50:.2f}' if mode == 0 else f'up {s_[37]:.2f} upEnd {s_[35] / max(s_[38], 1e-9):.2f}'} dvx {s_[34] / max(s_[36], 1e-9):.3f} '
                    f'std {float(jnp.exp(params["ls"]).mean()):.3f} lr {float(lr):.1e} kl {np.mean(kls):.4f} vl {float(vl):.3f} | {tl}')
             print(msg, flush=True); log.write(msg + '\n'); log.flush()
         if it % 50 == 0 or it == A.iters: save(A.out + '/last.npz', dict(p=params, on=on, pn=pn))
