@@ -116,13 +116,10 @@ function frame(now) {
   acc += real * (mode === 'play' ? tune.time * (tune.slow ? 0.2 : 1) : 1); let n = 0;
   while (acc >= DT && n < 14) { sim.step(); view.snap(); acc -= DT; n++; } if (acc > DT) acc = 0;      // too slow a machine: time stretches, physics stays true
   const p = view.pose(clamp(acc / DT, 0, 1));
+  snd.hear(sim, view.cam, mode === 'play' ? tune.time * (tune.slow ? 0.2 : 1) : 0);
   for (const q of sim.dummies) if (q !== D) q.events.length = 0;
   if (mode === 'play') tally.rest(real);
-  for (const e of D.events.splice(0)) {
-    if (mode === 'play') tally.note(e, sim.time);
-    if (e.type === 'step') snd.step(e.force); else if (e.type === 'fall') { if (mode === 'play' && !scene) toast(pick(TOASTS.fall)); } else if (e.type === 'knock') snd.thud(e.force); else if (e.type === 'hit') snd.thud(e.force); else if (e.type === 'grab') snd.tick(); else if (e.type === 'hat' && mode === 'play') toast(pick(TOASTS.hat)); else if (e.type === 'slip' && mode === 'play') toast(pick(TOASTS.slip));
-  }
-  if (D.state !== 'up') snd.thud(D.press[8] + D.press[0] > 900 ? D.press[8] + D.press[0] : 0);
+  for (const e of D.events.splice(0)) if (mode === 'play') { tally.note(e, sim.time); if (e.type === 'fall' && !scene) toast(pick(TOASTS.fall)); else if (e.type === 'hat' || e.type === 'slip') toast(pick(TOASTS[e.type])); }
   if (mode === 'play' && !scene) checkGoals(real);
   if (mode === 'play' && scene) { const T = scene.again || (tune.reel ? scene.reel || 9 : 0); if (T && sim.time > T && (sim.time > T + 5 || sim.dummies.every((q) => q.state === 'up' && q.balance.wobble < 0.2))) { if (tune.reel) step(1); else again(); } }
 
