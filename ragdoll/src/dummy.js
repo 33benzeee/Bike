@@ -39,7 +39,7 @@ export class Dummy {
     // later layers talk over earlier ones
     this.reflex = new Reflex(A, this.who, this.limbs, this.motors, this.events); this.falling = new Falls(A, this.limbs, this.motors, this.who);
     this.around = new Surroundings(mj, m, A, this.limbs, this.motors, level.fixed, tag, this.events); this.hands = new Hands(mj, m, A, V, this.f, level.loose, this.limbs, this.motors, this.events, tag);
-    this.eyes = new Foresight(A, this.who, who); this.sight = new Eyes({ mj, m, d, level, ground, people: world.people }, A, this.who, who); this.sight.events = this.events; this.motors.layer('gaze', { rise: 10, fall: 5, speed: 7 }); this.loose = level.loose; this.things = level.loose.concat(level.movers || []);
+    this.eyes = new Foresight(A, this.who, who); this.sight = new Eyes({ mj, m, d, level, ground, people: world.people }, A, this.who, who); this.sight.events = this.events; this.motors.layer('gaze', { rise: 10, fall: 25, speed: 7 }); this.loose = level.loose; this.things = level.loose.concat(level.movers || []);
     this.muscle = 1; this.damping = 1; this.stiff = 1; this.setTraits(); this.clear();
   }
 
@@ -91,9 +91,10 @@ export class Dummy {
     // --- everyone has their say
     hands.update(want, up, dt); const busy = hands.busy() || slack;
     const urge = reflex.update({ V, f, threats, sights: this.alert ? eyes.sights() : [], wobble: balance.wobble, slip: balance.slip, off: balance.off, air: this.air, up, busy, look: null, dt });
-    if (this.alert && eyes.turnHead && up && !slack) { const q = this.limbs.look(V, f, eyes.turnHead.at), calm = eyes.on && eyes.time - eyes.on.aimed < 0.2 ? 1 : clamp(1.3 - Math.hypot(f.comv[0], f.comv[1]), 0.25, 1);                 // swinging his head about spoils his walk: then the eyes do most of it
+    const steady = up && !going && !slack && balance.wobble < 0.6;                 // once he loses his balance his neck has better things to do
+    if (this.alert && eyes.turnHead && steady) { const q = this.limbs.look(V, f, eyes.turnHead.at), calm = eyes.on && eyes.time - eyes.on.aimed < 0.2 ? 1 : clamp(1.3 - Math.max(want.speed || 0, Math.hypot(f.comv[0], f.comv[1])), 0.1, 1);                 // swinging his head about spoils his walk: then the eyes do most of it
       for (let i = 0; i < 2; i++) motors.ask('gaze', NECK[i], q[i], eyes.turnHead.much * calm); }
-    if (eyes.dizzy > 0.1 && up && !slack) { const k = 0.3 * Math.min(1, eyes.dizzy); motors.ask('gaze', NECK[0], k * Math.cos(EYES.spin * eyes.time), 0.8); motors.ask('gaze', NECK[1], 0.1 + 0.7 * k * Math.sin(EYES.spin * eyes.time), 0.8); }
+    if (eyes.dizzy > 0.1 && steady) { const k = 0.3 * Math.min(1, eyes.dizzy); motors.ask('gaze', NECK[0], k * Math.cos(EYES.spin * eyes.time), 0.8); motors.ask('gaze', NECK[1], 0.1 + 0.7 * k * Math.sin(EYES.spin * eyes.time), 0.8); }
     const lean = this.around.update(V, f, balance.wobble, going || this.state === 'falling', this.loose, !busy && !reflex.handsUp && this.state !== 'down', dt, this.alert ? eyes : null); this.holding = lean;
     if (this.state === 'falling' || going) { if (going) falling.t = 0; falling.done = falling.update(V, f, this.alert ? eyes.known : this.ground, busy || lean, dt) && !going; } else falling.done = false;
 

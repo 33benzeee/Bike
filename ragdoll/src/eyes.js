@@ -59,7 +59,7 @@ export class Eyes {
 
   clear() {
     this.tracks = new Map(); this.time = 0; this.tick = 0; this.eye = 0; this.at = null; this.until = 0; this.why = ''; this.on = null; this.next = 1 + 3 * Math.random(); this.shutTill = 0; this.dizzy = 0; this.take = null; this.took = -9; this.news = []; this.busyTill = 0;
-    this.gaze.yaw = this.gaze.pitch = 0; this.solid.clear(); this.known.cells.fill(0); this.label.fill(OUT); this.start = true; this.turnHead = null;
+    this.gaze.yaw = this.gaze.pitch = 0; this.solid.clear(); this.known.cells.fill(0); this.label.fill(OUT); this.start = true; this.turnHead = null; this.was = null; this.sway = [0, 0];
   }
 
   /** does he know where this loose thing is: seen lately, and still where he thinks it is? */
@@ -87,7 +87,8 @@ export class Eyes {
     const { m, d, N, lattice: Z, vec, which, dir, label, dist } = this, e = (this.eye ^= 1), side = e ? -1 : 1, off = e * N, g = m.geom_bodyid, roots = m.body_rootid; this.looked = (this.looked || 0) + 1;
     const eye = [0, 1, 2].map((k) => h[k] + 0.085 * R[3 * k] + 0.0325 * side * R[3 * k + 1] + 0.17 * R[3 * k + 2]), [r0, r1, r2, r3, r4, r5, r6, r7, r8] = R;
     const cy = Math.cos(this.gaze.yaw), sy = Math.sin(this.gaze.yaw), cp = Math.cos(this.gaze.pitch), sp = Math.sin(this.gaze.pitch), F0 = cp * cy, F1 = cp * sy, U0 = -sp * cy, U1 = -sp * sy, turn = TAU * Math.random(), ct = Math.cos(turn), st = Math.sin(turn);
-    const top = Math.sin(EYES.up * D), low = -Math.sin(EYES.down * D), out = Math.cos(EYES.side * D) / Math.sin(EYES.side * D), nose = Math.tan(EYES.nose * D); this.rim = [3 * off, side, top, low, out, nose]; let n = 0;
+    const top = Math.sin(EYES.up * D), low = -Math.sin(EYES.down * D), out = Math.cos(EYES.side * D) / Math.sin(EYES.side * D), nose = Math.tan(EYES.nose * D); this.rim = [3 * off, side, top, low, out, nose];
+    const B = this.was || { t: this.time, h, f: [r0, r3, r6] }, dt = Math.max(0.01, this.time - B.t); this.sway = [Math.hypot(h[0] - B.h[0], h[1] - B.h[1], h[2] - B.h[2]) / dt, Math.hypot(r0 - B.f[0], r3 - B.f[1], r6 - B.f[2]) / dt]; this.was = { t: this.time, h: [...h], f: [r0, r3, r6] }; let n = 0;
     for (let i = 0, k = 0; i < N; i++, k += 6) {               // the pattern turns a little every look, so nothing hides between the lines for long
       const c = Z[k], s = Z[k + 1], u = s * (Z[k + 2] * ct - Z[k + 3] * st), w = s * (Z[k + 3] * ct + Z[k + 2] * st), x = c * F0 - u * sy + w * U0, y = c * F1 + u * cy + w * U1, z = c * sp + w * cp, q = y * side, j = 3 * (off + i);
       dir[j] = x; dir[j + 1] = y; dir[j + 2] = z; label[off + i] = OUT; if (z > top || z < low || (q >= 0 ? x < out * q : -q > nose * x)) continue;
@@ -110,8 +111,8 @@ export class Eyes {
   other(root) { let k = this.people.get(root); if (k === undefined) { const n = this.mj.mj_id2name(this.m, this.mj.mjtObj.mjOBJ_BODY.value, root) || ''; this.people.set(root, (k = /(^|_)pelvis$/.test(n) ? root : -1)); } return k; }
 
   /** does it stick out past the edge of what this eye can see? Then the part he sees slides along with him, and that is not the thing moving */
-  cut(hits) {
-    const [o, side, top, low, out, nose] = this.rim, dir = this.dir; for (const j of hits) { const i = this.which[j], g = this.lattice[6 * i + 4], k = o + 3 * i, x = dir[k], q = dir[k + 1] * side, z = dir[k + 2]; if (z + g > top || z - g < low || (q >= 0 ? x - g < out * q : g - q > nose * x)) return true; } return false;
+  cut(hits, l) {
+    if (this.sway[0] + l * this.sway[1] < 0.3) return false; const [o, side, top, low, out, nose] = this.rim, dir = this.dir; for (const j of hits) { const i = this.which[j], g = this.lattice[6 * i + 4], k = o + 3 * i, x = dir[k], q = dir[k + 1] * side, z = dir[k + 2]; if (z + g > top || z - g < low || (q >= 0 ? x - g < out * q : g - q > nose * x)) return true; } return false;
   }
 
   /** what those hits on one thing say about it, and what that makes of what he already knew */
@@ -121,13 +122,14 @@ export class Eyes {
     for (const j of q.hits) { if (!solid && q.o && T[j] > q.near + 0.45) continue; const k = 6 * which[j], a = Z[k + 5]; x += a * vec[3 * j]; y += a * vec[3 * j + 1]; z += a * vec[3 * j + 2]; l += a * T[j]; gap += Z[k + 4]; w += a; n++; }     // of something long, its near end
     l /= w; gap /= n; { const s = Math.hypot(x, y, z); x /= s; y /= s; z /= s; } const area = w * l * l;                       // how much of his view it fills, times how far it is: the size of its outline (m2)
     if (!t) { t = { key, o: q.o, person: q.o ? null : q.root, p: null, v: [0, 0, 0], P: null, area, tall: 1, sure: 0, looks: 0, first: now, last: -1, eyes: [-1, -1], fine: 0, moving: false, odd: 0, stare: 0, stir: -9, aimed: -9 }; this.tracks.set(key, t); this.busyTill = Math.max(this.busyTill, now + 0.2); }
-    t.eyes[e] = now; const both = now - t.eyes[e ^ 1] < 0.09, hidden = (t.sure > 25 && area < 0.55 * t.area) || this.cut(q.hits), close = l < 0.75; if (hidden && t.still && t.sure > 25) { t.last = now; t.homeAt = now; t.home = [...t.p]; t.step = null; return; }                 // sees a bit of a crate he knows: it is where it was
+    t.eyes[e] = now; const both = now - t.eyes[e ^ 1] < 0.09, cut = this.cut(q.hits, l), hidden = cut || (t.sure > 25 && area < 0.55 * t.area), close = l < 0.75; if (hidden && t.still && t.sure > 25 && Math.hypot(eye[0] + (l + 0.67 * t.s) * x - t.p[0], eye[1] + (l + 0.67 * t.s) * y - t.p[1]) < 0.15 + t.s) { t.last = now; t.homeAt = now; t.home = [...t.p]; t.step = null; return; }                 // sees a bit of a crate he knows, about where it was: then it has not moved
     let sd = Math.max(0.006 * l, (EYES.depth * l * l) / 0.065) * (both ? 1 : 3) + 0.004, sa = l * (gap / Math.sqrt(12 * n) + 0.0015);
-    if (!hidden && !(close && t.sure > 25)) {                  // half behind his own hands is no time to judge size
+    if (!t.wide || (!hidden && !(close && t.sure > 25))) {                  // half behind his own hands is no time to judge size
       const k = area > 1.7 * t.area && t.looks < 25 ? 1 : n / (n + t.sure); t.area += (area - t.area) * k; t.sure = Math.min(150, t.sure + n);
       if (!solid || n > 14) { const L = Math.hypot(x, y) || 1e-6, A0 = -y / L, A1 = x / L, B0 = -z * A1, B1 = z * A0, B2 = L; let a0 = 9, a1 = -9, b0 = 9, b1 = -9; for (const j of q.hits) { if (!solid && q.o && T[j] > q.near + 0.45) continue; const c = vec[3 * j], s = vec[3 * j + 1], a = c * A0 + s * A1, b = c * B0 + s * B1 + vec[3 * j + 2] * B2; if (a < a0) a0 = a; if (a > a1) a1 = a; if (b < b0) b0 = b; if (b > b1) b1 = b; } const W = l * ((a1 - a0) / 2 + 0.35 * gap), Hh = l * ((b1 - b0) / 2 + 0.35 * gap); if (solid) t.tall += (clamp(Hh / W, 0.25, 4) - t.tall) * 0.15; else { t.wide = t.wide ? t.wide + (W - t.wide) * 0.3 : W; t.high = t.high ? t.high + (Hh - t.high) * 0.3 : Hh; } }
       if (solid) { const s = Math.sqrt(t.area) / 2, k = clamp(Math.sqrt(t.tall), 0.5, 2); t.wide = s / k; t.high = s * k; t.s = q.o.kind === 'ball' ? Math.sqrt(t.area / Math.PI) : Math.sqrt(t.area / 5.5); }      // a box shows an outline of 4 s2 face on and 6 s2 on average when tumbling, s being half its side
     }
+    if (hidden && !cut && l > 1) t.area += (area - t.area) * 0.06;                  // it keeps looking smaller than he thought: then it is
     t.s ??= Math.min(t.wide, t.high); if (hidden) { sd = sd * 2 + 0.04; sa = sa * 2 + 0.35 * t.s; } else if (close) sa += 0.15 * t.s; if (t.person) { sa += 0.3; sd += 0.12; }                 // which bit of somebody he happens to see says little about where they are
     const rest = solid && t.looks > 6 && now - t.left > 0.5; if (rest) { sa += 0.4 * t.s; sd += 0.3 * t.s; }                 // it has been standing there: that its middle seems to shift is because he sees another side or only a part of it
     const r = l + (solid ? 0.67 * t.s : 0) + sd * gauss() * (rest ? 0.3 : 1), M = [eye[0] + r * x, eye[1] + r * y, eye[2] + r * z], u = [x, y, z], S = u.map((c) => sd * sd * c * c + sa * sa * (1 - c * c) + 1e-5 + (t.person && u[2] === c ? 0.2 : 0)), air = (t.air = !!solid && (t.looks < 8 || now - t.left < 0.5) && M[2] - 1.1 * t.high > this.known.at(M[0], M[1]) + 0.07);          // off the ground and going somewhere: a crate on top of another one is not flying
@@ -141,7 +143,7 @@ export class Eyes {
     }
     if (solid && !air && Math.abs(t.v[2]) < 1) t.v[2] = 0;
     // has it left its place? Walking past a crate he sees another side of it all the time, and that looks a lot like moving
-    if (hidden) { t.home = [...t.p]; t.homeAt = now; t.step = null; } else {
+    if (cut) { t.home = [...t.p]; t.homeAt = now; t.step = null; } else if (!hidden) {
       const h = t.home, g = [0, 1, 2].map((k) => t.p[k] - h[k]), away = Math.hypot(...g) > EYES.budge[0] + (close ? 2 : 1) * EYES.budge[1] * t.s, on = t.step && now - t.homeAt < 0.4 && g[0] * t.step[0] + g[1] * t.step[1] + g[2] * t.step[2] > 0;
       if (away && on) t.left = now; if (away || now - t.homeAt > 0.7) { t.home = [...t.p]; t.homeAt = now; t.step = away ? g : null; }                 // one jump is his eyes playing tricks, two the same way is a crate on the move
     }
@@ -156,7 +158,7 @@ export class Eyes {
     const T = this.time, was = this.on; let best = null, bs = 0;
     for (const t of this.tracks.values()) {
       if (T - t.last > 0.8) continue; const p = this.now(t), rx = p[0] - h[0], ry = p[1] - h[1], l = Math.hypot(rx, ry) || 1, toward = -(t.v[0] * rx + t.v[1] * ry) / l; let s = 0;
-      if (t.moving || T - t.stir < 1.2) s = 2 + clamp(toward, -1, 8) * 0.4 + 2 / (0.5 + l) + (t.person && t.v[2] < -0.7 ? 1.5 : 0) + 1.5 * t.stare + (T - t.aimed < 0.1 ? 2 : 0); else if (t.looks < 7 && T - t.first < 0.6) s = 1.2 + 1 / (1 + l);                       // new, moving, coming his way, about to hit him, somebody falling over
+      if (t.moving || T - t.stir < 1.2) s = 2 + clamp(toward, -1, 8) * 0.4 + 2 / (0.5 + l) + (t.person && t.v[2] < -0.7 ? 1.5 : 0) + 1.5 * t.stare + (T - t.aimed < 0.1 ? 2 : 0); else if (t.looks < 20 && T - t.first < 0.9) s = 1.2 + 1 / (1 + l);                       // new, moving, coming his way, about to hit him, somebody falling over
       if (t === was && s) s += 0.5; if (s > bs) { bs = s; best = t; }
     }
     for (const t of this.tracks.values()) t.stare = clamp(t.stare + (t === was && T - t.stir < 1.2 && t.o?.kind === 'ball' && !t.air && Math.hypot(t.v[0], t.v[1]) < 2.2 ? 0.5 : -0.7) * dt, 0, 1);                 // a ball rolling slowly by: the longer he watches, the harder it is to stop
@@ -170,7 +172,7 @@ export class Eyes {
       const [a, l, down] = this.at, b = f.yaw + a; to = [h[0] + l * Math.cos(b), h[1] + l * Math.sin(b), down ? f.gnd : h[2] + 0.1]; this.why = '';
     }
     const rx = to[0] - h[0] - 0.085 * R[0], ry = to[1] - h[1] - 0.085 * R[3], rz = to[2] - h[2] - 0.17, x = R[0] * rx + R[3] * ry + R[6] * rz, y = R[1] * rx + R[4] * ry + R[7] * rz, z = R[2] * rx + R[5] * ry + R[8] * rz; let yaw = Math.atan2(y, x), pitch = Math.atan2(z, Math.hypot(x, y));
-    const s = EYES.speed * dt, sick = Math.min(1, this.dizzy); this.turnHead = hard && (Math.abs(yaw) > 0.12 || Math.abs(pitch) > 0.15) ? { at: to, much: hard } : Math.abs(yaw) > 0.9 * EYES.turn[0] ? { at: to, much: 0.6 } : null;                                                     // the head comes after the eyes
+    const s = EYES.speed * dt, sick = Math.min(1, this.dizzy); this.turnHead = hard && (Math.abs(yaw) > 0.12 || Math.abs(pitch) > 0.15) ? { at: to, much: hard } : Math.abs(yaw) > 0.9 * EYES.turn[0] ? { at: to, much: 0.4 } : null;                                                     // the head comes after the eyes
     if (sick) { yaw += 0.6 * sick * Math.cos(EYES.spin * T); pitch += 0.4 * sick * Math.sin(EYES.spin * T); }                         // seeing stars
     this.gaze.yaw += clamp(clamp(yaw, -EYES.turn[0], EYES.turn[0]) - this.gaze.yaw, -s, s); this.gaze.pitch += clamp(clamp(pitch, -EYES.turn[1], EYES.turn[1]) - this.gaze.pitch, -s, s);
   }

@@ -162,6 +162,7 @@ The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`
 | `crowd` | 1.2 | gaps this much wider with more than two people |
 | `side`, `up`, `down`, `nose` | 95, 45, 68, 58 | how far he sees each way (degrees) |
 | `turn`, `speed` | 0.7 and 0.5, 11 | how far (rad) and how fast (rad/s) his eyes turn |
+| `budge` | 0.09 and 0.3 | a thing has moved once it is this far from its place (m, and per m of its size) |
 | `keep` | 4 | how long he remembers a loose thing he no longer sees (s) |
 | `flinch` | 0.03 to 0.16 | shuts his eyes this long before a hit, brave to scared (s) |
 | `twice` | 0.35 | chance of a double take at something odd |
