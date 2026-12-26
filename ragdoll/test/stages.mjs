@@ -34,8 +34,8 @@ const stages = {
     ok(4, 'planted foot stays planted (mean slip)', slip / k < 0.3, n2(slip / k) + ' m/s');
   },
   async 5() {
-    const s = await make({ start: open }), D = s.dummy; go(s, 0, 1.35); run(s, 3); const x0 = D.f.com[0], y0 = D.f.com[1], st = D.steps; let one = 0, two = 0, n = 0, knee = [9, -9], alt = 0, lastFoot = -1, count = 0, was = [...D.touching];
-    run(s, 10, () => { const c = D.touching[0] + D.touching[1]; one += c === 1; two += c === 2; n++; const k = D.V.qpos[s.A.qadr[6]]; knee = [Math.min(knee[0], k), Math.max(knee[1], k)]; for (let i = 0; i < 2; i++) if (D.touching[i] && !was[i]) { if (lastFoot !== i) alt++; count++; lastFoot = i; } was = [...D.touching]; });
+    const s = await make({ start: open }), D = s.dummy; go(s, 0, 1.35); run(s, 3); const x0 = D.f.com[0], y0 = D.f.com[1], st = D.steps; let one = 0, two = 0, n = 0, knee = [9, -9], alt = 0, lastFoot = -1, count = 0, up = [0, 0];
+    run(s, 10, () => { const c = D.touching[0] + D.touching[1]; one += c === 1; two += c === 2; n++; const k = D.V.qpos[s.A.qadr[6]]; knee = [Math.min(knee[0], k), Math.max(knee[1], k)]; for (let i = 0; i < 2; i++) if (!D.touching[i]) up[i] += 0.02; else { if (up[i] > 0.05) { if (lastFoot !== i) alt++; count++; lastFoot = i; } up[i] = 0; } });   // a toe flicker of a tick or two is not a step
     const v = (D.f.com[0] - x0) / 10; ok(5, 'walks at the asked speed (1.35 m/s)', Math.abs(v - 1.35) < 0.25 && !D.falls, n2(v) + ' m/s'); ok(5, 'left, right, left, right', alt / Math.max(count, 1) > 0.9, `${count} steps, ${Math.round((alt / count) * 100)}% alternate`);
     ok(5, 'lifts one foot at a time', one / n > 0.5, Math.round((one / n) * 100) + '% on one foot'); ok(5, 'knee works', knee[1] - knee[0] > 0.5, `${(knee[0] / deg) | 0} to ${(knee[1] / deg) | 0} deg`); ok(5, 'walks straight', Math.abs(D.f.com[1] - y0) < 1.2, n2(D.f.com[1] - y0) + ' m off line'); ok(5, 'outside forces on him', quiet(s) === 0, quiet(s) + ' N');
   },

@@ -164,7 +164,7 @@ static void newCommand(const Sim& S, Env& e) {
     e.cmd[0] = r.u() < 0.8 ? r.u(0.2, p[P_VXMAX]) : r.u(p[P_VXMIN], 0.3);
     if (r.u() < 0.35) e.cmd[1] = r.u(-1, 1) * p[P_VY];
     if (r.u() < 0.65) e.cmd[2] = r.u(-1, 1) * p[P_WZ] * (e.cmd[0] > 2 ? 0.6 : 1);
-    if (e.cmd[0] < 1.3 && r.u() < 0.2) { e.cmd[3] = -r.u() * p[P_CROUCH] * 0.75; e.cmd[4] = r.u() * p[P_BEND] * 0.4; }
+    if (e.cmd[0] < 1.3 && r.u() < 0.25) { e.cmd[3] = -r.u() * p[P_CROUCH] * 0.75; e.cmd[4] = r.u() * p[P_BEND] * 0.4; }
   }
   for (int s = 0; s < 2; s++) {
     e.armOv[s] = r.u() < p[P_ARM];
@@ -323,7 +323,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
     double hT = HNOM + e.cmd[3] - 0.05 * clampd(sp - 1.5, 0, 1.5) / 1.5, dh = f.h - hT;
     R[3] = 0.5 * exp(-dh * dh / 0.004) + 0.5 * fmax(0, 1 - fabs(dh) / 0.4);            // sharp near the mark, but warmer all the way in
     double lean = e.cmd[4] + 0.07 * clampd(e.cmd[0] - 1.0, 0, 2), ex = f.up[0] - sin(lean), ey = f.up[1], ez = f.up[2] - cos(lean);
-    double e2 = ex * ex + ey * ey + ez * ez; R[4] = 0.6 * exp(-e2 / 0.06) + 0.4 * exp(-sqrt(e2) / 0.4);
+    double e2 = ex * ex + ey * ey + ez * ez; R[4] = 0.5 * exp(-e2 / 0.06) + 0.5 * fmax(0, 1 - sqrt(e2) / 1.2);
     int nt = e.touch[0] + e.touch[1];
     if (moving) {                                        // one foot at a time, for a decent while
       double mode = 1e9, want = p[P_STRIDE] - 0.06 * clampd(sp - 1, 0, 2), longest = fmax(e.air[0], e.air[1]);
@@ -355,7 +355,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
     R[22] = f.v[2] * f.v[2] + 0.1 * (f.w[0] * f.w[0] + f.w[1] * f.w[1]);
     const double* H = d->xmat + 9 * L.bPelvis; R[24] = 1 - H[8];
     if (!moving) R[25] = qv2 * 0.05 + f.comv[0] * f.comv[0] + f.comv[1] * f.comv[1];
-    fall = f.up[2] < 0.25 || f.h < 0.36 + 0.3 * (1 + fmin(0, e.cmd[3] / 0.35)) || f.pup[2] < 0.15;
+    fall = f.up[2] < 0.25 || f.h < 0.4 || f.pup[2] < 0.15;    // same bar whatever the order: a crouch must survive being told to stand
   } else {
     // Getting up. No poses: paid for how high the head is, for being the right way up,
     // and, once standing, for standing still like a person.
