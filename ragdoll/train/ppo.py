@@ -42,7 +42,7 @@ def save(path, st):
     d = {'std': np.asarray(st['p']['ls']), 'on': np.stack([st['on'][0], st['on'][1]]), 'pn': np.stack([st['pn'][0], st['pn'][1]])}
     for k in ('pi', 'v'):
         for i, (W, b) in enumerate(st['p'][k]): d[f'{k}_W{i}'] = np.asarray(W); d[f'{k}_b{i}'] = np.asarray(b)
-    np.savez(path, **d)
+    np.savez(path + ".tmp.npz", **d); os.replace(path + ".tmp.npz", path)
 
 
 def load(path):
