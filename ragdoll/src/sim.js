@@ -36,7 +36,7 @@ export class Sim {
     this.joint = (n) => m.jnt_qposadr[id('mjOBJ_JOINT', n)]; this.dof = (n) => m.jnt_dofadr[id('mjOBJ_JOINT', n)]; this.plateQ = this.joint('plate');
     const brains = { walk: new Brain(files.walk), getup: new Brain(files.getup) };
     this.dummies = this.people.map((p, i) => new Dummy({ mj, m, d: this.d, V: this.V, ground: this.ground, brains, level: L }, anatomy(mj, m, tags[i]), tags[i], p));
-    this.dummy = this.dummies[0]; this.A = this.dummy.A; this.decks = (L.movers || []).filter((o) => o.deck);
+    for (const D of this.dummies) D.others = this.dummies.filter((q) => q !== D); this.dummy = this.dummies[0]; this.A = this.dummy.A; this.decks = (L.movers || []).filter((o) => o.deck);
     this.ground.extra = (x, y, eyes) => Math.max(this.looseTop(x, y, eyes), this.deckTop(x, y));
     this.shots = L.loose.filter((o) => o.shot); this.sweep = opts.sweep ?? 0.9; this.reset();
   }
