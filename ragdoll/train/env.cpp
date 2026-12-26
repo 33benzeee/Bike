@@ -65,7 +65,7 @@ struct Env {
   double air[2], con[2]; bool touch[2]; double fz[2];
   double vf[3];                  // smoothed vx, vy, wz (heading frame)
   double push[3]; int pushBody, pushLeft, pushIn;
-  bool armOv[2]; double armT[8], armG[8], load[2][3];
+  bool armOv[2]; double armT[8], armG[8], load[2][3], drag;
   int t, cmdIn, lastLand; double qdPrev[NA]; double upTime; bool pupil; int low;    // pupil: this one is in the crouching class
 };
 
@@ -155,7 +155,7 @@ static void observe(const Level& L, const Env& e, const Feel& f, float* o, float
 }
 
 // Curriculum parameters, set from Python
-enum { P_VXMAX, P_VXMIN, P_VY, P_WZ, P_PUSH, P_CROUCH, P_BEND, P_ARM, P_LOAD, P_STAND, P_TERRAIN, P_EPLEN, P_NOISE, P_STRIDE, P_FALLH, P_STRONG, P_ACC, P_SPARE, P_LADDER };
+enum { P_VXMAX, P_VXMIN, P_VY, P_WZ, P_PUSH, P_CROUCH, P_BEND, P_ARM, P_LOAD, P_STAND, P_TERRAIN, P_EPLEN, P_NOISE, P_STRIDE, P_FALLH, P_STRONG, P_ACC, P_SPARE, P_LADDER, P_DRAG };
 
 static void newCommand(const Sim& S, Env& e) {
   Rng& r = e.r; const float* p = S.p;
@@ -181,7 +181,9 @@ static void newCommand(const Sim& S, Env& e) {
     e.load[s][0] = r.n() * 0.1 * L; e.load[s][1] = r.n() * 0.1 * L; e.load[s][2] = e.armOv[s] ? -L : 0;
     if (!e.armOv[s]) e.load[s][0] = e.load[s][1] = 0;
   }
-  if (e.armOv[0] && r.u() < 0.7) { e.armOv[1] = true; for (int i = 0; i < 3; i++) e.load[1][i] = e.load[0][i]; }  // both hands on one thing
+  e.drag = 0;
+  if (e.cmd[0] > 0.2 && r.u() < 0.15 && p[P_DRAG] > 0) { e.armOv[0] = e.armOv[1] = true; e.drag = r.u() * p[P_DRAG]; mju_zero(e.load[0], 3); mju_zero(e.load[1], 3); }   // pushing something that pushes back
+  else if (e.armOv[0] && r.u() < 0.7) { e.armOv[1] = true; for (int i = 0; i < 3; i++) e.load[1][i] = e.load[0][i]; }  // both hands on one thing
 }
 
 static void ladderStart(Sim& S, Env& e, double gz, double yaw) {
@@ -271,7 +273,7 @@ static void place(Sim& S, Env& e) {
   for (int i = 0; i < 8; i++) e.armT[i] = e.armG[i] = L.neutral[15 + i];
   for (int k = 0; k < 2; k++) { e.air[k] = e.con[k] = 0; e.touch[k] = true; e.fz[k] = 0.5 * L.weight; }
   e.vf[0] = e.vf[1] = e.vf[2] = 0; e.pushLeft = 0; e.pushIn = (int)r.u(50, 300); e.t = 0; e.upTime = 0; e.lastLand = -1;
-  e.armOv[0] = e.armOv[1] = false; memset(e.load, 0, sizeof e.load);
+  e.armOv[0] = e.armOv[1] = false; memset(e.load, 0, sizeof e.load); e.drag = 0;
   newCommand(S, e);
   if (S.mode == 0 && (e.cmd[3] < -0.04 || e.cmd[4] > 0.1) && r.u() < (e.pupil ? 0.85 : 0.6)) {
     e.low = 1;
@@ -313,7 +315,10 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
   }
   mju_zero(d->xfrc_applied, 6 * m->nbody);
   if (e.pushLeft > 0) { e.pushLeft--; mju_copy3(d->xfrc_applied + 6 * e.pushBody, e.push); }
-  for (int s = 0; s < 2; s++) if (e.armOv[s]) mju_addTo3(d->xfrc_applied + 6 * L.bHand[s], e.load[s]);
+  for (int s = 0; s < 2; s++) if (e.armOv[s]) {
+    mju_addTo3(d->xfrc_applied + 6 * L.bHand[s], e.load[s]);
+    if (e.drag > 0) { const double* H = d->xmat + 9 * L.bPelvis; double k = -0.5 * e.drag * tanh(e.vf[0] / 0.2) / fmax(0.3, hypot(H[0], H[3])); d->xfrc_applied[6 * L.bHand[s]] += k * H[0]; d->xfrc_applied[6 * L.bHand[s] + 1] += k * H[3]; }
+  }
 
   double tq2 = 0, pw = 0, fpk[2] = {0, 0}; bool bodyHit = false;
   for (int k = 0; k < SUB; k++) {
@@ -500,14 +505,14 @@ void env_step(Sim* S, const float* a, float* obs, float* priv, float* rew, uint8
 }
 void env_stats(Sim* S, double* o) { memcpy(o, S->stat, sizeof S->stat); memset(S->stat, 0, sizeof S->stat); }
 // for tests and for watching
-void env_cmd(Sim* S, int i, const double* c, int hold) { Env& e = S->e[i]; memcpy(e.cmd, c, sizeof e.cmd); e.cmdIn = hold; e.armOv[0] = e.armOv[1] = false; memset(e.load, 0, sizeof e.load); }
+void env_cmd(Sim* S, int i, const double* c, int hold) { Env& e = S->e[i]; memcpy(e.cmd, c, sizeof e.cmd); e.cmdIn = hold; e.armOv[0] = e.armOv[1] = false; memset(e.load, 0, sizeof e.load); e.drag = 0; }
 void env_ladder(Sim* S, double* o) { std::lock_guard<std::mutex> g(S->lm); for (int i = 0; i < 2 * RUNGS; i++) o[i] = S->ladder[i].ok; }   // how often he makes it, rung by rung
 int env_rung(Sim* S, int i) { return S->e[i].rung; }
 int env_nq(Sim* S) { return S->lv[0].m->nq; }
 void env_qpos(Sim* S, int i, double* q) { mju_copy(q, S->e[i].d->qpos, S->lv[0].m->nq); }
 void env_pose(Sim* S, int i, const double* q, const double* v, const double* x, const double* y, float* obs) {
   Env& e = S->e[i]; Level& L = S->lv[e.lv]; place(*S, e); mju_copy(e.d->qpos, q, L.m->nq); mju_copy(e.d->qvel, v, L.m->nv);
-  memcpy(e.cmd, x, 5 * sizeof(double)); for (int k = 0; k < NA; k++) e.act[k] = y[k]; e.fz[0] = y[NA]; e.fz[1] = y[NA + 1]; e.armOv[0] = e.armOv[1] = false; memset(e.load, 0, sizeof e.load);
+  memcpy(e.cmd, x, 5 * sizeof(double)); for (int k = 0; k < NA; k++) e.act[k] = y[k]; e.fz[0] = y[NA]; e.fz[1] = y[NA + 1]; e.armOv[0] = e.armOv[1] = false; memset(e.load, 0, sizeof e.load); e.drag = 0;
   mj_kinematics(L.m, e.d); mj_comPos(L.m, e.d); mj_comVel(L.m, e.d); mj_subtreeVel(L.m, e.d); Feel f; feel(L, e, f);
   std::vector<float> pr(NOBS + NPRIV); observe(L, e, f, obs, pr.data(), nullptr);
 }

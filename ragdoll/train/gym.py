@@ -19,7 +19,7 @@ SCALE_UP = by_name({'waist_yaw': .35, 'waist_roll': .3, 'waist_pitch': .6, 'hip_
                     'knee': 1.0, 'ankle_pitch': .5, 'ankle_roll': .3, 'shoulder_pitch': 1.2, 'shoulder_roll': .9,
                     'shoulder_yaw': .7, 'elbow': 1.0}, .5)
 
-P = {k: i for i, k in enumerate('VXMAX VXMIN VY WZ PUSH CROUCH BEND ARM LOAD STAND TERRAIN EPLEN NOISE STRIDE FALLH STRONG ACC SPARE LADDER'.split())}
+P = {k: i for i, k in enumerate('VXMAX VXMIN VY WZ PUSH CROUCH BEND ARM LOAD STAND TERRAIN EPLEN NOISE STRIDE FALLH STRONG ACC SPARE LADDER DRAG'.split())}
 W0 = {k: i for i, k in enumerate(
     'track_lin track_yaw alive height torso stride both_feet slide clearance gap toes act_rate act_jerk torque acc limits '
     'hip_dev arm_dev waist_dev power impact angmom bounce fall pelvis_up stand_still joint_speed headway step_time limp'.split())}
