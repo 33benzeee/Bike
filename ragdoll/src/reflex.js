@@ -23,7 +23,10 @@ export const REFLEX = {
   after: 0.3,           // how long he stays covered once it should have hit (s)
   drama: 1,             // how much of a scene he makes of everything (0 none). Fear and reaction size do the rest
   beat: 0.45,           // how often it takes a moment to sink in, and then all at once
-  windmill: 0.6,        // how much of the arm swinging turns into windmilling when he really is losing it
+  windmill: 1,          // when he really is losing it his arms go round in circles: how big they are (0 never)
+  whirlFrom: 0.72, whirlFor: 0.8, whirling: 9.5, // the wobble that sets that off (less for a nervous man), for about how long at least (s), and how fast they go round (rad/s)
+  tight: 1.35, heed: 0.3, // meanwhile: how hard his trunk holds still, and how much of the whirling his balance is told about
+  drop: 1.2,            // how easily a fright makes him drop what he is carrying. A hard man never does
   start: 1, startFor: 0.15, // the start he gives first: how big, and for how long (s): chin in, shoulders up, elbows in, knees soft
   least: 0.4,           // how much of a guard he puts up even for something he shrugs off or that will miss (0 none, 1 a full one)
   turnAway: 0.35, whirl: 1.8, // how often he turns his back on it instead of facing it, and how fast he turns (rad/s)
@@ -41,14 +44,14 @@ export const REFLEX = {
 
 export class Reflex {
   constructor(A, who, limbs, motors, events) {
-    Object.assign(this, { A, who, limbs, motors, events }); motors.layer('wary', { rise: 3, fall: 1.6, speed: 6 }); motors.layer('gag', { rise: 9, fall: 4, speed: 13 }); motors.layer('flail', { rise: 9, fall: 3, speed: 14 }); motors.layer('guard', { rise: 11, fall: 3.5, speed: 17 }); motors.layer('sore', { rise: 6, fall: 2.5, speed: 9 }); motors.layer('flinch', { rise: 20, fall: 5, speed: 22 }); motors.layer('head', { rise: 14, fall: 6, speed: 9 }); motors.layer('twist', { rise: 9, fall: 3, speed: 7 }); motors.layer('hide', { rise: 8, fall: 3, speed: 14 });
+    Object.assign(this, { A, who, limbs, motors, events }); motors.layer('wary', { rise: 3, fall: 1.6, speed: 6 }); motors.layer('gag', { rise: 9, fall: 4, speed: 13 }); motors.layer('flail', { rise: 9, fall: 3, speed: 14 }); motors.layer('whirl', { rise: 12, fall: 4, speed: 24 }); motors.layer('guard', { rise: 11, fall: 3.5, speed: 17 }); motors.layer('sore', { rise: 6, fall: 2.5, speed: 9 }); motors.layer('flinch', { rise: 20, fall: 5, speed: 22 }); motors.layer('head', { rise: 14, fall: 6, speed: 9 }); motors.layer('twist', { rise: 9, fall: 3, speed: 7 }); motors.layer('hide', { rise: 8, fall: 3, speed: 14 });
     this.feelings = new Feelings(A, who, REFLEX); this.antics = new Antics(A, who, limbs, motors, this.feelings); this.reset();
   }
-  reset() { this.plans = new Map(); this.sore = null; this.startle = 0; this.away = 0; this.limp = 0; this.dazed = 0; this.give = {}; this.doing = ''; this.urge = { vx: 0, vy: 0, wz: 0, crouch: 0, bend: 0, hurry: 1, brake: 0 }; this.handsUp = false; this.tense = 1; this.jump = { k: 0 }; this.reel = null; this.gaze = null; this.hiding = 0; this.hidden = 0; this.wasUp = true; this.sinks = null; this.phase = 0; this.wind = 0; this.feelings.reset(); this.antics.reset(); }
+  reset() { this.plans = new Map(); this.sore = null; this.startle = 0; this.away = 0; this.limp = 0; this.dazed = 0; this.give = {}; this.doing = ''; this.urge = { vx: 0, vy: 0, wz: 0, crouch: 0, bend: 0, hurry: 1, brake: 0 }; this.handsUp = false; this.tense = 1; this.jump = { k: 0 }; this.reel = null; this.gaze = null; this.hiding = 0; this.hidden = 0; this.wasUp = true; this.sinks = null; this.phase = 0; this.wind = 0; this.spin = 1; this.jolt = 0; this.drops = null; this.feelings.reset(); this.antics.reset(); }
 
   /** give a start: chin in, shoulders up, elbows in. Never twice the same */
   scare(k, away = 0, throws = false) {
-    k = clamp(k * REFLEX.start, 0, 1.2); if (k < 0.08 || (this.startle > 0 && k < this.jump.k)) return; const w = this.who;
+    k = clamp(k * REFLEX.start, 0, 1.2); if (k < 0.08 || (this.startle > 0 && k < this.jump.k)) return; const w = this.who; this.jolt = Math.max(this.jolt, k);
     const F = this.feelings, up = throws || Math.random() < 0.3 * F.drama * k; this.startle = REFLEX.startFor * (0.75 + 0.6 * k) + 0.12 * w.fear + (up ? 0.12 : 0); this.away = away || (Math.random() < 0.5 ? 1 : -1); this.jump = { k, up, arms: [0, 1].map(() => (up ? [rnd(-2.7, -2.1), rnd(0.3, 0.9), rnd(-0.3, 0.3), rnd(-0.9, -0.3)] : [rnd(-0.75, -0.25), rnd(0.15, 0.5), rnd(-0.2, 0.3), rnd(-1.9, -1.2)])), one: Math.random() < 0.25 ? (Math.random() < 0.5 ? 0 : 1) : -1, chin: rnd(0.25, 0.5), side: rnd(0.2, 0.6), twist: rnd(-0.2, 0.2) };
   }
 
@@ -61,7 +64,7 @@ export class Reflex {
       p.missing = true; p.arms = 'one'; p.guard = less * (t.part === 'legs' ? 0.5 : 1); p.twist = -mine * 0.15 * size; if (fear + 0.3 * gauss() < 0.35) return p;
       p.name = 'leans away'; p.lean = t.side * 0.35 * size; p.guard = Math.max(p.guard, t.part === 'head' ? 0.75 : 0.5 * fear); p.duck = t.part === 'head' ? 0.2 * size : 0; if (steady) p.vy = -mine * 0.35 * size * (0.4 + fear); return p;
     }
-    if (t.mass > 300 && t.eta > 0.8) { p.late = 0.85 - 0.6 * w.delay + 0.1 * r(); p.wait = Math.max(p.wait, t.eta - p.late); }        // too big to be true: it takes him until far too late
+    if (t.mass > 300 && t.eta > 0.8) { p.wait = Math.max(p.wait, t.eta - (1.75 - 0.6 * w.delay + 0.2 * r())); p.dither = { t: 0, way: r() < 0.5 ? 1 : -1 }; }        // too big to be true: it takes him until too late, and then he can't make up his mind
     if (care < 0.18) { p.name = 'shrugs it off'; p.tense = REFLEX.tense * w.brace; p.arms = 'one'; p.guard = less; p.twist = (front ? -mine : Math.sign(t.from)) * 0.25 * size; return p; }
     p.tense = REFLEX.tense * w.brace;
     if (F.drama < 0.55 && t.shove < 0.9 && !t.drop && r() < 0.75) { p.name = 'lets it come'; p.arms = 'one'; p.guard = less; p.away = false; return p; }      // a hard man barely lifts a hand
@@ -76,6 +79,7 @@ export class Reflex {
     }
     if (front && steady && t.mass < 2.6 && r() < 0.9 * (F.drama - 0.75)) { p.name = 'cowers'; p.arms = 'wrap'; p.guard = 1; p.duck = 1.1 * size; p.fold = 0.9; p.away = true; p.lean = 0; p.vy = 0; p.end += 0.3; }      // the smaller the ball, the bigger the fuss
     if (steady && !back && t.shove > 0.5 && time > 0.3 && r() < 0.5 * F.drama) { p.freeze = Math.min(0.12 + 0.22 * r(), time * 0.45); p.scramble = true; }      // stands there with his arms out, and only then runs for it
+    if (p.dither) { p.freeze = Math.min(rnd(0.45, 0.65), (t.eta - p.wait) * 0.45); p.scramble = true; p.turn = 0; }
     if (!steady) p.guard *= 0.75;                                   // he needs his arms to stay up
     if (!p.lean && steady && time > 0.4 && t.part !== 'legs' && t.shove > 0.12) {                     // give ground, along the way it is going
       const v = REFLEX.backOff * size * clamp(0.35 + t.shove, 0, 1.2) * (0.5 + fear); p.vx = -Math.cos(t.from) * v; p.vy = -Math.sin(t.from) * v * 0.8;
@@ -133,18 +137,19 @@ export class Reflex {
     if (c.up && c.wobble < 0.6) u.brake = clamp(0.6 * start + (main && main.t.eta < 0.6 && !main.missing ? 0.25 * main.care : 0), 0, 0.6);
     if (main && c.up) {
       const t = main.t, stuck = main.for < main.wait + (main.freeze || 0), soon = t.eta < 0.9, after = main.for > main.end - REFLEX.after - 0.1; this.doing = stuck ? 'freezes' : main.scramble ? 'scrambles' : main.name; this.tense = 1 + (main.tense - 1) * (soon ? 1 : 0.4);
-      const go = stuck ? 0 : after ? 0.3 : main.scramble ? 1.5 : 1; u.vx += main.vx * go; u.vy += main.vy * go; u.hurry = 2.2; if (main.turn && !after && !stuck) u.wz += main.turn; if (main.scramble && !stuck && t.eta > 0.3) this.wind = 0.15;
-      if (stuck) { u.brake = 0.6; if (!c.busy) for (let s = 0; s < 2; s++) if (free(s)) { const C = P(A.chest), q = this.limbs.point(V, s, [C[0] + 0.2 * f.c - 0.45 * f.s * S1[s], C[1] + 0.2 * f.s + 0.45 * f.c * S1[s], C[2] + 0.06 + 0.1 * main.near]); for (let i = 0; i < 4; i++) this.motors.ask('guard', 15 + 4 * s + i, q[i], 0.9); } }
+      const go = stuck ? 0 : after ? 0.3 : main.scramble ? 1.5 : 1; u.vx += main.vx * go; u.vy += main.vy * go; u.hurry = 2.2; if (main.turn && !after && !stuck) u.wz += main.turn; if (main.scramble && !stuck && t.eta > (main.dither ? 0.3 : 0.5)) this.whirl(0.1);
+      const d = main.dither; if (d && !stuck && t.eta > 0.05) { if ((d.t -= dt) <= 0) { d.t = rnd(0.28, 0.5); d.way *= -1; } u.vx = 1.5 * d.way * F.size; u.vy = 0; u.hurry = 3; }      // forwards? no, back! no, forwards!
+      if (stuck) { u.brake = main.dither ? 0.95 : 0.6; if (main.dither) { this.motors.ask('twist', 0, clamp(t.from, -0.5, 0.5), 0.8); u.crouch = Math.max(u.crouch, 0.09); } if (!c.busy) for (let s = 0; s < 2; s++) if (free(s)) { const C = P(A.chest), big = main.dither ? 1 : 0, x = 0.2 - 0.1 * big, y = (0.45 + 0.07 * big) * S1[s], q = this.limbs.point(V, s, [C[0] + x * f.c - y * f.s, C[1] + x * f.s + y * f.c, C[2] + 0.06 + 0.1 * main.near + 0.36 * big]); for (let i = 0; i < 4; i++) this.motors.ask('guard', 15 + 4 * s + i, q[i], 0.9); } }
       else if (soon) { u.crouch = Math.max(u.crouch, REFLEX.duck * main.duck, 0.06 * main.care); u.bend = Math.max(u.bend, REFLEX.bend * main.duck * (main.fold ?? 1)); }
       if (main.twist && soon && !stuck) this.motors.ask('twist', 0, main.twist, 0.7);
       if (main.lean && soon && !stuck) this.motors.ask('twist', 1, main.lean, 0.85);
-      if (main.guard && !stuck && t.eta < 0.85 + 0.2 * F.fear && !c.busy && !(this.wind > 0)) this.cover(V, f, t, main, P, free);
+      if (main.guard && !stuck && t.eta < 0.85 + 0.2 * F.fear && !c.busy && !(this.wind > 0 && t.eta > (main.dither ? 0.3 : 0.5))) this.cover(V, f, t, main, P, free);
       const o = t.p; if (main.away && t.eta < 0.16) { const y = f.yaw + t.from + (Math.sign(main.twist || main.turn) || S1[main.lead]) * 1.5; see = { at: [H[0] + Math.cos(y), H[1] + Math.sin(y), H[2] - 0.45], why: 'away from it', for: 0.2 }; } else see = { at: o, why: 'what is coming', for: t.eta };      // eyes on it, and shut at the last moment
     }
     // a start: head down and away, shoulders up, elbows in, knees soft
     if (start > 0.02 && c.up) {
       const J = this.jump; this.doing ||= 'flinches'; if (!main) { see = null; look = [J.side * this.away * start, J.chin * start]; } else if (start > 0.35 && main.for < 0.2) { see = null; look = [0.5 * J.side * this.away * start, J.chin * start]; }
-      if (!c.busy) for (let s = 0; s < 2; s++) if (free(s) && !(c.wobble > 0.6)) for (let i = 0; i < 4; i++) this.motors.ask('flinch', 15 + 4 * s + i, J.arms[s][i], Math.min(0.9, (J.one === 1 - s ? 0.4 : 0.8) * start * (main && main.t.eta < 0.25 ? 0.4 : 1)));
+      if (!c.busy) for (let s = 0; s < 2; s++) if (free(s) && !(c.wobble > 0.6 || this.wind > 0)) for (let i = 0; i < 4; i++) this.motors.ask('flinch', 15 + 4 * s + i, J.arms[s][i], Math.min(0.9, (J.one === 1 - s ? 0.4 : 0.8) * start * (main && main.t.eta < 0.25 ? 0.4 : 1)));
       if (!main?.twist) this.motors.ask('twist', 0, J.twist * start, 0.6); u.crouch = Math.max(u.crouch, 0.07 * start); u.bend = Math.max(u.bend, 0.22 * start); u.hurry = Math.max(u.hurry, 2.2);
     }
     // the blow goes through him: shoulders spin or fold with it a beat later, and he goes a step or two its way
@@ -154,10 +159,11 @@ export class Reflex {
         u.bend = Math.max(u.bend, k * (z.region === 'belly' ? 0.55 : z.x > 0 ? 0.25 : 0.12)); u.vx += REFLEX.stagger * z.x * k; u.vy += REFLEX.stagger * z.y * k; u.hurry = Math.max(u.hurry, 2); this.doing ||= 'staggers';
       }
     }
-    this.wind = Math.max(0, this.wind - dt); this.phase += dt * (8.5 + 1.5 * F.fear); if (c.up && !c.busy) this.flail(c.off, f, Math.max(c.wobble, 0.85 * c.slip), c.air);
-    const gag = c.up ? this.antics.update(c, u, !main && !this.sore && !(start > 0.4 && this.antics.now?.name !== 'double' && this.antics.now?.rank !== 3)) : (this.antics.now = null);
+    this.wind = Math.max(0, this.wind - dt); this.phase += this.spin * dt * REFLEX.whirling * (0.9 + 0.25 * F.fear); const losing = Math.max(c.wobble, 0.85 * c.slip);
+    if (c.up && !c.busy) { if (c.wobble + 0.35 * c.slip > REFLEX.whirlFrom + 0.17 * (0.85 - F.drama) || c.air > 0.12) this.whirl(REFLEX.whirlFor * rnd(0.8, 1.3) * clamp(0.5 + 0.6 * F.drama, 0.6, 1.4), c.off[0] + 0.3 * f.up[0]); this.flail(c.off, f, losing, c.air); if (this.wind > 0) { this.windmill(V, free); this.tense = Math.max(this.tense, REFLEX.tight); } }
+    const gag = c.up ? this.antics.update(c, u, !main && !(this.wind > 0) && !this.sore && !(start > 0.4 && this.antics.now?.name !== 'double' && this.antics.now?.rank !== 3)) : (this.antics.now = null);
     // it hurts there
-    const q = this.sore; if (q) { if (q.wait > 0) q.wait -= dt; else if ((q.left -= dt) <= 0) this.sore = null; else if (c.up && !main) { this.nurse(V, f, q, u, c.busy, free); if (q.look && q.region !== 'head' && !(start > 0.1)) see = { at: P(A.partIds[A.parts.indexOf(q.part)]), why: 'where it hurts', for: q.left }; } }
+    const q = this.sore; if (q) { if (q.wait > 0) q.wait -= dt; else if ((q.left -= dt) <= 0) this.sore = null; else if (c.up && !main) { this.nurse(V, f, q, u, c.busy || this.wind > 0 || c.slip > 0.4, free); if (q.look && q.region !== 'head' && !(start > 0.1)) see = { at: P(A.partIds[A.parts.indexOf(q.part)]), why: 'where it hurts', for: q.left }; } }
     // curious, or on edge
     if (gag) { this.doing = gag.doing; see = { at: gag.see, why: gag.doing, for: 0.2 }; }
     const g = F.gaze(V); if (!see && g && !(start > 0.3 && c.up)) see = g; u.wz += c.up && !main && c.wobble < 0.35 && gag?.doing !== 'hops about on one leg' ? F.turn(f, g, c.still && !this.sore) : 0;
@@ -169,9 +175,11 @@ export class Reflex {
       for (const t of threats) if (t.know?.seen > 0 && t.eta < 0.8 && t.miss < t.size + 0.5) this.hiding = Math.max(this.hiding, t.eta + 0.3); if (scare) this.hiding = Math.max(this.hiding, 0.6 * scare.k * F.size);
       if (this.hiding > 0 && c.down && f.h < 0.55 && this.hidden < REFLEX.hideFor) { this.hidden += dt; this.shelter(V, f, H); this.doing = 'covers his head'; see = null; look = [0, 0.5]; }
     }
+    // a fright, with his arms full
+    if (this.jolt) { if (c.held && c.up && !this.drops && Math.random() < clamp(REFLEX.drop * (F.drama - 0.55) * this.jolt, 0, 0.85)) { this.drops = { o: c.held, wait: rnd(0, 0.1) }; F.look({ o: c.held }, 'what he dropped', rnd(1.7, 2.4) * REFLEX.curious, { wait: rnd(0.45, 0.7), rank: 3.5 }); this.antics.play(draw({ ohno: 1, ask: 0.5, double: 0.3 }), { o: c.held, wait: rnd(1.3, 1.8), rank: 2 }); } this.jolt = 0; }
     // neck, and where his eyes want to go
     this.gaze = see; if (see && (c.up || c.down)) look = this.limbs.look(V, f, see.at);
-    if (look && (c.up || this.hiding > 0)) { this.motors.ask('head', NECK[0], look[0]); this.motors.ask('head', NECK[1], look[1]); }
+    this.motors.layers.head.speed = this.antics.whip ? 24 : 9; if (look && (c.up || this.hiding > 0)) { this.motors.ask('head', NECK[0], look[0]); this.motors.ask('head', NECK[1], look[1]); }
     for (const k in this.give) if ((this.give[k] -= dt * 1.6) <= 0) delete this.give[k];
     return u;
   }
@@ -190,9 +198,21 @@ export class Reflex {
 
   /** losing it, or nothing underfoot: arms out, swinging the way he tips, which takes some of the turn out of his body. Rock him and they swing with it. */
   flail(off, f, wobble, air) {
-    const a = REFLEX.flail * Math.max(clamp((wobble - REFLEX.flailFrom) / 0.35, 0, 1), air > 0.12 || this.wind > 0 ? 1 : 0); if (a < 0.05) return; const k = this.who.size, W = REFLEX.windmill * clamp(this.feelings.drama, 0.2, 1.4) * Math.max(clamp((wobble - 0.6) / 0.3, 0, 1), this.wind > 0 ? 1 : 0, air > 0.12 ? 0.8 : 0);
+    const a = REFLEX.flail * Math.max(clamp((wobble - REFLEX.flailFrom) / 0.35, 0, 1), air > 0.12 ? 1 : 0); if (a < 0.05) return; const k = this.who.size;
     const ahead = clamp(3.2 * off[0] + 0.5 * f.up[0] + 0.22 * f.w[1], -1, 1) * k, left = clamp(3.2 * off[1] + 0.5 * f.up[1] - 0.22 * f.w[0], -1, 1) * k; this.doing ||= air > 0.12 ? 'is in the air' : '';
-    for (let s = 0; s < 2; s++) { const q = [-0.7 + 1.5 * ahead - (air > 0.12 ? 0.5 : 0), 0.75 - 0.75 * S1[s] * left + (air > 0.12 ? 0.35 : 0), 0, -0.55], m = this.phase + (s ? 2.6 : 0); q[0] += (-1.1 + 1.5 * Math.sin(m) - q[0]) * Math.min(0.9, W); q[1] += (0.95 + 0.45 * Math.cos(m) - q[1]) * Math.min(0.9, W); for (let i = 0; i < 4; i++) this.motors.ask('flail', 15 + 4 * s + i, q[i], 0.85 * Math.min(1, a)); }
+    for (let s = 0; s < 2; s++) { const q = [-0.7 + 1.5 * ahead - (air > 0.12 ? 0.5 : 0), 0.75 - 0.75 * S1[s] * left + (air > 0.12 ? 0.35 : 0), 0, -0.55]; for (let i = 0; i < 4; i++) this.motors.ask('flail', 15 + 4 * s + i, q[i], 0.85 * Math.min(1, a)); }
+  }
+
+  /** set his arms going round, for at least this long. Which way depends on which way he is tipping */
+  whirl(secs, ahead = 0) { if (!REFLEX.windmill) return; if (!(this.wind > 0)) { this.spin = ahead < 0 ? -1 : 1; this.lag = rnd(2.2, 3.9); } this.wind = Math.max(this.wind, secs); }
+
+  /** round and round: each palm after a point that runs in a circle beside his shoulder */
+  windmill(V, free) {
+    const A = this.A, X = V.xpos, R = V.xmat, C = 9 * A.chest, k = REFLEX.windmill * clamp(0.55 + 0.5 * this.feelings.drama, 0.5, 1.1), r = 0.36 * k; this.doing ||= 'windmills';
+    for (let s = 0; s < 2; s++) {
+      if (!free(s)) continue; const b = 3 * A.shoulders[s], m = this.phase + (s ? this.lag : 0), x = 0.2 + r * Math.cos(m), y = S1[s] * (0.3 + 0.06 * Math.sin(m)), z = 0.04 + r * Math.sin(m);
+      const q = this.limbs.point(V, s, [0, 1, 2].map((i) => X[b + i] + R[C + 3 * i] * x + R[C + 3 * i + 1] * y + R[C + 3 * i + 2] * z), { stiff: 0 }); for (let i = 0; i < 4; i++) this.motors.ask('whirl', 15 + 4 * s + i, q[i], 0.95);
+    }
   }
 
   /** arms between him and it, one way or another: worked out from where it will hit, and only as well as he aims */
