@@ -88,7 +88,8 @@ export class Dummy {
         const e = wrap(want.dir - f.yaw), top = want.speed > 1.8 ? 1.3 : 1.6;
         wz = clamp(3.2 * e, -top, top);
         vx = want.speed * Math.max(0, Math.cos(e)); if (Math.abs(e) > 1.2) vx = Math.min(vx, 0.35);
-      } else if (want.face != null) { const e = wrap(want.face - f.yaw); if (Math.abs(e) > 0.35) wz = clamp(2 * e, -1.2, 1.2); }
+      } else if (this.stepUp) { vx = this.stepUp[0]; wz = this.stepUp[1]; }           // walk up to the thing he is asked to grab
+      else if (want.face != null) { const e = wrap(want.face - f.yaw); if (Math.abs(e) > 0.35) wz = clamp(2 * e, -1.2, 1.2); }
       const heavy = this.arms.some((a) => a.grip) ? 0.75 : 1;
       const acc = vx > c[0] ? 2.6 * dt : 5 * dt;
       c[0] += clamp(vx * heavy - c[0], -acc, acc); c[1] += clamp(vy - c[1], -acc, acc); c[2] += clamp(wz - c[2], -8 * dt, 8 * dt);
@@ -96,7 +97,7 @@ export class Dummy {
       if (Math.abs(c[2]) < 0.02) c[2] = 0;
       const slow = clamp(1.6 - c[0], 0, 1);
       c[3] += clamp(-Math.max(want.crouch * 0.34, this.stoop || 0) * slow - c[3], -1.1 * dt, 0.9 * dt);
-      c[4] += clamp(Math.max(want.bend, (this.stoop || 0) * 2.3) * slow - c[4], -1.8 * dt, 1.8 * dt);
+      c[4] += clamp(Math.max(want.bend, (this.stoop || 0) * 2.35) * slow - c[4], -1.8 * dt, 1.8 * dt);
     } else c.fill(0);
 
     this.reach(dt);
@@ -162,57 +163,70 @@ export class Dummy {
   release() {
     const E = this.V.eq_active;
     for (let s = 0; s < 2; s++) { const a = this.arms[s]; if (a.grip) { E[a.eq] = 0; a.grip = null; } a.on = false; }
-    this.target = null; this.stoop = 0; this.tossing = 0;
+    this.target = null; this.stoop = 0; this.tossing = 0; this.stepUp = null; this.close = false;
   }
 
   reach(dt) {
     const { V, A, f, want } = this;
-    if (this.state !== 'up' || (!want.grab && !want.toss && !this.tossing)) { if (this.arms[0].on || this.arms[1].on) this.release(); this.stoop = 0; return; }
+    if (this.state !== 'up' || (!want.grab && !want.toss && !this.tossing)) { if (this.arms[0].on || this.arms[1].on) this.release(); this.stoop = 0; this.stepUp = null; this.close = false; return; }
     if (!this.target && !this.held()) this.target = this.pick();
     const o = this.held() || this.target, F = [f.c, f.s, 0], L = [-f.s, f.c, 0], C = 3 * A.chest, chest = V.xpos.subarray(C, C + 3);
-    if (want.toss && this.held() && !this.tossing) this.tossing = 0.3;
-    if (this.tossing) { this.tossing -= dt; if (this.tossing <= 0) { this.events.push({ type: 'toss' }); this.release(); this.tossing = 0; return; } }
+    if (want.toss && this.held() && !this.tossing) { this.tossing = 0.5; this.tossV = 0; }
+    this.rested = Math.max(0, (this.rested || 0) - dt);
+    if (this.tossing) {                                          // heave, and let go once it is no longer speeding up
+      this.tossing -= dt; const B = 6 * this.held().id, w = V.cvel, v = f.c * w[B + 3] + f.s * w[B + 4] + 0.5 * w[B + 5];
+      if (this.tossing <= 0 || (this.tossing < 0.4 && v < this.tossV - 0.05)) { this.events.push({ type: 'toss' }); this.release(); this.rested = 0.8; return; }
+      this.tossV = v;
+    }
 
-    let mid, half, low = 0;
-    if (this.held()) {                                         // hold it against the front of the body
-      const dep = this.extent(o, F), up = this.tossing ? 0.42 : 0.02, out = this.tossing ? 0.62 : 0.17 + dep;
+    let mid, half, squeeze = false, low = 0; this.stepUp = null;
+    const grips = !!this.arms[0].grip + !!this.arms[1].grip; this.oneHand = grips === 1 ? (this.oneHand || 0) + dt : 0;
+    if (grips === 2) this.both = true; else if (!grips) this.both = false;
+    if (grips && (this.both || this.tossing || this.oneHand > 1.2)) {   // hold it against the front of the body; one hand waits a moment for the other
+      const dep = this.extent(o, F), up = this.tossing ? 0.55 : 0.02, out = this.tossing ? 0.95 : 0.17 + dep;
       half = this.gripHalf; mid = [f.x + F[0] * out + 0, f.y + F[1] * out, f.z + 0.2 + up];
       const { p } = this.bodyOf(o); low = clamp((f.gnd + 0.62 - p[2]) / 0.5, 0, 1);
     } else if (o) {
       const { p } = this.bodyOf(o), wide = this.extent(o, L), dep = this.extent(o, F), tall = this.extent(o, [0, 0, 1]);
-      const z = clamp(p[2] + tall * 0.35, p[2] - tall, f.z + 0.45), ahead = f.c * (p[0] - f.x) + f.s * (p[1] - f.y);
-      if (ahead - dep > 1.0 || ahead < -0.1) { this.target = null; }
-      if (wide < 0.36) { half = wide + (this.arms[0].gap < 0.12 || this.arms[1].gap < 0.12 ? -0.01 : 0.05); mid = [p[0], p[1], z]; }   // one hand each side
+      const z = clamp(p[2] + tall * 0.7, p[2] - tall, f.gnd + 1.35), dx = p[0] - f.x, dy = p[1] - f.y;
+      const ahead = f.c * dx + f.s * dy, turn = Math.atan2(-f.s * dx + f.c * dy, ahead), face = ahead - dep;
+      if (face > 1.3 || ahead < -0.1) { this.target = null; }
+      const busy = want.speed > 0.05;                          // the player is steering: hands out, but he goes where he is told
+      if (this.close ? face > 0.6 || face < -0.05 : face < 0.22 && face > 0.05 && Math.abs(turn) < 0.16) this.close = !this.close;
+      if (!this.close && !busy) this.stepUp = [Math.abs(turn) > 0.6 ? 0 : face < 0.05 ? -0.3 : clamp(1.4 * face, 0.25, 0.6), clamp(3 * turn, -1.2, 1.2)];
+      if (wide < 0.36) { half = wide; squeeze = true; mid = [p[0] - F[0] * dep * 0.35, p[1] - F[1] * dep * 0.35, z]; }   // one hand each side
       else { half = 0.2; mid = [p[0] - F[0] * (dep - 0.01), p[1] - F[1] * (dep - 0.01), z]; }                                                 // too wide: palms on the front
-      low = clamp((f.gnd + 0.95 - z) / 0.7, 0, 1);
+      low = this.close || (busy && face < 0.5) ? clamp((f.gnd + 1.0 - z) / 0.65, 0, 1) * (busy ? 0.5 : 1) : 0;
     } else { half = 0.17; mid = [f.x + F[0] * 0.55, f.y + F[1] * 0.55, f.z + 0.32]; }     // nothing there: hands out, ready to push
-    this.stoop = low * 0.4;
+    this.stoop = low * 0.43;
 
     for (let s = 0; s < 2; s++) {
       const a = this.arms[s], sg = s ? -1 : 1, P = 3 * A.palms[s];
-      if (!a.on) { a.on = true; for (let k = 0; k < 4; k++) a.q[k] = V.qpos[A.qadr[15 + 4 * s + k]]; }
+      if (!a.on) { a.on = true; a.i = [0, 0, 0, 0]; for (let k = 0; k < 4; k++) a.q[k] = V.qpos[A.qadr[15 + 4 * s + k]]; }
       const palm = [V.site_xpos[P], V.site_xpos[P + 1], V.site_xpos[P + 2]];
-      a.target = [mid[0] + L[0] * half * sg, mid[1] + L[1] * half * sg, mid[2]];
       a.gap = o ? this.gap(o, palm) : 9;
-      if (o && !a.grip && !this.tossing && a.gap < 0.045) this.grab(s, o, palm);
+      const w = squeeze ? half + (a.gap < 0.15 ? -0.08 : 0.05) : half;      // come in from the side, then press
+      a.target = [mid[0] + L[0] * w * sg, mid[1] + L[1] * w * sg, mid[2]]; if (squeeze && a.grip) a.target = palm;   // got it: hold still until the other hand has it too
+      if (o && !a.grip && !this.tossing && !this.rested && a.gap < 0.045) this.grab(s, o, palm);
       if (a.grip) {                                             // a grip is only so strong
         const slip = this.stretch(s); if (slip > 0.075) { V.eq_active[a.eq] = 0; a.grip = null; this.events.push({ type: 'slip' }); if (!this.held()) { this.target = null; } }
       }
-      this.pull(s, a, palm, this.tossing ? 3 : 1);
+      this.pull(s, a, palm, this.tossing ? 4 : 1);
     }
     this.mind.armBusy[0] = this.arms[0].on; this.mind.armBusy[1] = this.arms[1].on;
   }
 
   /** drive one arm so the palm heads for its target, from where it really is now */
   pull(s, a, palm, eager) {
-    const { mj, m, d, V, A } = this, nv = m.nv, e = [0, 1, 2].map((k) => clamp(a.target[k] - palm[k], -0.22, 0.22));
+    const { mj, m, d, V, A } = this, nv = m.nv, e = [0, 1, 2].map((k) => clamp(a.target[k] - palm[k], -0.22 * eager, 0.22 * eager));
     mj.mj_jacSite(m, d, this.jac, null, A.palms[s]); const J = this.jac.GetView(), cols = [0, 1, 2, 3].map((k) => A.dadr[15 + 4 * s + k]);
     const j = [0, 1, 2].map((r) => cols.map((c) => J[r * nv + c])), lam = 0.012, M = [0, 1, 2].map((r) => [0, 1, 2].map((c) => j[r][0] * j[c][0] + j[r][1] * j[c][1] + j[r][2] * j[c][2] + j[r][3] * j[c][3] + (r === c ? lam : 0)));
     const y = solve3(M, e);
+    const most = this.tossing ? 1.5 : 0.7;                       // how far a muscle may aim past the joint: that is his effort
     for (let k = 0; k < 4; k++) {
-      const i = 15 + 4 * s + k, q = V.qpos[A.qadr[i]], dq = j[0][k] * y[0] + j[1][k] * y[1] + j[2][k] * y[2], ease = 0.012 * (A.neutral[i] - q);
-      const lead = this.tossing ? 1.6 : 0.75;                    // how far the muscle may aim past the joint: that is his effort
-      a.q[k] = clamp(clamp(a.q[k] + clamp(dq * 0.35 * eager, -0.12 * eager, 0.12 * eager) + ease, q - lead, q + lead), A.lo[i] - 0.2, A.hi[i] + 0.2);
+      const i = 15 + 4 * s + k, q = V.qpos[A.qadr[i]], dq = j[0][k] * y[0] + j[1][k] * y[1] + j[2][k] * y[2];
+      a.i[k] = clamp(0.995 * a.i[k] + 0.05 * eager * clamp(dq, -0.5, 0.5), -most, most);              // leans into a steady load
+      a.q[k] = clamp(q + clamp(0.9 * eager * dq, -most, most) + a.i[k] + 0.05 * (A.neutral[i] - q), A.lo[i] - 0.2, A.hi[i] + 0.2);
     }
   }
 
@@ -220,14 +234,14 @@ export class Dummy {
     const { V, A, m } = this, eq = this.grips[this.loose.indexOf(o)][s], H = A.hands[s], n = m.eq_data.length / m.neq, D = m.eq_data;
     const local = (b, x) => { const p = V.xpos, R = V.xmat, r = [x[0] - p[3 * b], x[1] - p[3 * b + 1], x[2] - p[3 * b + 2]]; return [0, 1, 2].map((k) => R[9 * b + k] * r[0] + R[9 * b + 3 + k] * r[1] + R[9 * b + 6 + k] * r[2]); };
     const h = local(H, palm), q = local(o.id, palm); for (let k = 0; k < 3; k++) { D[eq * n + k] = h[k]; D[eq * n + 3 + k] = q[k]; }
-    V.eq_active[eq] = 1; Object.assign(this.arms[s], { grip: o, eq, h, q });
+    V.eq_active[eq] = 1; Object.assign(this.arms[s], { grip: o, eq, holdHand: h, holdThing: q });
     const f = this.f, W = this.arms.map((a, i) => { const P = 3 * A.palms[i]; return -f.s * V.site_xpos[P] + f.c * V.site_xpos[P + 1]; });
     this.gripHalf = clamp(Math.abs(W[0] - W[1]) / 2, 0.08, 0.34); this.events.push({ type: 'grab', side: s });
   }
 
   stretch(s) {
     const a = this.arms[s], V = this.V, at = (b, l) => [0, 1, 2].map((k) => V.xpos[3 * b + k] + V.xmat[9 * b + 3 * k] * l[0] + V.xmat[9 * b + 3 * k + 1] * l[1] + V.xmat[9 * b + 3 * k + 2] * l[2]);
-    const x = at(this.A.hands[s], a.h), y = at(a.grip.id, a.q); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+    const x = at(this.A.hands[s], a.holdHand), y = at(a.grip.id, a.holdThing); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
   }
 }
 

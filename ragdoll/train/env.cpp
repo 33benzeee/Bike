@@ -321,7 +321,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
   if (S.mode == 0) {
     double dx = e.cmd[0] - e.vf[0], dy = e.cmd[1] - e.vf[1], dw = e.cmd[2] - e.vf[2];
     R[0] = exp(-(dx * dx + dy * dy) / (0.12 + 0.06 * sp * sp));
-    R[1] = 0.6 * exp(-dw * dw / 0.2) + 0.4 * fmax(0, 1 - fabs(dw) / 2);
+    R[1] = 0.5 * exp(-dw * dw / 0.2) + 0.5 * fmax(0, 1 - fabs(dw) / 2);
     if (sp > 0.12) R[27] = clampd((e.vf[0] * e.cmd[0] + e.vf[1] * e.cmd[1]) / (sp * sp), -1, 1);   // any headway counts
     R[2] = 1;
     double hT = HNOM + e.cmd[3] - 0.05 * clampd(sp - 1.5, 0, 1.5) / 1.5, dh = f.h - hT;
