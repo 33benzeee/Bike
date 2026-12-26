@@ -113,7 +113,9 @@ export function matrix([w, x, y, z]) {
 export function assemble(humanoid, level, parts, tags = ['']) {
   const f = (a) => a.map((v) => v.toFixed(4)).join(' ');
   const world = [level.slick ? `<geom name="floor" type="plane" size="0 0 1" group="1" priority="1" friction="${level.slick} 0.005 0.0005"/>` : '<geom name="floor" type="plane" size="0 0 1" group="1" friction="0.5 0.01 0.001"/>'];
-  level.fixed.forEach((b) => world.push(`<geom type="box" pos="${f(b.p)}" size="${f(b.s)}" quat="${f(quat(b))}" group="1" ${b.slick ? `priority="1" friction="${b.slick} 0.005 0.0005"` : 'friction="0.5 0.01 0.001"'}/>`));
+  // a thin plate on the floor reaches down into it: a hand that slaps through the middle of a loose one would be pushed out on the wrong side, hard
+  const deep = (b) => { const low = b.p[2] - b.s[2]; if (b.pitch || b.roll || b.s[2] > 0.1 || Math.abs(low) > 0.005) return b; const top = b.p[2] + b.s[2], h = (top + 0.5) / 2; return { p: [b.p[0], b.p[1], top - h], s: [b.s[0], b.s[1], h] }; };
+  level.fixed.forEach((b) => world.push(`<geom type="box" pos="${f(deep(b).p)}" size="${f(deep(b).s)}" quat="${f(quat(b))}" group="1" ${b.slick ? `priority="1" friction="${b.slick} 0.005 0.0005"` : 'friction="0.5 0.01 0.001"'}/>`));
   level.loose.forEach((o) => world.push(`<body name="${o.name}" pos="${f(o.p)}" quat="${f(quat(o))}"><freejoint name="${o.name}"/>`
     + `<geom name="${o.name}" type="${o.kind === 'ball' ? 'sphere' : 'box'}" size="${o.kind === 'ball' ? o.r : f(o.s)}" mass="${o.mass}" friction="${o.kind === 'ball' ? '0.6 0.01 0.004' : '0.5 0.01 0.001'}" ${o.kind === 'ball' ? 'condim="6"' : ''}/></body>`));
   world.push(...level.xml.world);
