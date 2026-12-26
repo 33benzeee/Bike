@@ -60,7 +60,7 @@ struct Env {
   double vf[3];                  // smoothed vx, vy, wz (heading frame)
   double push[3]; int pushBody, pushLeft, pushIn;
   bool armOv[2]; double armT[8], armG[8], load[2][3];
-  int t, cmdIn; double qdPrev[NA]; double upTime;
+  int t, cmdIn, lastLand; double qdPrev[NA]; double upTime;
 };
 
 struct Sim {
@@ -218,7 +218,7 @@ static void place(const Sim& S, Env& e) {
   for (int i = 0; i < NA; i++) { e.act[i] = e.act1[i] = e.act2[i] = 0; e.qdPrev[i] = d->qvel[L.dadr[i]]; d->ctrl[i] = d->qpos[L.qadr[i]]; }
   for (int i = 0; i < 8; i++) e.armT[i] = e.armG[i] = L.neutral[15 + i];
   for (int k = 0; k < 2; k++) { e.air[k] = e.con[k] = 0; e.touch[k] = true; e.fz[k] = 0.5 * L.weight; }
-  e.vf[0] = e.vf[1] = e.vf[2] = 0; e.pushLeft = 0; e.pushIn = (int)r.u(50, 300); e.t = 0; e.upTime = 0;
+  e.vf[0] = e.vf[1] = e.vf[2] = 0; e.pushLeft = 0; e.pushIn = (int)r.u(50, 300); e.t = 0; e.upTime = 0; e.lastLand = -1;
   e.armOv[0] = e.armOv[1] = false; memset(e.load, 0, sizeof e.load);
   newCommand(S, e);
   if (S.mode == 1) { e.fz[0] = e.fz[1] = 0; e.touch[0] = e.touch[1] = false; }
@@ -309,7 +309,8 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
       else if (nt == 2) R[5] = -0.5 * clampd((fmin(e.con[0], e.con[1]) - 0.15) / 0.3, 0, 1);              // both feet down is a pause, not a walk
       else if (nt == 0 && sp > 1.8) R[5] = longest < 0.6 && fmin(e.air[0], e.air[1]) < 0.16 ? 0.8 : 0;   // running may leave the ground
       for (int s = 0; s < 2; s++) if (first[s]) R[28] += (fmin(airBefore[s], want) - 0.24) / CDT;          // each landing: was that a real step or a patter?
-    } else R[6] = nt == 2;
+      for (int s = 0; s < 2; s++) if (first[s]) { if (e.lastLand == s) R[29] += 1 / CDT; e.lastLand = s; }  // same foot twice running is a limp
+    } else { R[6] = nt == 2; e.lastLand = -1; }
     for (int s = 0; s < 2; s++) {
       double vel[6]; mj_objectVelocity(m, d, mjOBJ_SITE, L.sSole[s], vel, 0);
       double v2 = vel[3] * vel[3] + vel[4] * vel[4]; const double* sp0 = d->site_xpos + 3 * L.sSole[s]; const double* M = d->xmat + 9 * L.bFoot[s];
