@@ -5,10 +5,11 @@ import { Sound } from './sound.js';
 import { WALK, RUN } from './dummy.js';
 import { SCENES } from './scenes.js';
 import { TRAITS, PEOPLE, traits } from './traits.js';
+import { HATS } from './wardrobe.js';
 
 const $ = (id) => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const play = $('play'), snd = new Sound(); let sim, view, inp, mj, files, mode = 'menu', scene = null;
-const cam = { yaw: Math.PI * 0.86, pitch: 0.06, dist: 3.3, at: [0, 0, 1] }, tune = { mass: 3, speed: 8, auto: false, time: 1, slow: false, reel: false, muscle: 1, stiffness: 1, damping: 1, alert: true, who: null };
+const cam = { yaw: Math.PI * 0.86, pitch: 0.06, dist: 3.3, at: [0, 0, 1] }, tune = { mass: 3, speed: 8, auto: false, time: 1, slow: false, reel: false, muscle: 1, stiffness: 1, damping: 1, alert: true, who: null, hat: 'random' };
 
 // ---------------------------------------------------------------- loading
 async function bytes(url, on) {
@@ -30,7 +31,7 @@ boot().catch((e) => { console.error(e); play.textContent = 'Could not start'; $(
 // ---------------------------------------------------------------- worlds
 /** go to a scene of the lab, or (null) to the playground */
 function open(id) {
-  const next = id ? SCENES.find((s) => s.id === id) : null, old = sim; sim = new Sim(mj, files, next ? { level: next.make() } : {}); scene = next; view.load(sim); old.free(); acc = 0; settle();
+  const next = id ? SCENES.find((s) => s.id === id) : null, old = sim; sim = new Sim(mj, files, next ? { level: next.make(), wear: tune.hat } : { wear: tune.hat === 'random' ? 'none' : tune.hat }); scene = next; view.load(sim); old.free(); acc = 0; settle();
   document.body.classList.toggle('lab', !!scene); $('scene').hidden = $('reel').hidden = !scene; $('scenes').hidden = true; $('l-swp').hidden = !!scene;
   if (scene) { $('s-no').textContent = scene.no; $('s-title').textContent = scene.title; $('s-say').textContent = scene.say; cam.yaw = scene.cam.yaw + Math.PI; cam.pitch = scene.cam.pitch ?? 0.14; cam.dist = scene.cam.dist; cam.goT = 0; const f = focus(); cam.at = [f[0], f[1], f[2]]; view.pose(1); for (const b of $('l-items').children) b.firstChild.setAttribute('aria-current', b.dataset.id === id); }
   else { cam.goYaw = undefined; cam.yaw = Math.PI * 0.86; cam.dist = 4.1; cam.at = [0, 0, 1]; }
@@ -70,6 +71,7 @@ function ui() {
   $('c-alert').onchange = (e) => { tune.alert = e.target.checked; settle(); }; const rows = {};
   for (const k in TRAITS) { const l = document.createElement('label'), o = document.createElement('output'), r = document.createElement('input'); Object.assign(r, { type: 'range', min: 0, max: 100, value: TRAITS[k].d * 100 }); l.title = TRAITS[k].say; l.append(TRAITS[k].label + ' ', o, r); $('traits').append(l); o.textContent = r.value; r.oninput = () => { o.textContent = r.value; tune.who = { ...(tune.who || traits()), [k]: r.value / 100 }; settle(); }; rows[k] = [r, o]; }
   $('c-who').append(...Object.keys(PEOPLE).map((k) => new Option(k[0].toUpperCase() + k.slice(1), k))); $('c-who').onchange = (e) => { tune.who = traits(e.target.value); for (const k in rows) { rows[k][0].value = rows[k][1].textContent = Math.round(tune.who[k] * 100); } settle(); };
+  $('c-hat').append(new Option('Surprise me', 'random'), new Option('None', 'none'), ...Object.keys(HATS).map((k) => new Option(HATS[k].label, k))); $('c-hat').onchange = (e) => { tune.hat = e.target.value; open(scene && scene.id); }; $('c-goo').onchange = (e) => view.setGoogly(e.target.checked);
   $('l-items').append(...SCENES.map((q) => { const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'); li.dataset.id = q.id; n.textContent = q.no; b.append(n, q.title); b.onclick = () => open(q.id); li.append(b); return li; }));
   $('lab').onclick = () => { if (!scene) open(SCENES[0].id); begin(); }; $('s-prev').onclick = () => step(-1); $('s-next').onclick = () => step(1); $('s-again').onclick = again; $('s-list').onclick = () => { $('scenes').hidden = !$('scenes').hidden; }; $('l-close').onclick = () => { $('scenes').hidden = true; }; $('l-park').onclick = () => { open(null); begin(); };
   $('s-auto').onclick = () => { tune.reel = !tune.reel; $('s-auto').setAttribute('aria-pressed', tune.reel); }; $('s-slow').onclick = slowly;
@@ -114,7 +116,7 @@ function frame(now) {
   const p = view.pose(clamp(acc / DT, 0, 1));
   for (const q of sim.dummies) if (q !== D) q.events.length = 0;
   for (const e of D.events.splice(0)) {
-    if (e.type === 'step') snd.step(e.force); else if (e.type === 'fall') { if (mode === 'play' && !scene) toast('Whoops'); } else if (e.type === 'knock') snd.thud(e.force); else if (e.type === 'hit') snd.thud(e.force); else if (e.type === 'grab') snd.tick(); else if (e.type === 'slip' && mode === 'play') toast('Lost his grip');
+    if (e.type === 'step') snd.step(e.force); else if (e.type === 'fall') { if (mode === 'play' && !scene) toast('Whoops'); } else if (e.type === 'knock') snd.thud(e.force); else if (e.type === 'hit') snd.thud(e.force); else if (e.type === 'grab') snd.tick(); else if (e.type === 'hat' && mode === 'play') toast('There goes his hat'); else if (e.type === 'slip' && mode === 'play') toast('Lost his grip');
   }
   if (D.state !== 'up') snd.thud(D.press[8] + D.press[0] > 900 ? D.press[8] + D.press[0] : 0);
   if (mode === 'play' && !scene) checkGoals(real);

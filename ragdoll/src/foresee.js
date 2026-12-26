@@ -17,7 +17,7 @@ export class Foresight {
   update(V, f, eyes, things, held, time, dt) {
     const H = 3 * this.A.head, X = V.xpos, head = [X[H], X[H + 1], X[H + 2] + 0.15], me = [f.c * f.comv[0] - f.s * f.comv[1], f.s * f.comv[0] + f.c * f.comv[1]], out = [], had = new Set();
     for (const T of eyes.tracks.values()) {
-      const o = T.o, age = eyes.time - T.last; if (!o || o === held || age > 0.6 || T.looks < 3) continue; const s = Math.min(0.6, age), v = [T.v[0], T.v[1], T.v[2] - (T.air ? 9.81 * s : 0)], sure = Math.hypot(v[0] - me[0], v[1] - me[1]) > 1.5 * T.vs || T.air; if (!sure) continue;
+      const o = T.o, age = eyes.time - T.last; if (!o || o.hat || o === held || age > 0.6 || T.looks < 3) continue; const s = Math.min(0.6, age), v = [T.v[0], T.v[1], T.v[2] - (T.air ? 9.81 * s : 0)], sure = Math.hypot(v[0] - me[0], v[1] - me[1]) > 1.5 * T.vs || T.air; if (!sure) continue;
       const t = this.reckon(f, head, me, o, eyes.now(T), v, T.wide, T.high, o.driven ? 0 : 0.85 * T.wide, weigh(o, T.wide)); if (!t) continue; had.add(o);
       const k = this.notice(T.key, time); if (age < 0.05) k.seen += dt * (eyes.time - T.fine < 0.05 ? 1 : SIGHT.edge); t.seen = k.seen >= k.need; t.know = k; t.id = T.key; out.push(t);
     }

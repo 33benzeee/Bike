@@ -4,6 +4,7 @@ import { buildLevel, assemble, quat, matrix } from './level.js';
 import { anatomy, GroundMap, SUB } from './senses.js';
 import { Brain } from './brain.js';
 import { Dummy } from './dummy.js';
+import * as wardrobe from './wardrobe.js';
 
 export const DT = 0.005;
 const PARTS = ['pelvis', 'thigh_L', 'shin_L', 'foot_L', 'thigh_R', 'shin_R', 'foot_R', 'belly', 'chest', 'head', 'uparm_L', 'forearm_L', 'hand_L', 'uparm_R', 'forearm_R', 'hand_R'];
@@ -22,11 +23,13 @@ const LYING = {
 export class Sim {
   constructor(mj, files, opts = {}) {
     this.mj = mj; const L = this.level = opts.level || buildLevel(); this.people = opts.people || L.people || [{}]; this.start = opts.start || L.start || [0, 0, 0];
+    this.hats = wardrobe.dress(L, this.people, opts.wear);
     const tags = this.people.map((_, i) => (i ? `p${i}_` : ''));
     const m = this.m = mj.MjModel.from_xml_string(assemble(files.humanoid, L, PARTS, tags)); this.d = new mj.MjData(m);
     const id = this.id = (t, n) => mj.mj_name2id(m, mj.mjtObj[t].value, n); this.V = {}; this.views();
     this.ground = new GroundMap(...(L.map || [])).build((x, y) => topOf(L.fixed, x, y));
     for (const o of L.loose) { o.id = id('mjOBJ_BODY', o.name); const j = id('mjOBJ_JOINT', o.name); o.qadr = m.jnt_qposadr[j]; o.dadr = m.jnt_dofadr[j]; o.massAt = o.id; }
+    wardrobe.tag(this.hats, id, m);
     for (const k of L.machines) k.id = id('mjOBJ_BODY', k.body);
     for (const o of L.movers || []) { o.id = id('mjOBJ_BODY', o.name); o.driven = true; o.vel = (V) => { const b = 6 * o.id, w = V.cvel, c = 3 * m.body_rootid[o.id], r = [0, 1, 2].map((k) => V.xpos[3 * o.id + k] - V.subtree_com[c + k]); return [w[b + 3] + w[b + 1] * r[2] - w[b + 2] * r[1], w[b + 4] + w[b + 2] * r[0] - w[b] * r[2], w[b + 5] + w[b] * r[1] - w[b + 1] * r[0]]; }; }
     this.act = { sweeper: id('mjOBJ_ACTUATOR', 'sweeper'), gate: id('mjOBJ_ACTUATOR', 'gate') }; this.motor = (n) => id('mjOBJ_ACTUATOR', n);
@@ -51,7 +54,7 @@ export class Sim {
       if (lie) A.names.forEach((n, j) => { const b = lie.bend[n.replace(/_[LR]$/, '')]; if (b != null) V.qpos[A.qadr[j]] = b; });
       V.qpos.set([x, y, this.ground.at(x, y) + (lie ? lie.z : 0.955) + (p[3] || 0), ...q], A.root);
     });
-    this.level.begin?.(this, V); this.look(); this.near = null; for (const D of this.dummies) { D.clear(); D.reflect(); if (D.lie) { D.state = 'down'; D.recovery.limp = 0.8; } }
+    this.level.begin?.(this, V); this.look(); if (this.hats.length) { wardrobe.wear(this); this.look(); } this.near = null; for (const D of this.dummies) { D.clear(); D.reflect(); if (D.lie) { D.state = 'down'; D.recovery.limp = 0.8; } }
   }
 
   /** bring positions, centres of mass and speeds up to date without moving anything */
@@ -63,7 +66,7 @@ export class Sim {
     if (this.act.sweeper >= 0) V.ctrl[this.act.sweeper] = this.sweep;
     if (this.act.gate >= 0) { this.pressed = V.qpos[this.plateQ] < -0.02; V.ctrl[this.act.gate] = this.pressed ? 2.2 : 0; }
     this.level.drive?.(this, V);
-    if (this.sub === 0) { this.look(); for (const D of this.dummies) D.reflect(); for (const D of this.dummies) D.decide(); }
+    if (this.sub === 0) { this.look(); wardrobe.check(this); for (const D of this.dummies) D.reflect(); for (const D of this.dummies) D.decide(); }
     this.advance(); this.views(); for (const D of this.dummies) D.touch.sample(V);
     this.sub = (this.sub + 1) % SUB; this.time += DT;
   }
