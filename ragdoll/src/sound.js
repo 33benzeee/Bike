@@ -149,6 +149,9 @@ export class Sound {
       if (e.type === 'knock') { if (e.out) this.speak(D, me, 'dazed', 1, 5, mouth, 0.7, 0.3); }
       else if (e.type === 'fall') { me.close = 0; me.fell = T; me.top = f.com[2]; if (!me.air) this.speak(D, me, this.one(['whoa', 'waah', 'whoa', 'uhoh']), 0.4, 3, mouth); }
       else if (e.type === 'landed') { me.haul = false; if (Math.random() < 0.8) this.speak(D, me, 'groan', 0.4, 1.5, mouth, 0.6, rnd(0.25, 0.4)); }
+      else if (e.type === 'doubletake') this.speak(D, me, this.one(['hmm', 'gasp', 'uhoh']), 0.6, 1.7, mouth, 0.6, 0.12);
+      else if (e.type === 'dropped') this.speak(D, me, this.one(['uhoh', 'sigh', 'uhoh']), 0.5, 2, mouth, 0.65, rnd(0.45, 0.6));      // it lands with a knock of its own, and then he has seen it
+      else if (e.type === 'hat') { const h = sim.hats.find((o) => o.hat === e.what && o.lost && sim.dummies[o.by] === D); if (!this.wait('hat', 0.25)) this.whoosh(0.7, h ? this.place([0, 1, 2].map((k) => V.xpos[3 * h.id + k])) : mouth); if (up) this.speak(D, me, this.one(['uhoh', 'hmm', 'sigh']), 0.4, 1.7, mouth, 0.55, rnd(0.3, 0.45)); }
       else if (e.type === 'squirm') this.speak(D, me, this.one(['strain', 'groan', 'ngh']), 0.4, 1.5, mouth, 0.55);
       else if (e.type === 'up') { if (e.after > 2.5) me.run = 2.6; this.speak(D, me, this.one(['proud', 'proud', 'sigh']), 0.5, 2, mouth, 0.7); }      // that took it out of him
       else if (e.type === 'toss') { this.speak(D, me, 'hup', 0.6, 2, mouth, 0.8); this.whoosh(0.4, mouth); } else if (e.type === 'grab') { if (e.rail && !this.wait('clang', 0.4)) this.clang(0.15, mouth); const o = D.held(); if (o && o.mass <= 3 && !this.wait('lift', 2)) this.speak(D, me, 'hmm', 0.5, 1.5, mouth, 0.6); else if (o && o.mass > 3 && !this.wait('lift', 2)) this.speak(D, me, 'strain', o.mass / 20, 2, mouth, 0.6); }

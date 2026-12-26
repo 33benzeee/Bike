@@ -168,7 +168,7 @@ export class Reflex {
     if (gag) { this.doing = gag.doing; see = { at: gag.see, why: gag.doing, for: 0.2 }; }
     const g = F.gaze(V); if (!see && g && !(start > 0.3 && c.up)) see = g; u.wz += c.up && !main && c.wobble < 0.35 && gag?.doing !== 'hops about on one leg' ? F.turn(f, g, c.still && !this.sore) : 0;
     if (c.up && see === g && g && g.why === 'what hit him') { const d = Math.hypot(g.at[0] - f.x, g.at[1] - f.y); if (d < 1.6) u.bend = Math.max(u.bend, 0.16 * F.size); this.doing ||= 'looks what hit him'; }
-    const edge = c.up && !main && !gag && !c.busy && c.wobble < 0.5 && F.t - F.lastHit < 12 ? clamp((F.nerves - 0.15) * 1.6, 0, 1) * REFLEX.wary * (c.still ? 1 : 0.45) : 0; if (edge > 0.05 && !this.sore) { this.onEdge(V, f, P(A.chest), edge, free); u.crouch = Math.max(u.crouch, 0.05 * edge * F.size); this.doing ||= g ? 'looks round' : 'is on edge'; }
+    const edge = c.up && !main && !gag && !c.busy && c.wobble < 0.5 && F.t - F.lastHit < 12 ? clamp((F.nerves - 0.15) * 2.6, 0, 1) * REFLEX.wary * (c.still ? 1 : 0.45) : 0; if (edge > 0.05 && !this.sore) { this.onEdge(V, f, P(A.chest), edge, free); u.crouch = Math.max(u.crouch, 0.05 * edge * F.size); this.doing ||= g ? 'looks round' : 'is on edge'; }
     if (g && c.up) this.doing ||= 'looks at ' + g.why;
     // on the ground, and more is coming: arms over his head, knees up
     this.hiding = Math.max(0, this.hiding - dt); if (!c.up && !c.busy) {
@@ -186,7 +186,7 @@ export class Reflex {
 
   /** more may be coming: hands half up in front of him */
   onEdge(V, f, chest, k, free) {
-    const L = [-f.s, f.c]; for (let s = 0; s < 2; s++) { if (!free(s)) continue; const r = 0.24 + 0.05 * s, g = S1[s] * 0.12, q = this.limbs.point(V, s, [chest[0] + f.c * r + L[0] * g, chest[1] + f.s * r + L[1] * g, chest[2] + 0.02]); for (let i = 0; i < 4; i++) this.motors.ask('wary', 15 + 4 * s + i, q[i], Math.min(0.9, k)); }
+    const L = [-f.s, f.c]; for (let s = 0; s < 2; s++) { if (!free(s)) continue; const r = 0.24 + 0.05 * s, g = S1[s] * 0.12, q = this.limbs.point(V, s, [chest[0] + f.c * r + L[0] * g, chest[1] + f.s * r + L[1] * g, chest[2] + 0.02 + 0.1 * this.feelings.nerves]); for (let i = 0; i < 4; i++) this.motors.ask('wary', 15 + 4 * s + i, q[i], Math.min(0.9, k)); }
   }
 
   /** lying there: arms round his head, knees up unless he is on his belly */

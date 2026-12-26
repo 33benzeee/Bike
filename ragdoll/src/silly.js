@@ -114,9 +114,15 @@ export const SILLY = [
     make: () => {
       const L = room({ people: [{ start: [-0.6, 0.3, 0, 1.2] }, { start: [0.7, -0.4, 2.5, 1.9], skin: SKIN[1], traits: 'nervous' }] });
       build(L, 'mat', { p: [0, 0, 0.8], size: [2.1, 2.1, 0.04], still: true, deck: true, joints: '<joint name="mat" type="slide" axis="0 0 1" stiffness="11000" damping="40" range="-0.7 0.6"/><joint name="tip_x" axis="1 0 0" stiffness="14000" damping="60"/><joint name="tip_y" axis="0 1 0" stiffness="14000" damping="60"/>', parts: [{ mat: 'blue', s: [2.1, 2.1, 0.04], p: [0, 0, 0], mass: 16, grip: 1, first: 1 }] });
-      for (const [x, y, a, b] of [[2.2, 0, 0.1, 4.5], [-2.2, 0, 0.1, 4.5], [0, 2.2, 4.3, 0.1], [0, -2.2, 4.3, 0.1]]) L.box('orange', x, y, 0.6, a, b, 0.1); for (const [x, y] of [[2.2, 2.2], [2.2, -2.2], [-2.2, 2.2], [-2.2, -2.2]]) L.box('dark', x, y, 0.3, 0.1, 0.1, 0.6); motor(L, 'mat', 'motor', 'ctrlrange="0 4000"');
-      L.begin = (sim, V) => { V.qvel[sim.dof('mat')] = rnd(-3, 3); for (const n of ['tip_x', 'tip_y']) V.qvel[sim.dof(n)] = rnd(-1, 1); L.pull = rnd(2400, 3600); };
-      L.drive = (sim, V) => { const v = V.qvel[sim.dof('mat')], q = V.qpos[sim.joint('mat')]; V.ctrl[sim.motor('mat')] = v > 0.2 && q < -0.02 ? L.pull : 0; }; return L;
+      for (const [x, y, a, b] of [[2.2, 0, 0.1, 4.5], [-2.2, 0, 0.1, 4.5], [0, 2.2, 4.3, 0.1], [0, -2.2, 4.3, 0.1]]) L.box('orange', x, y, 0.6, a, b, 0.1); for (const [x, y] of [[2.2, 2.2], [2.2, -2.2], [-2.2, 2.2], [-2.2, -2.2]]) L.box('dark', x, y, 0.3, 0.1, 0.1, 0.6); motor(L, 'mat', 'motor', 'ctrlrange="0 7000"');
+      L.begin = (sim, V) => {
+        // who comes down first, from how high, on which side and facing where: never the same twice
+        const a = rnd(0, TAU), first = Math.random() < 0.5 ? 0 : 1; sim.dummies.forEach((D, k) => { const r = rnd(0.4, 0.95), b = a + k * Math.PI + rnd(-0.5, 0.5), high = k === first ? rnd(1.1, 1.6) : rnd(1.8, 2.7); V.qpos.set([r * Math.cos(b), r * Math.sin(b), 0.955 + high, ...quat({ yaw: rnd(0, TAU) })], D.A.root); });
+        V.qvel[sim.dof('mat')] = rnd(-3, 3); for (const n of ['tip_x', 'tip_y']) V.qvel[sim.dof(n)] = rnd(-1, 1); L.pull = rnd(2800, 3900); L.nap = rnd(0.15, 0.6); L.moved = L.fun = 0;
+      };
+      L.drive = (sim, V) => { const v = V.qvel[sim.dof('mat')], q = V.qpos[sim.joint('mat')]; const t = sim.time; if (Math.abs(v) > 0.4) L.moved = t; if (sim.dummies.some((D) => D.state !== 'up')) L.fun = t;
+        // pushes along on the way up, wakes up again when it has been still for a moment, and tries harder the longer they both stay on their feet
+        V.ctrl[sim.motor('mat')] = (v > 0.2 && q < -0.02) || t > L.moved + L.nap ? Math.min(7000, L.pull + 1600 * Math.max(0, t - L.fun - 0.8)) : 0; }; return L;
     } },
   { id: 'size', group: 'silly', title: 'Big ball, small ball', say: 'One is full of air. Guess which one hurts.', cam: { yaw: 2.2, dist: 5.2 }, again: 10,
     make: () => {
