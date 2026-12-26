@@ -308,6 +308,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
       if (nt == 1) R[5] = longest < 0.7 ? fmin(mode, want) / want : 0;
       else if (nt == 2) R[5] = -0.5 * clampd((fmin(e.con[0], e.con[1]) - 0.15) / 0.3, 0, 1);              // both feet down is a pause, not a walk
       else if (nt == 0 && sp > 1.8) R[5] = longest < 0.6 && fmin(e.air[0], e.air[1]) < 0.16 ? 0.8 : 0;   // running may leave the ground
+      for (int s = 0; s < 2; s++) if (first[s]) R[28] += (fmin(airBefore[s], want) - 0.24) / CDT;          // each landing: was that a real step or a patter?
     } else R[6] = nt == 2;
     for (int s = 0; s < 2; s++) {
       double vel[6]; mj_objectVelocity(m, d, mjOBJ_SITE, L.sSole[s], vel, 0);

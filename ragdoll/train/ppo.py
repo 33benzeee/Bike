@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gym as G
 
 HID = (256, 192, 128)
-WALK_W = dict(track_lin=2.0, headway=1.0, track_yaw=1.0, alive=0.4, height=0.5, torso=0.6, stride=1.0, both_feet=0.5, slide=-0.25, clearance=-0.6,
+WALK_W = dict(track_lin=2.0, headway=1.0, step_time=1.5, track_yaw=1.0, alive=0.4, height=0.5, torso=0.6, stride=1.0, both_feet=0.5, slide=-0.25, clearance=-0.6,
               gap=-1.0, toes=-0.5, act_rate=-0.012, act_jerk=-0.004, torque=-0.15, acc=-0.0012, limits=-1.0, hip_dev=-0.8, arm_dev=-0.12,
               waist_dev=-0.6, power=-0.15, impact=-0.5, angmom=-0.15, bounce=-0.4, fall=-2.0, pelvis_up=-1.0, stand_still=-0.25)
 WALK_P = dict(VXMAX=1.6, VXMIN=-0.6, VY=0.4, WZ=1.0, PUSH=0, CROUCH=0, BEND=0, ARM=0, LOAD=0, STAND=0.15, EPLEN=1000, NOISE=1, STRIDE=0.4)
@@ -158,7 +158,7 @@ def main():
         count += T * N
         s_ = env.stats() / (T * N); score = B['r'].mean()
         if it % 10 == 0 or it == 1:
-            tl = ' '.join(f'{names[i]}={s_[i] * w.get(names[i], 0):.3f}' for i in range(28) if i in names and w.get(names[i], 0))
+            tl = ' '.join(f'{names[i]}={s_[i] * w.get(names[i], 0):.3f}' for i in range(29) if i in names and w.get(names[i], 0))
             msg = (f'it {it} {time.time() - t0:.0f}s rew {score * 50:.3f} fall/s {s_[39] * 50:.4f} up {s_[37]:.2f} upEnd {s_[35] / max(s_[38], 1e-9):.2f} dvx {s_[34] / max(s_[36], 1e-9):.3f} '
                    f'std {float(jnp.exp(params["ls"]).mean()):.3f} lr {float(lr):.1e} kl {np.mean(kls):.4f} vl {float(vl):.3f} | {tl}')
             print(msg, flush=True); log.write(msg + '\n'); log.flush()
