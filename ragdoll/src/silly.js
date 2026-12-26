@@ -60,7 +60,7 @@ export const SILLY = [
       const L = room({ start: [-1.35, 0, 0, 0.1] }); build(L, 'plank', { p: [0, 0, 0.42], size: [1.75, 0.5, 0.035], still: true, deck: true, joints: '<joint name="plank" axis="0 1 0" damping="4" range="-0.25 0.25"/>', parts: [{ mat: 'orange', s: [1.75, 0.5, 0.035], p: [0, 0, 0], mass: 18, grip: 1, first: 1 }] }); L.box('dark', 0, 0, 0.18, 0.2, 0.9, 0.36);
       L.loose.push({ name: 'weight', kind: 'box', mass: 160, s: [0.3, 0.3, 0.3], p: [1.4, 0, 5], yaw: 0, mat: 'dark' }); L.xml.eq.push('<weld name="rope" body1="weight" body2="world" active="false" solref="0.01 1"/>');
       // hung up in a slightly different place every time
-      L.begin = (sim, V) => { const e = sim.id('mjOBJ_EQUALITY', 'rope'), o = L.loose.find((q) => q.name === 'weight'), p = [rnd(1.05, 1.5), rnd(-0.22, 0.22), rnd(4.4, 5.6)]; V.qpos.set(p, o.qadr); sim.m.eq_data.set(p.map((v) => -v), 11 * e + 3); V.eq_active[e] = 1; V.qpos[sim.joint('plank')] = -0.2; L.cut = rnd(0.7, 2); }; L.drive = (sim, V) => { if (sim.time > L.cut) V.eq_active[sim.id('mjOBJ_EQUALITY', 'rope')] = 0; }; return L;
+      L.begin = (sim, V) => { const e = sim.id('mjOBJ_EQUALITY', 'rope'), o = L.loose.find((q) => q.name === 'weight'), p = [rnd(1.05, 1.5), rnd(-0.22, 0.22), rnd(4.4, 5.6)]; V.qpos.set(p, o.qadr); sim.m.eq_data.set(p.map((v) => -v), 12 * e + 3); V.eq_active[e] = 1; V.qpos[sim.joint('plank')] = -0.2; L.cut = rnd(0.7, 2); }; L.drive = (sim, V) => { if (sim.time > L.cut) V.eq_active[sim.id('mjOBJ_EQUALITY', 'rope')] = 0; }; return L;
     } },
   { id: 'gloves', group: 'silly', title: 'The gauntlet', say: 'Five gloves, five springs, one short walk.', cam: { yaw: 1.9, dist: 4.8 }, again: 16,
     make: () => {
