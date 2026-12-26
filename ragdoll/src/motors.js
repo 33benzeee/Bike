@@ -26,6 +26,7 @@ export const MOTOR = {
   wake: 4.5, slack: 17, // how fast activation builds and drops, per second
   limit: 1.6,           // torque limits never grow past this many times the normal ones
   fast: 20, brake: 0.12, // a joint spinning faster than this (rad/s) gets extra damping, this much per rad/s over
+  snap: 24,             // whatever the layers ask between them, a target they hold never moves faster than this (rad/s)
   over: 0.3,            // how far past a joint's end the target may go (rad): leaning on the stop, not breaking it
 };
 
@@ -40,7 +41,7 @@ export class Motors {
     Object.assign(this, { m, d, A, tune: { ...MOTOR } }); this.kp = []; this.kd = []; this.max = [];
     const g = m.actuator_gainprm, b = m.actuator_biasprm, r = m.actuator_forcerange; this.ng = g.length / m.nu; this.nb = b.length / m.nu;
     for (let i = 0; i < N; i++) { const a = A.act0 + i; this.kp.push(g[a * this.ng]); this.kd.push(-b[a * this.nb + 2]); this.max.push(r[2 * a + 1]); }
-    this.base = new Float64Array(N); this.target = new Float64Array(N); this.taken = new Float64Array(N);        // taken: how far a layer has overruled the brain
+    this.base = new Float64Array(N); this.target = new Float64Array(N); this.was = new Float64Array(N); this.taken = new Float64Array(N);        // taken: how far a layer has overruled the brain
     this.layers = {}; this.tone = {}; this.aim = {}; this.boost = {}; for (const k in PARTS) { this.tone[k] = 1; this.aim[k] = 1; this.boost[k] = 1; }
     this.set = new Float64Array(3 * N).fill(-1);
   }
@@ -58,7 +59,7 @@ export class Motors {
 
   /** mix the layers, move the targets, set the gains */
   commit(V, dt) {
-    const { A, tune: T } = this, q = this.target, b = this.base; q.set(b); this.taken.fill(0);
+    const { A, tune: T } = this, q = this.target, b = this.base, was = this.was; was.set(q); q.set(b); this.taken.fill(0);
     for (const k in this.layers) {
       const L = this.layers[k];
       for (let i = 0; i < N; i++) {
@@ -66,6 +67,7 @@ export class Motors {
         if (L.w[i] > 1e-4) { q[i] += (L.q[i] - q[i]) * L.w[i]; this.taken[i] = Math.max(this.taken[i], L.w[i]); }
       }
     }
+    for (let i = 0; i < N; i++) if (this.taken[i] > 0.01) q[i] = clamp(q[i], was[i] - T.snap * dt, was[i] + T.snap * dt);
     for (const k in PARTS) this.tone[k] += clamp(this.aim[k] - this.tone[k], -T.slack * dt, T.wake * dt);
     const m = this.m, g = m.actuator_gainprm, c = m.actuator_biasprm, r = m.actuator_forcerange, S = this.set;
     for (let i = 0; i < N; i++) {

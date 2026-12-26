@@ -8,7 +8,7 @@ export const FALL = {
   gone: { up: 0.35, pelvis: 0.2, height: 0.38 },   // past this he is down, whatever he does
   tip: 0.62, drop: 0.75,                          // leaning this far and dropping: stop trying to stand, start falling well
   reach: 0.75,                                    // how far out he puts his hands (m)
-  soft: 0.55,                                     // muscle tone while tumbling
+  arms: 1, soft: 0.55,                                     // muscle tone while tumbling
 };
 
 export class Falls {
@@ -26,6 +26,7 @@ export class Falls {
     const vx = f.c * f.comv[0] - f.s * f.comv[1], vy = f.s * f.comv[0] + f.c * f.comv[1], tx = f.c * f.up[0] - f.s * f.up[1], ty = f.s * f.up[0] + f.c * f.up[1];           // which way he is going over, in the world
     let dx = tx + 0.25 * vx, dy = ty + 0.25 * vy; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; const fwd = f.c * dx + f.s * dy, left = -f.s * dx + f.c * dy;
     const high = head[2] - ground.at(head[0], head[1]);
+    if (this.brain && !FALL.arms) { this.flat = speed < 0.35 ? this.flat + dt : 0; return this.t > 0.35 && (this.flat > 0.12 || this.t > 2.5); }
     if (high > 0.28 && !busy && f.comv[2] < 0.3) for (let s = 0; s < 2; s++) {          // hands to meet the ground
       const sg = s ? -1 : 1, near = left * sg, w = fwd > -0.35 || near > 0.3 ? 1 : 0.7; if (near < -0.75) { this.shield(V, s, head, f); continue; }
       const g = [X[C] + dx * FALL.reach - f.s * sg * 0.2, X[C + 1] + dy * FALL.reach + f.c * sg * 0.2], q = this.limbs.point(V, s, [g[0], g[1], ground.at(g[0], g[1]) + 0.04], { elbow: [0, 0.8, 0.2] });

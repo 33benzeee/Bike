@@ -137,6 +137,7 @@ Ready-made: `normal`, `alert`, `nervous`, `sleepy`, `tough`, `frail`, `drunk`.
 | `wake`, `slack` | 4.5, 17 | how fast activation builds and drops, per second |
 | `limit` | 1.6 | torque limits never grow past this many times normal |
 | `fast`, `brake` | 20, 0.12 | joints faster than this (rad/s) get extra damping |
+| `snap` | 24 | reflex targets never move faster than this (rad/s) |
 | `over` | 0.3 | how far past a joint's end a target may go (rad) |
 
 The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`, `forcerange`).
