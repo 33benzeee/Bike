@@ -67,7 +67,7 @@ export class Dummy {
     const { A, f, mind, V, want, motors, reflex, falling, recovery, balance, hands, who } = this, dt = SUB * 0.005; this.t += dt;
     // --- what has touched him, and what is coming
     const hits = this.hits = this.touch.take(V, this.things, this.ground, dt), held = hands.held();
-    for (const h of hits) if (h.by !== held) reflex.felt(h, f); reflex.ache(this.touch.shock, this.touch.done.filter((h) => h.by !== held), hands.busy());
+    for (const h of hits) if (h.by !== held) reflex.felt(h, f, V); reflex.ache(this.touch.shock, this.touch.done.filter((h) => h.by !== held), hands.busy());
     const threats = this.alert ? this.eyes.update(V, f, this.things, held, this.t, dt) : [];
     balance.feel(f, mind, dt, V.xpos); this.air = mind.load[0] + mind.load[1] < 20 && f.comv[2] < -0.5 ? (this.air || 0) + dt : 0;
 
@@ -76,7 +76,7 @@ export class Dummy {
     else if (this.state === 'falling') {
       if (falling.done) { this.state = 'down'; recovery.start(); recovery.limp = who.rest * (0.7 + 0.6 * Math.random()); mind.act.fill(0); this.events.push({ type: 'landed', how: Recovery.lying(f) }); }
     } else if (this.state === 'down') {
-      const r = recovery.update(f, mind, this.tone, dt); if (r === 'squirm') this.events.push({ type: 'squirm' });
+      if (reflex.hiding > 0) recovery.stuck = 0; const r = recovery.update(f, mind, this.tone, dt); if (r === 'squirm') this.events.push({ type: 'squirm' });
       if (r === 'up') { this.state = 'up'; this.gotUp++; this.events.push({ type: 'up', after: recovery.down }); for (let i = 0; i < NA; i++) mind.act[i] = clamp((motors.target[i] - A.neutral[i]) / A.scale.walk[i], -3, 3); }
     }
     const up = this.state === 'up', going = up && falling.going(f, balance.wobble); if (want.limp && up && this.tone < 0.3) hands.release();
@@ -84,7 +84,7 @@ export class Dummy {
 
     // --- everyone has their say
     hands.update(want, up, dt); const busy = hands.busy() || slack;
-    const urge = reflex.update({ V, f, threats, wobble: balance.wobble, slip: balance.slip, off: balance.off, air: this.air, up, busy, look: null, dt });
+    const urge = reflex.update({ V, f, threats, wobble: balance.wobble, slip: balance.slip, off: balance.off, air: this.air, up, down: this.state === 'down', busy, holding: this.around.hold, still: !(want.speed > 0.05) && want.face == null && !hands.stepUp, held, things: this.things, others: this.others, sights: this.eyes.sights, look: null, dt });
     const lean = this.around.update(V, f, balance.wobble, going || this.state === 'falling', this.loose, !busy && !reflex.handsUp && this.state !== 'down', dt); this.holding = lean;
     if (this.state === 'falling' || going) { if (going) falling.t = 0; falling.done = falling.update(V, f, this.ground, busy || lean, dt) && !going; } else falling.done = false;
 

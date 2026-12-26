@@ -14,7 +14,7 @@ export class Touch {
     for (let i = 0; i < 16; i++) { const x = s[a + 3 * i], y = s[a + 3 * i + 1], z = s[a + 3 * i + 2], F = this.now[i] = Math.hypot(x, y, z); this.acc[i] = 0.8 * this.acc[i] + 0.005 * F; if (this.acc[i] > this.jolt[i]) this.jolt[i] = this.acc[i]; if (F > this.peak[i]) { this.peak[i] = F; this.dir[3 * i] = x / F; this.dir[3 * i + 1] = y / F; this.dir[3 * i + 2] = z / F; } }
   }
 
-  /** knocks since last asked: [{ part, region, force, push, dir, by }], hardest first. `done`: those whose whole shove is in. `shock`: the latest shove on head and chest (Ns) */
+  /** knocks since last asked: [{ part, region, force, push, dir, by }], hardest first. `dir` points back to where the blow came from. `done`: those whose whole shove is in. `shock`: the latest shove on head and chest (Ns) */
   take(V, things, ground, dt) {
     const hits = [], X = V.xpos; this.done = []; for (const h of this.open) { h.push = Math.max(h.push, this.jolt[h.i]); if ((h.age += dt) > 0.07) this.done.push(h); } this.open = this.open.filter((h) => h.age <= 0.07);
     for (let i = 0; i < 16; i++) {

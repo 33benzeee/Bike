@@ -87,7 +87,16 @@ reach him, how high, from which side and how hard. Then he picks something to do
 off, guard, turn a shoulder, slip his head off its line, duck, hunch, step aside or dodge. The choice
 is random, weighted by the threat and by who he is. Arm angles are worked out on the spot
 from where the thing will really land. An unexpected knock makes him flinch, and a hard one makes him
-hold the spot.
+hold the spot. First comes a start: chin in, shoulders up, knees soft. Something big can freeze him with his arms
+out before he runs for it.
+
+**What he makes of it** (`src/feelings.js`, `src/antics.js`). Knocks leave him jumpy for a while, which adds to
+his fear, speeds him up and keeps his hands half raised. He looks where it came from, at the thing, and
+back up. He hears loud thuds and sees other people fall. Then he makes something of it: hops
+on one leg, holds his backside, peeks out from behind his arms, does a double take, looks round for who did that,
+shakes a fist, or brushes himself off. Each of these only says where a hand should go or which leg
+hurts, with fresh dice every time. The muscles still have to do it, and a shove in the middle wins.
+How much of a scene he makes is his fear and reaction size together. Lying down, he covers his head.
 
 **Falling and getting up** (`src/falls.js`, `src/recovery.js`). Past the point of saving he
 stops trying to stand: hands go to where he will land, hips and knees fold, and his head and
@@ -163,7 +172,20 @@ The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`
 | `flail`, `flailFrom` | 1, 0.45 | how far his arms swing out when he loses his balance, and the wobble that starts it |
 | `tense` | 1.25 | activation when bracing |
 | `after` | 0.3 | how long he stays covered (s) |
-| `hurts` | 16 | a shove harder than this (Ns) makes him hold the spot |
+| `drama` | 1 | how much of a scene he makes of everything; fear and reaction size do the rest |
+| `beat` | 0.45 | how often a surprise takes a moment to sink in |
+| `windmill` | 0.6 | how much of the arm swinging turns into windmilling |
+| `start`, `startFor` | 1, 0.15 | the start he gives first: size, length (s) |
+| `least` | 0.4 | how much of a guard he puts up for something harmless or missing him |
+| `turnAway`, `whirl` | 0.35, 1.8 | how often he turns his back on it, how fast he turns (rad/s) |
+| `lookAway` | 0.8 | how often a frightened man looks away at the last moment |
+| `stagger`, `reel` | 0.55, 0.5 | going with a knock: steps (m/s), trunk (rad) |
+| `curious` | 1 | how long he looks at things afterwards |
+| `jumpy`, `calm` | 0.6, 12 | fear added when fully rattled, and how long an ordinary man takes to calm down (s) |
+| `wary` | 0.8 | how firmly he keeps his hands up while more may be coming |
+| `loud`, `near` | 9, 4.5 | thud that startles him (Ns at a metre), how near other people have to be to get a look (m) |
+| `hide`, `hideFor` | 0.95, 1.0 | covering his head on the ground: how firmly, for at most how long (s) |
+| `hurts` | 11 | a shove harder than this (Ns) makes him hold the spot |
 | `dazeHead`, `dazeChest` | 16, 75 | a shove harder than this (Ns) loosens his motors |
 
 **Falling** (`FALL` in `src/falls.js`)
@@ -201,6 +223,7 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | `src/contacts.js` | What touched him, where and how hard |
 | `src/foresee.js`, `src/things.js` | What is coming, and where things are |
 | `src/reflex.js`, `src/poses.js` | What he does about it, and the arm and neck maths |
+| `src/feelings.js`, `src/antics.js` | How rattled and curious it leaves him, and the fuss he makes afterwards |
 | `src/falls.js`, `src/recovery.js` | Going down, getting up |
 | `src/surroundings.js`, `src/hands.js` | Support from walls and rails; grabbing, carrying, tossing |
 | `src/traits.js` | Who he is |
