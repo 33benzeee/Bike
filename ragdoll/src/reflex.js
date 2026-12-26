@@ -24,7 +24,7 @@ export const REFLEX = {
   drama: 1,             // how much of a scene he makes of everything (0 none). Fear and reaction size do the rest
   beat: 0.45,           // how often it takes a moment to sink in, and then all at once
   windmill: 1,          // when he really is losing it his arms go round in circles: how big they are (0 never)
-  whirlFrom: 0.72, whirlFor: 0.8, whirling: 9.5, // the wobble that sets that off (less for a nervous man), for about how long at least (s), and how fast they go round (rad/s)
+  whirlFrom: 0.9, whirlFor: 0.8, whirling: 9.5, // the wobble that sets that off (less for a nervous man), for about how long at least (s), and how fast they go round (rad/s)
   tight: 1.35, heed: 0.3, // meanwhile: how hard his trunk holds still, and how much of the whirling his balance is told about
   drop: 1.2,            // how easily a fright makes him drop what he is carrying. A hard man never does
   start: 1, startFor: 0.15, // the start he gives first: how big, and for how long (s): chin in, shoulders up, elbows in, knees soft

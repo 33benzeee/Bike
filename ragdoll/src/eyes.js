@@ -70,7 +70,7 @@ export class Eyes {
   sights() { const out = []; for (const t of this.tracks.values()) if (t.looks > 1) out.push({ o: t.o, p: t.p, v: t.v, age: this.time - t.last, moving: t.moving, person: t.person }); return out; }
 
   update(V, f, dt) {
-    this.time += dt; this.tick++; const H = this.A.head, h = [V.xpos[3 * H], V.xpos[3 * H + 1], V.xpos[3 * H + 2]], R = V.xmat.subarray(9 * H, 9 * H + 9), T = this.time;
+    this.time += dt; this.tick++; const H = this.A.head, h = [V.xpos[3 * H], V.xpos[3 * H + 1], V.xpos[3 * H + 2]], R = [...V.xmat.subarray(9 * H, 9 * H + 9)], T = this.time;
     this.known.level = f.gnd; if (this.tick % 5 === 1) for (const s of f.sole) this.known.mark(s[0], s[1]);                                             // his feet know the ground they stand on, and no more than that
     for (const [k, t] of this.tracks) if (T - t.last > EYES.keep) this.tracks.delete(k);
     this.dizzy = Math.max(0, this.dizzy - dt); if (T > this.next) { this.shutTill = T + EYES.shut; this.next = T + EYES.blink[0] + (EYES.blink[1] - EYES.blink[0]) * Math.random(); }
@@ -84,7 +84,7 @@ export class Eyes {
 
   /** one look with one eye */
   look(h, R) {
-    const { m, d, N, lattice: Z, vec, which, dir, label, dist } = this, e = (this.eye ^= 1), side = e ? -1 : 1, off = e * N, g = m.geom_bodyid, roots = m.body_rootid; this.looked = (this.looked || 0) + 1;
+    const { m, d, N, lattice: Z, vec, which, dir, label, dist } = this, e = (this.eye ^= 1), side = e ? -1 : 1, off = e * N; this.looked = (this.looked || 0) + 1;
     const eye = [0, 1, 2].map((k) => h[k] + 0.085 * R[3 * k] + 0.0325 * side * R[3 * k + 1] + 0.17 * R[3 * k + 2]), [r0, r1, r2, r3, r4, r5, r6, r7, r8] = R;
     const cy = Math.cos(this.gaze.yaw), sy = Math.sin(this.gaze.yaw), cp = Math.cos(this.gaze.pitch), sp = Math.sin(this.gaze.pitch), F0 = cp * cy, F1 = cp * sy, U0 = -sp * cy, U1 = -sp * sy, turn = TAU * Math.random(), ct = Math.cos(turn), st = Math.sin(turn);
     const top = Math.sin(EYES.up * D), low = -Math.sin(EYES.down * D), out = Math.cos(EYES.side * D) / Math.sin(EYES.side * D), nose = Math.tan(EYES.nose * D); this.rim = [3 * off, side, top, low, out, nose];
@@ -96,7 +96,7 @@ export class Eyes {
     }
     const M = Math.ceil(n / 32) * 32; for (let j = 3 * n; j < 3 * M; j += 3) { vec[j] = vec[j + 1] = 0; vec[j + 2] = 1; }       // the engine wants buffers of exactly the right size
     let P = this.pools.get(M); if (!P) this.pools.set(M, (P = { gid: new this.mj.IntBuffer(M), far: new this.mj.DoubleBuffer(M) }));
-    this.mj.mj_multiRay(m, d, eye, vec.subarray(0, 3 * M), null, 1, this.A.head, P.gid, P.far, null, M, 25); const G = P.gid.GetView(), T = P.far.GetView(); let found = null;
+    this.mj.mj_multiRay(m, d, eye, vec.subarray(0, 3 * M), null, 1, this.A.head, P.gid, P.far, null, M, 25); const G = P.gid.GetView(), T = P.far.GetView(), g = m.geom_bodyid, roots = m.body_rootid; let found = null;      // only now: if the engine had to ask for more memory, tables from before are dead
     for (let j = 0; j < n; j++) {
       const i = off + which[j], l = T[j], id = G[j]; dist[i] = l; if (id < 0 || l < 0) { label[i] = SKY; continue; }
       const b = g[id]; if (b === 0) { if (id > 0) { label[i] = WALL; this.solid.add(id - 1); } else label[i] = FLOOR; if (l < 9) this.known.mark(eye[0] + l * vec[3 * j], eye[1] + l * vec[3 * j + 1]); continue; }

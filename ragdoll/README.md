@@ -217,7 +217,7 @@ with `alert: false` has no reflexes and doesn't look.
 | `drama` | 1 | how much of a scene he makes of everything; fear and reaction size do the rest |
 | `beat` | 0.45 | how often a surprise takes a moment to sink in |
 | `windmill` | 1 | when he really is losing it his arms go round in circles: how big (0 never) |
-| `whirlFrom`, `whirlFor`, `whirling` | 0.72, 0.8, 9.5 | the wobble that sets that off, for about how long (s), how fast they go round (rad/s) |
+| `whirlFrom`, `whirlFor`, `whirling` | 0.9, 0.8, 9.5 | the wobble that sets that off, for about how long (s), how fast they go round (rad/s) |
 | `tight`, `heed` | 1.35, 0.3 | meanwhile: how hard his trunk holds still, how much of the whirling his balance is told about. Without these two he falls more than twice as often in Stumble |
 | `drop` | 1.2 | how easily a fright makes him drop what he carries. A tough one never does |
 | `start`, `startFor` | 1, 0.15 | the start he gives first: size, length (s) |

@@ -139,6 +139,7 @@ export class Sound {
       h.heard = true; const thing = typeof h.by === 'object' ? h.by : null, v = clamp((h.push - 1.5) / 32, 0, 1), at = this.place(h.at), head = h.region === 'head', limb = /^(arm|leg)/.test(h.region);
       const rail = h.by === 'something' && D.around.solid.find((b) => gapBox(b.p, b.R, b.s, h.at) < 0.3); if (h.by === 'something' && !rail && !sim.dummies.some((q) => q !== D && Math.hypot(q.f.x - D.f.x, q.f.y - D.f.y) < 1.4)) continue;          // only his own arm against his own leg
       if (this.drowned(me, head ? 'bonk' : 'thud', v)) continue; if (head) this.bonk(v, at); else this.thud(v, limb ? (h.part.startsWith('hand') || h.part.startsWith('forearm') ? 0.15 : 0.4) : 1, at);
+      if (thing?.wood && !this.wait('stick', 0.12)) this.wood(v, 0.1, at);
       if (thing?.mass > 300) this.bang(clamp(h.push / 120, 0.2, 1), at); if (rail?.rail && !this.wait('clang', 0.4)) this.clang(v, at);
       const hurt = thing ? h.push * (head ? 2.2 : 1) : h.push * (head ? 1.6 : 0.6); if (hurt > (thing ? 5 : 14)) this.speak(D, me, hurt > 45 ? this.one(['yow', 'oof', 'bah', 'ow']) : head ? this.one(['ow', 'ow', 'bah', 'ngh', 'yow']) : this.one(['oof', 'oof', 'ngh', 'bah', 'ow']), clamp(hurt / 60, 0.05, 1), 4 + clamp(hurt / 60, 0, 0.9), mouth, 1, rnd(...SOUND.wince));
       else if (thing && up && /chest|belly|back/.test(h.region + h.part) && !this.wait('tickle', 3)) this.speak(D, me, 'giggle', 0.5, 1.7, mouth, 0.6, 0.15);      // too soft to hurt: it tickles

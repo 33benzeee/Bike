@@ -10,12 +10,12 @@ const nums = (a) => a.map((v) => +v.toFixed(4)).join(' ');
 /**
  * One thing made of parts: the same list makes the colliders and the picture. joints: xml, or 'free'.
  * parts: { mat, s: half sizes | ball: radius, p, yaw, pitch, roll, mass, grip, ghost: only a picture }
- * size: rough half sizes, for his eyes and his bruises; still: a floor, not something that comes at him.
+ * size: rough half sizes, for his eyes and his bruises; wood: sounds like it; still: a floor, not something that comes at him.
  */
-function build(L, name, { p = [0, 0, 0], yaw = 0, joints = 'free', parts, size, still, deck }) {
+function build(L, name, { p = [0, 0, 0], yaw = 0, joints = 'free', parts, size, still, deck, wood }) {
   const geoms = parts.filter((q) => !q.ghost).map((q) => `<geom type="${q.ball ? 'sphere' : 'box'}" size="${q.ball || nums(q.s)}" pos="${nums(q.p)}" quat="${nums(quat(q))}" mass="${q.mass ?? 1}" ${q.grip != null ? `priority="${q.first ?? 3}" friction="${q.grip} 0.005 0.0005"` : 'friction="0.6 0.01 0.001"'}/>`).join('');
   L.xml.world.push(`<body name="${name}" pos="${nums(p)}" quat="${nums(quat({ yaw }))}">${joints === 'free' ? `<freejoint name="${name}"/>` : joints}${geoms}</body>`);
-  L.machines.push({ body: name, parts }); if (size) L.movers.push({ name, kind: 'box', s: size, p, mass: parts.reduce((a, q) => a + (q.ghost ? 0 : q.mass ?? 1), 0), still, deck }); return L;
+  L.machines.push({ body: name, parts }); if (size) L.movers.push({ name, kind: 'box', s: size, p, mass: parts.reduce((a, q) => a + (q.ghost ? 0 : q.mass ?? 1), 0), still, deck, wood }); return L;
 }
 const motor = (L, name, kind, o) => L.xml.act.push(`<${kind} name="${name}" joint="${name}" ${o}/>`);
 /** send person k somewhere, unless the player is steering */
@@ -29,7 +29,7 @@ const SKIN = [0x3f7be0, 0xe8727a, 0x35a37c, 0xf0a32f, 0x8f7fd6, 0xe58fb0];
 function rake(L, i, x, y) {
   const n = `rake_${i}`; L.box('coral', x - 0.54, y, 0.006, 0.56, 0.66, 0.012); (L.rakes ||= []).push({ n, x, y });
   // the body sits in the middle of the handle and turns about its far end, so that he can see, and feel, what it is that hits him
-  build(L, n, { p: [x + 0.8, y, 0.04], size: [0.84, 0.05, 0.05], still: true, joints: `<joint name="${n}" pos="-0.8 0 0" axis="0 -1 0" range="0 2.2" damping="0.05"/>`, parts: [
+  build(L, n, { p: [x + 0.8, y, 0.04], size: [0.84, 0.05, 0.05], still: true, wood: true, joints: `<joint name="${n}" pos="-0.8 0 0" axis="0 -1 0" range="0 2.2" damping="0.05"/>`, parts: [
     { mat: 'yellow', s: [0.8, 0.026, 0.026], p: [0, 0, 0], mass: 1 }, { mat: 'coral', s: [0.045, 0.15, 0.045], p: [0.8, 0, 0], mass: 1 }, { ghost: true, mat: 'dark', s: [0.03, 0.27, 0.03], p: [-0.8, 0, 0] },
     ...[-2, -1, 0, 1, 2].map((k) => ({ ghost: true, mat: 'dark', s: [0.012, 0.012, 0.11], p: [-0.8, k * 0.12, 0.13] }))] }); motor(L, n, 'motor', 'ctrlrange="0 200"');
 }

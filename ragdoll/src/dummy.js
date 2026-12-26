@@ -28,7 +28,7 @@ export { CARRY, H_STAND };
 export class Dummy {
   /** @param world { mj, m, d, V, ground, brains, level } @param A his body (senses.js, anatomy) @param tag prefix of his names in the model */
   constructor(world, A, tag = '', who = {}) {
-    const { mj, m, d, V, ground, brains, level } = world; Object.assign(this, { mj, m, d, V, A, ground, tag, name: who.name || '' });
+    const { mj, m, d, V, ground, brains, level } = world; Object.assign(this, { mj, m, d, V, A, ground, tag, name: who.name || '', views: world.views || (() => {}) });      // views: the engine may have moved its memory, take the numbers from where they are now
     this.obs = new Float32Array(NOBS); this.out = new Float64Array(NA); this.f = {}; this.events = [];
     this.mind = { act: new Float64Array(NA), cmd: [0, 0, 0, 0, 0], load: [0, 0], armBusy: [false, false] };
     this.want = { dir: 0, speed: 0, crouch: 0, bend: 0, grab: false, toss: false, limp: false, look: [0, 0], run: false };
@@ -69,7 +69,7 @@ export class Dummy {
     // --- what has touched him, and what is coming
     const hits = this.hits = this.touch.take(V, this.things, this.ground, dt), held = hands.held();
     for (const h of hits) if (h.by !== held) reflex.felt(h, f, V); reflex.ache(this.touch.shock, this.touch.done.filter((h) => h.by !== held), hands.busy());
-    const eyes = this.sight; if (this.alert) { eyes.ask = reflex.gaze || null; eyes.update(V, f, dt); }
+    const eyes = this.sight; if (this.alert) { eyes.ask = reflex.gaze || null; eyes.update(V, f, dt); this.views(); }
     const threats = this.alert ? this.eyes.update(V, f, eyes, this.things, held, this.t, dt) : [];
     if (this.alert) {
       if (this.touch.shock.head > EYES.dizzy) eyes.dizzy = Math.max(eyes.dizzy, Math.min(3.5, this.touch.shock.head / EYES.dizzy));                 // seeing stars
