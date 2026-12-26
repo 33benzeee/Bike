@@ -4,13 +4,13 @@
 import { nearest, place } from './things.js';
 import { quat, matrix } from './level.js';
 
-export const GRAB = { reach: 0.85, from: 0.45, slip: 0.11, shut: 0.048, thin: 0.05, calm: 0.8 };   // arm's length from the shoulder (m); wobble that sets it off; how far his palm may slide off a rail before he has lost it (m); how near the palm is when the fingers start to close (m); half thickness of what a hand goes round (m); how long he holds on once steady (s)
+export const GRAB = { reach: 0.85, from: 0.45, slip: 0.11, shut: 0.04, after: 0.8, thin: 0.05, calm: 0.8 };   // arm's length from the shoulder (m); wobble that sets it off; how far his palm may slide off a rail before he has lost it (m); how near the palm is when the fingers start to close (m); how long he keeps trying once he is steady (s); half thickness of what a hand goes round (m); how long he holds on once steady (s)
 
 export class Surroundings {
   constructor(A, limbs, motors, fingers, touch, fixed, events) {
     Object.assign(this, { A, limbs, motors, fingers, touch, events }); motors.layer('support', { rise: 10, fall: 4, speed: 16 });
     this.solid = fixed.map((b) => ({ p: b.p, s: b.s, R: b.R || (b.R = matrix(quat(b))), rail: b.rail || [0, 1, 2].filter((k) => b.s[k] < GRAB.thin).length >= 2 }));
-    this.hold = [null, null]; this.calm = 0; this.shut = [0, 0];
+    this.hold = [null, null]; this.calm = 0; this.shut = [0, 0]; this.miss = [0, 0];
   }
   letGo() { this.hold = [null, null]; this.shut = [0, 0]; }
 
@@ -22,7 +22,7 @@ export class Surroundings {
 
   /** @returns true while a hand is on, or on its way to, something solid */
   update(V, f, wobble, falling, loose, free, dt) {
-    const A = this.A, X = V.xpos, shaky = wobble > GRAB.from || falling, go = shaky || this.after > 0; this.after = Math.max(0, (this.after || 0) - (shaky ? 0 : 2 * dt)); this.calm = shaky ? 0 : this.calm + dt; let any = false;
+    this.dt = dt; const A = this.A, X = V.xpos, shaky = wobble > GRAB.from || falling, go = shaky || this.after > 0; this.after = Math.max(0, (this.after || 0) - (shaky ? 0 : 2 * dt)); this.calm = shaky ? 0 : this.calm + dt; let any = false;
     if (!free) { this.letGo(); return false; }
     for (let s = 0; s < 2; s++) {
       const h = this.hold[s], P = 3 * A.palms[s], palm = [V.site_xpos[P], V.site_xpos[P + 1], V.site_xpos[P + 2]], b = 3 * A.partIds[A.parts.indexOf(s ? 'uparm_R' : 'uparm_L')], sh = [X[b], X[b + 1], X[b + 2]];
@@ -37,8 +37,8 @@ export class Surroundings {
       if (!best) continue; any = true; const n = best.n;
       if (best.q.rail && !best.q.o) {
         const r = this.over(best.q, n); r.q = best.q; this.toRail(V, s, r, palm, sh);
-        if (shaky) this.after = 0.8;
-        if (r.near < 0.075 + r.half) { this.shut[s] += dt; if (this.shut[s] > 0.05 && this.pressed(s) > 8 && this.fingers.closed(s) > 0.25) { this.hold[s] = r; this.events.push({ type: 'grab', side: s, rail: true }); } } else this.shut[s] = 0;
+        if (shaky) this.after = GRAB.after;
+        if (r.near < GRAB.shut + r.half) { this.shut[s] += dt; if (this.shut[s] > 0.05 && this.pressed(s) > 8 && this.fingers.closed(s) > 0.3 && !this.miss[s]) { this.hold[s] = r; this.events.push({ type: 'grab', side: s, rail: true }); } } else this.shut[s] = 0;
         continue;
       }
       const l = Math.hypot(n[0] - palm[0], n[1] - palm[1], n[2] - palm[2]) || 1, to = n.map((v, k) => v + ((v - palm[k]) / l) * 0.05);
@@ -52,15 +52,16 @@ export class Surroundings {
   toRail(V, s, r, palm, sh) {
     let ox = r.on[0] - sh[0], oy = r.on[1] - sh[1]; const k = ox * r.d[0] + oy * r.d[1]; ox -= k * r.d[0]; oy -= k * r.d[1]; const l = Math.hypot(ox, oy) || 1; ox /= l; oy /= l;       // outwards, across the rail
     const x = [palm[0] - r.on[0], palm[1] - r.on[1], palm[2] - r.on[2]], a = x[0] * r.d[0] + x[1] * r.d[1] + x[2] * r.d[2]; r.near = Math.hypot(x[0] - a * r.d[0], x[1] - a * r.d[1], x[2] - a * r.d[2]);
-    const close = r.near < GRAB.shut + r.half || (r.near < 0.13 && this.pressed(s) > 8), side = -((palm[0] - r.on[0]) * ox + (palm[1] - r.on[1]) * oy), above = palm[2] - r.on[2], up = close || Math.abs(side) < 0.05 ? -0.03 : r.half + 0.07, to = [r.on[0], r.on[1], r.on[2] + up];
+    if (this.fingers.closed(s) > 0.88) this.miss[s] = 0.15; else this.miss[s] = Math.max(0, this.miss[s] - this.dt);      // a fist with nothing in it: open up and try again
+    const close = !this.miss[s] && r.near < (this.hold[s] ? 0.075 : GRAB.shut) + r.half, hook = !this.miss[s] && r.near < 0.12, side = -((palm[0] - r.on[0]) * ox + (palm[1] - r.on[1]) * oy), above = palm[2] - r.on[2], up = close || hook || Math.abs(side) < 0.05 ? -0.03 : r.half + 0.07, to = [r.on[0], r.on[1], r.on[2] + up];
     const q = this.limbs.point(V, s, to, { stiff: close ? 2.5 : 1.5 }); for (let i = 0; i < 4; i++) this.motors.ask('support', 15 + 4 * s + i, q[i]);
     const w = Math.max(-1.75, Math.min(0.2, r.near < 0.2 ? Math.atan2(-above, side) : -1.25)), u = Math.cos(w), v = Math.sin(w);      // palm towards the rail from wherever it is, fingers over the top
-    this.fingers.ask(s, close ? 'grip' : 'ready', [u * ox, u * oy, v], 1, [-v * ox, -v * oy, u]);
+    this.fingers.ask(s, close ? 'grip' : hook ? 'hook' : 'over', [u * ox, u * oy, v], 1, [-v * ox, -v * oy, u]);
   }
 
   /** hold on, until he is steady again or it is pulled out of his hand */
   keep(V, s, h, palm, sh) {
-    this.toRail(V, s, h, palm, sh); const off = h.near > GRAB.slip + h.half; if (off || this.calm > GRAB.calm) { this.hold[s] = null; this.shut[s] = 0; if (off) this.events.push({ type: 'slip' }); return false; }
+    this.toRail(V, s, h, palm, sh); const off = h.near > GRAB.slip + h.half || this.miss[s] > 0; if (off || this.calm > GRAB.calm) { this.hold[s] = null; this.shut[s] = 0; if (off) this.events.push({ type: 'slip' }); return false; }
     return true;
   }
 }

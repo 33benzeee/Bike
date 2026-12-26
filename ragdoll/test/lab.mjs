@@ -7,6 +7,7 @@ import { make, run } from './lib.mjs';
 import { SCENES, room } from '../src/scenes.js';
 import { NA } from '../src/senses.js';
 import { N, MOTOR } from '../src/motors.js';
+import { quat } from '../src/level.js';
 
 const rows = [], ok = (k, name, pass, value) => { rows.push(pass); console.log(`${pass ? 'ok  ' : 'FAIL'} ${String(k).padEnd(7)} ${name.padEnd(58)} ${value}`); };
 const n2 = (x) => (Math.round(x * 100) / 100).toString(), mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0), rnd = (a, b) => a + (b - a) * Math.random();
@@ -24,7 +25,25 @@ function toss(s, o, secs = 3) {
   r.fell = D.falls > 0; r.at = [...D.f.com]; return r;
 }
 
+/** forearm out in front, palm up, and something put in his right hand. He closes his fingers on it, and then it is up to the fingers. */
+async function handed(o) {
+  const L = room({ people: [{ start: [-20, -20, 0], alert: false }] }); L.loose.push({ name: 'it', p: [50, 50, 0.5], yaw: 0, mat: 'crate', ...o }); const s = await make({ level: L }), D = s.dummy, V = D.V, A = D.A, it = s.m.body_jntadr[s.id('mjOBJ_BODY', 'it')], q = s.m.jnt_qposadr[it], P = 3 * A.palms[1], b = s.id('mjOBJ_BODY', 'it');
+  let mode = 'open', face = [0, 0, 1]; const pose = [0.1, 0.12, 0, -1.5], hold = (secs, each) => { for (let i = 0; i < secs / 0.005; i++) { for (let k = 0; k < 4; k++) D.motors.ask('hands', 19 + k, pose[k]); D.fingers.ask(1, mode, face); s.step(); each?.(i * 0.005); } };
+  const away = () => Math.hypot(...[0, 1, 2].map((k) => V.xpos[3 * b + k] - V.site_xpos[P + k]));
+  hold(1); mode = 'ready'; hold(0.3); const M = V.xmat, h = 9 * A.hands[1], r = Math.max(...o.s.slice(1)), at = [0, 1, 2].map((k) => V.site_xpos[P + k] - 0.024 * M[h + 3 * k + 2] + (k === 2 ? 0.012 + r : 0)); V.qpos.set([...at, ...quat({ yaw: D.f.yaw + Math.PI / 2 })], q); V.qvel.fill(0, s.m.jnt_dofadr[it], s.m.jnt_dofadr[it] + 6); hold(0.08); mode = 'grip'; hold(0.7);
+  return { s, D, V, hold, away, b, turn: (f) => { face = f; }, let: () => { mode = 'open'; } };
+}
+
 const tests = {
+  async fingers() {
+    const k = 'fingers', bar = { kind: 'box', mass: 1, s: [0.25, 0.022, 0.022] }, ball = { kind: 'ball', mass: 0.5, r: 0.042, s: [0.042, 0.042, 0.042] };
+    for (const [name, o, most] of [['a bar', bar, 60], ['a ball', ball, 15]]) {
+      const t = await handed(o), D = t.D, touching = () => { const on = new Set(), m = t.s.m; for (let i = 0; i < t.s.d.ncon; i++) { const c = t.s.d.contact.get(i), a = m.geom_bodyid[c.geom1], b = m.geom_bodyid[c.geom2]; c.delete(); if (a === t.b || b === t.b) on.add(t.s.mj.mj_id2name(m, t.s.mj.mjtObj.mjOBJ_BODY.value, a === t.b ? b : a)); } return [...on].filter((n) => /index|middle|ring|little|thumb/.test(n)); };
+      const round = D.fingers.closed(1), on = touching(); t.turn([0, 0, -1]); t.hold(2.5); const kept = t.away() < 0.1;
+      let pull = 0; t.hold(12, () => { if (t.away() < 0.12) { pull += 0.005 * 25; t.s.d.xfrc_applied[6 * t.b + 2] = -pull; } else t.s.d.xfrc_applied[6 * t.b + 2] = 0; });
+      ok(k, `goes round ${name} with his fingers`, on.length >= 4 && on.some((n) => /thumb/.test(n)), `${on.length} finger bones on it, ${n2(round)} closed`); ok(k, `holds ${name} with the palm down`, kept, kept ? 'still there after 2.5 s' : 'dropped it'); ok(k, `lets go of ${name} when it is pulled hard enough`, pull > most && pull < 295, n2(pull) + ' N');
+    }
+  },
   async motors() {
     const s = await one(), D = s.dummy, V = D.V, M = D.motors; let over = 0, jump = 0, past = 0, push = 0; const was = new Float64Array(N);
     for (const a of [0.3, 2, -1.5]) s.throwAt(0, { a, dist: 5 + 3 * Math.abs(a), speed: 8, mass: 9 }); was.set(M.target);

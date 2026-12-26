@@ -18,7 +18,9 @@ export const GRIPS = {
   catch: { curl: 0.1, thumb: 0.15, pull: 0.7, wrist: 2 },          // about to land on it
   flat: { curl: 0, thumb: -0.4, pull: 0.8, wrist: 1.4 },           // pushing
   hold: { curl: 0.15, thumb: -0.4, pull: 1, wrist: 1.6, cup: 0.22 }, // a palm each side of something square, pressed on it
-  ready: { curl: 0.25, thumb: 0.5, pull: 0.6, wrist: 1.5 },        // round something, not touching yet
+  ready: { curl: 0.45, thumb: 1.2, pull: 0.6, wrist: 1.5 },        // round something, not touching yet: a cup, thumb across from the fingers
+  over: { curl: 0.25, thumb: 0.5, pull: 0.6, wrist: 1.5 },         // coming down on a rail, thumb out of its way
+  hook: { curl: 1.1, thumb: 0.5, pull: 0.8, wrist: 2 },            // fingers over it, palm not on it yet
   grip: { curl: 3, thumb: 3, pull: 1, wrist: 2 },                  // closed on it with all he has
   round: { curl: 0.7, thumb: 0.5, pull: 0.8, wrist: 1.4, cup: 0.1 }, // the same for a ball: fingers bent round it
   fist: { curl: 1.9, thumb: 2.1, pull: 0.45, wrist: 1 },           // clutching a sore spot, flinching
