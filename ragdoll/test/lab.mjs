@@ -4,14 +4,16 @@
 //   node test/lab.mjs              everything (a few minutes)
 //   node test/lab.mjs 2 3 motors   just those. Run a few at once in separate shells to save time.
 import { make, run } from './lib.mjs';
-import { SCENES, room } from '../src/scenes.js';
+import { room } from '../src/scenes.js';
+import { LAB } from '../src/lab.js';
+import { SILLY } from '../src/silly.js';
 import { NA } from '../src/senses.js';
 import { N, MOTOR } from '../src/motors.js';
 import { CHOICES } from '../src/wardrobe.js';
 
 const rows = [], ok = (k, name, pass, value) => { rows.push(pass); console.log(`${pass ? 'ok  ' : 'FAIL'} ${String(k).padEnd(7)} ${name.padEnd(58)} ${value}`); };
 const n2 = (x) => (Math.round(x * 100) / 100).toString(), mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0), rnd = (a, b) => a + (b - a) * Math.random();
-const one = (o = {}) => make({ people: [{ start: [-20, -20, 0], ...o }] }), scene = (id) => make({ level: SCENES.find((s) => s.id === id).make() });
+const one = (o = {}) => make({ people: [{ start: [-20, -20, 0], ...o }] }), scene = (id) => make({ level: LAB.find((s) => s.id === id).make() });
 const outside = (s) => { let f = 0; for (const x of s.d.xfrc_applied) f += Math.abs(x); for (const x of s.d.qfrc_applied) f += Math.abs(x); return f; };
 const head = (D) => D.V.xpos.slice(3 * D.A.head, 3 * D.A.head + 3), HEAD = 9, isArm = (p) => /arm|hand/.test(p);
 
@@ -103,6 +105,18 @@ const tests = {
     s = await make({ level: line({ alert: false }) }); const off = CHOICES.map(() => 0), hit = CHOICES.map(() => 0); for (let i = 0; i < 6; i++) { s.reset(); run(s, 0.7); s.dummies.forEach((D, k) => s.shots.length > k && k % 2 === i % 2 && s.throwAt(k, { a: rnd(-0.6, 0.6), dist: 3, speed: 8, mass: 3, at: 1.78 })); const h = s.dummies.map(() => 0); run(s, 2.5, () => s.dummies.forEach((D, k) => { h[k] = Math.max(h[k], D.touch.now[HEAD]); })); s.dummies.forEach((D, k) => { if (k % 2 === i % 2 && h[k] > 150) { hit[k]++; off[k] += !on(s, CHOICES[k]); } }); }
     const H = hit.reduce((a, b) => a + b), F = off.reduce((a, b) => a + b); ok('hats', 'a 3 kg box to the head sends it flying', F >= 0.7 * H && H > 8, `${F} of ${H} (${CHOICES.map((w, k) => `${w} ${off[k]}/${hit[k]}`).join(', ')})`);
     const cost = async (wear) => { const s = await one({ wear }); run(s, 1); const t = performance.now(); run(s, 6); return (performance.now() - t) / 6; }, bare = await cost(), cone = await cost('cone'), three = await cost('stack'); console.log(`             cost per second of play: ${n2(bare)} ms bare, ${n2(cone)} with a cone, ${n2(three)} with three hats`);
+  },
+  async silly() {
+    for (const g of SILLY) {
+      const s = await scene(g.id), n = 3; let bad = 0, far = 0, fell = 0, back = 0, ms = 0; const first = [];
+      for (let i = 0; i < n; i++) {
+        s.reset(); const down = s.dummies.map(() => 0), t0 = performance.now(); let f = 0;
+        run(s, 20, () => { s.dummies.forEach((D, k) => { for (const e of D.events.splice(0)) { if (!f && (e.type === 'fall' || (e.type === 'hit' && e.force > 1500))) f = s.time; if (e.type === 'fall') { fell++; down[k] = 1; } if (e.type === 'up' && down[k]) { back++; down[k] = 0; } } }); });
+        ms += performance.now() - t0; first.push(f || 20); const V = s.views(); for (const x of V.qpos) bad += !Number.isFinite(x);
+        for (let b = 1; b < s.m.nbody; b++) if (!s.shots.some((o) => o.id === b && !o.live)) far = Math.max(far, Math.hypot(V.xpos[3 * b], V.xpos[3 * b + 1], V.xpos[3 * b + 2]));
+      }
+      ok('silly', `${g.title}: starts, restarts, stays in the room`, !bad && !s.hiccups && far < 80 && (fell < 3 || back >= 0.5 * fell), `first knock ${n2(mean(first))} s, ${fell} falls, up again ${back}, ${n2(far)} m away at most, ${Math.round(ms / (20 * n))} ms per second`); s.free();
+    }
   },
 };
 

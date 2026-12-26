@@ -138,7 +138,7 @@ export class View {
     }
     for (const o of L.hats || []) { const m = drawHat(THREE, o, this.mat); this.w.add(m); this.bodies.push({ mesh: m, id: o.id }); }
     for (const q of L.paint || []) { const m = new THREE.Mesh(new THREE.PlaneGeometry(q.w, q.h), this.mat[q.mat]); m.position.set(...q.p); m.receiveShadow = true; this.w.add(m); }
-    for (const k of L.machines) { const g = new THREE.Group(); this.w.add(g); for (const p of k.parts) { const m = new THREE.Mesh(p.wheel ? new THREE.CylinderGeometry(p.wheel, p.wheel, p.w, 24) : chamferBox(...p.s, 0.02), this.mat[p.mat]); m.position.set(...p.p); if (p.pitch) m.rotation.y = p.pitch; m.castShadow = m.receiveShadow = true; g.add(m); } this.bodies.push({ mesh: g, id: k.id }); if (k.body === 'plate') this.plate = g.children[0]; }
+    for (const k of L.machines) { const g = new THREE.Group(); this.w.add(g); for (const p of k.parts) { const m = new THREE.Mesh(p.wheel ? new THREE.CylinderGeometry(p.wheel, p.wheel, p.w, 24) : p.ball ? new THREE.SphereGeometry(p.ball, 28, 18) : chamferBox(...p.s, 0.02), this.mat[p.mat]); m.position.set(...p.p); m.rotation.set(p.roll || 0, p.pitch || 0, p.yaw || 0, 'ZYX'); m.castShadow = m.receiveShadow = true; g.add(m); } this.bodies.push({ mesh: g, id: k.id }); if (k.body === 'plate') this.plate = g.children[0]; }
   }
 
   /** the dummy: one block per rigid body, tapered like the one in the video */
