@@ -424,7 +424,8 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
       else if (e.t > 250 && e.upTime == 0) { if (!e.scored) { score(S, e, false); late = e.rung >= 0; } }
     }
     for (int s = 0; s < 2; s++) R[20] += pow(fmax(0, fpk[s] / L.weight - 1.8), 2);
-    R[21] = pow(fmax(0, mju_norm3(f.v) - 1.6), 2);
+    R[21] = pow(fmax(0, mju_norm3(f.v) - 0.8), 2) + pow(fmax(0, mju_norm3(f.comv) - 0.8), 2);   // no leaping about
+    R[24] = !bodyHit && !e.touch[0] && !e.touch[1]; R[25] = f.h < 0.75 && !e.touch[0] && !e.touch[1];
     R[22] = 0.1 * (f.w[0] * f.w[0] + f.w[1] * f.w[1] + f.w[2] * f.w[2]);
     double sw = pow(fmax(0, f.foot[1][1] - f.foot[0][1]), 1); R[9] = sw;   // crossed legs
     for (int j = 3; j < 15; j++) if (j == 3 || j == 4 || j == 9 || j == 10) { double z = d->qpos[L.qadr[j]] - L.neutral[j]; R[16] += z * z; }
