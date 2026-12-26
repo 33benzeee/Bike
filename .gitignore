@@ -4,3 +4,4 @@ node_modules/
 __pycache__/
 ragdoll/train/*.so
 ragdoll/runs/
+MUJOCO_LOG.TXT
