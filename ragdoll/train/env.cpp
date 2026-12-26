@@ -158,7 +158,7 @@ static void newCommand(const Sim& S, Env& e) {
   if (S.mode == 1) return;
   double k = e.pupil ? p[P_STAND] * r.u() * 1.4 : r.u();
   if (k < p[P_STAND]) {                                  // stand, maybe crouch and bend
-    if (e.pupil || r.u() < 0.65) { if (r.u() < 0.85) e.cmd[3] = -r.u() * p[P_CROUCH]; if (r.u() < 0.6) e.cmd[4] = r.u() * p[P_BEND]; }
+    if (e.pupil || r.u() < 0.65) { if (r.u() < (e.pupil ? 0.65 : 0.85)) e.cmd[3] = -r.u() * p[P_CROUCH]; if (r.u() < (e.pupil ? 0.75 : 0.6)) e.cmd[4] = r.u() * p[P_BEND]; }
     if (r.u() < 0.25) e.cmd[2] = r.u(-1, 1) * p[P_WZ];   // turn on the spot
   } else {
     e.cmd[0] = r.u() < 0.8 ? r.u(0.2, p[P_VXMAX]) : r.u(p[P_VXMIN], 0.3);
@@ -325,7 +325,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
     double hT = HNOM + e.cmd[3] - 0.05 * clampd(sp - 1.5, 0, 1.5) / 1.5, dh = f.h - hT;
     R[3] = 0.5 * exp(-dh * dh / 0.004) + 0.5 * fmax(0, 1 - fabs(dh) / 0.4);            // sharp near the mark, but warmer all the way in
     double lean = e.cmd[4] + 0.07 * clampd(e.cmd[0] - 1.0, 0, 2), ex = f.up[0] - sin(lean), ey = f.up[1], ez = f.up[2] - cos(lean);
-    double e2 = ex * ex + ey * ey + ez * ez; R[4] = 0.5 * exp(-e2 / 0.06) + 0.5 * fmax(0, 1 - sqrt(e2) / 1.2);
+    double e2 = ex * ex + ey * ey + ez * ez; R[4] = 0.5 * exp(-e2 / 0.06) + 0.5 * fmax(0, 1 - sqrt(e2));
     int nt = e.touch[0] + e.touch[1];
     if (moving) {                                        // one foot at a time, for a decent while
       double mode = 1e9, want = p[P_STRIDE] - 0.06 * clampd(sp - 1, 0, 2), longest = fmax(e.air[0], e.air[1]);
@@ -359,7 +359,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
     if (!moving) R[25] = qv2 * 0.05 + f.comv[0] * f.comv[0] + f.comv[1] * f.comv[1];
     // a crouching lesson: he starts low, and popping back up against the order ends it
     if (e.low > 1) e.low--;
-    else if (e.low && (dh > clampd(-0.5 * e.cmd[3], 0.035, 0.09) || e2 > (e.cmd[4] > 0.1 ? clampd(0.03 + 0.25 * e.cmd[4] * e.cmd[4], 0, 0.2) : 0.2))) quit = true;
+    else if (e.low && (dh > clampd(-0.5 * e.cmd[3], 0.035, 0.09) || e2 > (e.cmd[4] > 0.1 ? 0.03 + 0.12 * e.cmd[4] * e.cmd[4] : 0.2))) quit = true;
     fall = f.up[2] < 0.25 || f.h < 0.4 || f.pup[2] < 0.15;    // same bar whatever the order: a crouch must survive being told to stand
   } else {
     // Getting up. No poses: paid for how high the head is, for being the right way up,
