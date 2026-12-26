@@ -23,30 +23,39 @@ function walk(sim, k, to, speed) { const D = sim.dummies[k], f = D.f, w = D.want
 const SKIN = [0x3f7be0, 0xe8727a, 0x35a37c, 0xf0a32f, 0x8f7fd6, 0xe58fb0];
 
 /**
- * A practical joke. The pad in front of the tines lets go of a spring, which throws the handle up until it is nearly
- * upright, with a limited pull. From there on it is just a heavy stick. Lying on the floor it is only floor to him.
+ * A practical joke, in four honest parts. The pad is a button on a stiff spring: it takes about 300 N to push it down.
+ * Pushed down, it lets go of the catch that holds the handle. A strong spring then throws the handle up, and only the
+ * spring: 1.8 kg, and whatever is in the way gets it. After a second a winch winds it down again, and the catch bites
+ * once nobody is standing on the pad. The code below is the catch and the winch. It never asks where he is.
  */
+const RAKE = { spring: 125, ref: 1.6, pad: 14000, down: -0.007 };
 function rake(L, i, x, y) {
-  const n = `rake_${i}`; L.box('coral', x - 0.54, y, 0.006, 0.56, 0.66, 0.012); (L.rakes ||= []).push({ n, x, y });
+  const n = `rake_${i}`, b = `pad_${i}`; (L.rakes ||= []).push({ n, b, x, y });
+  build(L, b, { p: [x - 0.54, y, 0.02], size: [0.28, 0.33, 0.006], still: true, deck: true, joints: `<joint name="${b}" type="slide" axis="0 0 1" range="-0.012 0" stiffness="${RAKE.pad}" springref="0.014" damping="120"/>`, parts: [{ mat: 'coral', s: [0.28, 0.33, 0.006], p: [0, 0, 0], mass: 1.5, grip: 1, first: 1 }] });
   // the body sits in the middle of the handle and turns about its far end, so that he can see, and feel, what it is that hits him
-  build(L, n, { p: [x + 0.8, y, 0.04], size: [0.84, 0.05, 0.05], still: true, wood: true, joints: `<joint name="${n}" pos="-0.8 0 0" axis="0 -1 0" range="0 2.2" damping="0.05"/>`, parts: [
-    { mat: 'yellow', s: [0.8, 0.026, 0.026], p: [0, 0, 0], mass: 1 }, { mat: 'coral', s: [0.045, 0.15, 0.045], p: [0.8, 0, 0], mass: 1 }, { ghost: true, mat: 'dark', s: [0.03, 0.27, 0.03], p: [-0.8, 0, 0] },
-    ...[-2, -1, 0, 1, 2].map((k) => ({ ghost: true, mat: 'dark', s: [0.012, 0.012, 0.11], p: [-0.8, k * 0.12, 0.13] }))] }); motor(L, n, 'motor', 'ctrlrange="0 200"');
+  build(L, n, { p: [x + 0.8, y, 0.04], size: [0.84, 0.05, 0.05], still: true, wood: true, joints: `<joint name="${n}" pos="-0.8 0 0" axis="0 -1 0" range="0 2.2" damping="0.4" stiffness="${RAKE.spring}" springref="${RAKE.ref}"/>`, parts: [
+    { mat: 'yellow', s: [0.8, 0.026, 0.026], p: [0, 0, 0], mass: 0.9 }, { mat: 'coral', s: [0.045, 0.15, 0.045], p: [0.8, 0, 0], mass: 0.9 }, { ghost: true, mat: 'dark', s: [0.03, 0.27, 0.03], p: [-0.8, 0, 0] },
+    ...[-2, -1, 0, 1, 2].map((k) => ({ ghost: true, mat: 'dark', s: [0.012, 0.012, 0.11], p: [-0.8, k * 0.12, 0.13] }))] });
+  motor(L, n, 'motor', 'ctrlrange="-260 0"'); L.xml.eq.push(`<joint name="catch_${i}" joint1="${n}" polycoef="0 0 0 0 0" active="false" solref="0.01 1"/>`);
+}
+function rakes(L, sim, V) {
+  for (const [i, k] of L.rakes.entries()) {
+    const q = V.qpos[sim.joint(k.n)], v = V.qvel[sim.dof(k.n)], e = sim.id('mjOBJ_EQUALITY', `catch_${i}`), down = V.qpos[sim.joint(k.b)] < RAKE.down, t = sim.time - k.at, o = L.movers.find((m) => m.name === k.n);
+    if (V.eq_active[e] && down && sim.time > 0.3) { V.eq_active[e] = 0; k.at = sim.time; k.shots++; }
+    else if (!V.eq_active[e] && t > 1.2 && q < 0.015 && !down) V.eq_active[e] = 1;
+    V.ctrl[sim.motor(k.n)] = !V.eq_active[e] && t > 1.2 ? -k.spring * (RAKE.ref - q) - 40 * (v + 1.6) : 0; o.still = t > 1.2;      // lying down, or on its way down, it is only floor to him
+  }
 }
 
 export const SILLY = [
   { id: 'rakes', group: 'silly', title: 'Rakes', say: 'Someone left the garden tools out.', cam: { yaw: 1.75, dist: 4 }, again: 20,
     make: () => {
-      const L = room({ start: [-3.3, 0, 0] }); for (let i = 0; i < 4; i++) rake(L, i, -1.55 + i * 2.35, rnd(-0.1, 0.1));
-      L.begin = () => { L.go = rnd(0.2, 0.7); L.pace = rnd(1.05, 1.4); L.on = 0; for (const k of L.rakes) Object.assign(k, { at: -9, left: Math.random() < 0.35 ? 2 : 1, pull: rnd(120, 165) }); };
+      const L = room({ start: [-3.3, 0, 0] }); for (let i = 0; i < 4; i++) rake(L, i, -1.55 + i * 2.6, rnd(-0.1, 0.1));
+      L.begin = (sim, V) => { L.go = rnd(0.2, 0.7); L.pace = rnd(1.05, 1.4); L.hits = 0; L.rakes.forEach((k, i) => { Object.assign(k, { at: -9, shots: 0, spring: RAKE.spring * rnd(0.85, 1.2) }); sim.m.jnt_stiffness[sim.id('mjOBJ_JOINT', k.n)] = k.spring; V.eq_active[sim.id('mjOBJ_EQUALITY', `catch_${i}`)] = 1; }); };
+      // he takes a moment to suffer, then goes for the next one. Shorter steps close to a pad
       L.drive = (sim, V) => {
-        const D = sim.dummy, t = sim.time;
-        for (const k of L.rakes) {
-          const q = V.qpos[sim.joint(k.n)], o = L.movers.find((m) => m.name === k.n);
-          if (k.left && t - k.at > 2 && q < 0.1 && D.state === 'up' && D.f.sole.some((p) => p[2] < 0.06 && Math.abs(p[0] - k.x + 0.54) < 0.3 && Math.abs(p[1] - k.y) < 0.36)) { k.at = t; k.left--; L.go = t + rnd(2.3, 3.2); }
-          V.ctrl[sim.motor(k.n)] = t - k.at < 0.6 && q < 1.45 ? k.pull : 0; o.still = t - k.at > 2;
-        }
-        const next = L.rakes.find((k) => k.left && k.x > D.f.x); walk(sim, 0, next ? [next.x + 0.6, next.y] : [8, 0], t > L.go ? L.pace * (next && next.x - D.f.x < 1.5 ? 0.75 : 1) : 0);      // shorter steps close to the pad
+        rakes(L, sim, V); const D = sim.dummy, n = L.rakes.reduce((a, k) => a + k.shots, 0); if (n > L.hits) { const again = L.rakes.some((k) => k.at === sim.time && k.shots > 1); L.hits = n; L.go = sim.time + (again ? rnd(0.7, 1.2) : rnd(2.3, 3.2)); }
+        const next = L.rakes.find((k) => !k.shots && k.x > D.f.x); walk(sim, 0, next ? [next.x + 0.6, next.y] : [8, 0], sim.time > L.go ? L.pace * (next && next.x - D.f.x < 1.5 ? 0.75 : 1) : 0);
       }; return L;
     } },
   { id: 'wet', group: 'silly', title: 'Wet floor', say: 'There is a sign. He is not a reader.', cam: { yaw: 1.9, dist: 4.6 }, again: 13,
