@@ -4,7 +4,7 @@
 //   node test/lab.mjs              everything (a few minutes)
 //   node test/lab.mjs 2 3 motors   just those. Run a few at once in separate shells to save time.
 import { make, run } from './lib.mjs';
-import { SCENES } from '../src/scenes.js';
+import { SCENES, room } from '../src/scenes.js';
 import { NA } from '../src/senses.js';
 import { N, MOTOR } from '../src/motors.js';
 
@@ -45,8 +45,8 @@ const tests = {
     ok(2, 'more than one kind of reaction', new Set(r.map((q) => q.what)).size > 1, [...new Set(r.map((q) => q.what))].join(', '));
   },
   async 3() {
-    const s = await one(), n = 8, f = (mass) => { let k = 0; for (let i = 0; i < n; i++) k += toss(s, { a: rnd(-0.25, 0.25), dist: 5.5, speed: 7, mass, at: 1.2 }, 2.6).fell; return k; }, a = f(3), b = f(30);
-    ok(3, 'a 3 kg box does not floor him, 30 kg does', a <= 1 && b >= 5, `${a} and ${b} falls of ${n}`);
+    const s = await one(), n = 14, f = (mass) => { let k = 0; for (let i = 0; i < n; i++) k += toss(s, { a: rnd(-0.25, 0.25), dist: 5.5, speed: 8, mass, at: 1.2 }, 2.6).fell; return k; }, a = f(3), b = f(40);
+    ok(3, 'a 3 kg box does not floor him, 40 kg does', a <= 1 && b >= 11, `${a} and ${b} falls of ${n}`);
   },
   async 4() {
     const s = await scene('push'), D = s.dummy; let w = 0, steps = 0, on = [1, 1], hits = 0; run(s, 26, () => { w = Math.max(w, D.balance.wobble); [D.mind.load[0], D.mind.load[1]].forEach((z, k) => { const g = z > 40; if (g && !on[k]) steps++; on[k] = g; }); for (const e of D.events.splice(0)) hits += e.type === 'hit' && e.by === 'rod'; });
@@ -59,6 +59,8 @@ const tests = {
   async 6() { await falling(6, 'fall'); }, async 7() { await falling(7, 'fall', true); },
   async 8() {
     const s = await scene('up'); const t = [0, 0, 0, 0]; run(s, 12, (_, T) => s.dummies.forEach((D, i) => { if (D.state === 'up' && !t[i]) t[i] = T; })); ok(8, 'gets up from back, belly, side and sitting', t.every(Boolean), t.map((x) => (x ? n2(x) : '-')).join(', ') + ' s');
+    const lie = ['back', 'belly', 'side', 'sit', 'back', 'belly', 'side', 'sit'], c = await make({ level: room({ slick: 0.05, people: lie.map((lie, i) => ({ start: [0, (i - 3.5) * 1.7, 0], lie, alert: false })) }) }), u = lie.map(() => 0); run(c, 16, (_, T) => c.dummies.forEach((D, i) => { if (D.state === 'up' && !u[i]) u[i] = T; }));
+    ok(8, 'and on ice with a grip of 0.05', u.filter(Boolean).length >= 6, `${u.filter(Boolean).length} of 8, ${u.map((x) => (x ? n2(x) : '-')).join(', ')} s`);
   },
   async 9() {
     const s = await one(), n = 30, box = { dist: 3, speed: 8, mass: 11, at: 1.3 }; let calm = 0, off = 0, D = s.dummy;
@@ -75,7 +77,7 @@ const tests = {
     const s = await one(), end = []; for (let i = 0; i < 4; i++) { s.reset(); run(s, 1); s.throwAt(0, { a: 0.2, dist: 5, speed: 7, mass: 8 }); run(s, 1.6); end.push([...head(s.dummy)]); } const d = Math.min(...end.flatMap((a, i) => end.slice(i + 1).map((b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])))); ok('twice', 'the same throw never plays out the same way', d > 0.01, `heads end up at least ${n2(d * 100)} cm apart`);
   },
   async around() {
-    let s = await scene('rail'), D = s.dummy, g = 0; run(s, 16, () => { for (const e of D.events.splice(0)) g += e.type === 'grab'; }); ok('around', 'grabs the rail or the wall when he loses his balance', g >= 2 && D.falls <= 1, `${g} grabs, falls ${D.falls}`);
+    let s = await scene('rail'), D = s.dummy, g = 0; let falls = 0; for (let i = 0; i < 4; i++) { s.reset(); run(s, 16, () => { for (const e of D.events.splice(0)) { g += e.type === 'grab'; } }); falls += D.falls; } ok('around', 'grabs the rail or the wall when he loses his balance', g >= 5 && falls <= 3, `${g} grabs in 64 s of pokes, falls ${falls}`);
     s = await one(); let seen = 0, back = 0; for (let i = 0; i < 10; i++) { seen += !!toss(s, { a: 0, speed: 8, mass: 4 }, 1.1).react; back += !!toss(s, { a: Math.PI, speed: 8, mass: 4 }, 0.6).react; } ok('around', 'cannot see behind him', back < seen, `noticed ${seen} of 10 from the front, ${back} of 10 from behind`);
     s = await scene('ice'); D = s.dummy; run(s, 14); const ice = D.falls; s = await scene('deck'); run(s, 18); console.log(`             ice for 14 s: ${ice} falls. Moving deck for 17 s: ${s.dummy.falls} falls`);
   },

@@ -38,7 +38,7 @@ box is real, what he does about it is up to him. *Showreel* plays them all.
 | --- | --- |
 | Standing, Balance, Stumble, Hit while off balance | staying up, recovery steps, a second hit at a bad moment |
 | Incoming box, Hit reactions, From behind, Too heavy, Car | seeing it, covering, ducking, slipping aside, holding what hurts, being overpowered |
-| Ice, Moving ground, Drunk | no grip, a floor that rocks and slides, a bad sense of balance |
+| Ice, Moving ground, Drunk | hardly any grip, a floor that rocks and slides, a bad sense of balance |
 | Falling, High fall, Down the stairs, Over the wall | hands out, chin in, tumbling |
 | Something to hold, Getting up | a rail or a wall for support; from back, belly, side and sitting |
 | No two alike | the same ball thrown at six different characters |
