@@ -105,13 +105,13 @@ export function quat({ yaw = 0, pitch = 0, roll = 0 }) {
   return [cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy, cr * cp * sy - sr * sp * cy];
 }
 
-/** Put the level into the dummy's XML. */
+/** Put the level into the dummy's XML. Two surfaces meet at the grippier one's friction: wood on tile 0.5, his soles on anything 1.0. */
 export function assemble(humanoid, level, parts) {
   const f = (a) => a.map((v) => v.toFixed(4)).join(' ');
-  const world = ['<geom name="floor" type="plane" size="0 0 1" group="1"/>'];
-  level.fixed.forEach((b) => world.push(`<geom type="box" pos="${f(b.p)}" size="${f(b.s)}" quat="${f(quat(b))}" group="1"/>`));
+  const world = ['<geom name="floor" type="plane" size="0 0 1" group="1" friction="0.5 0.01 0.001"/>'];
+  level.fixed.forEach((b) => world.push(`<geom type="box" pos="${f(b.p)}" size="${f(b.s)}" quat="${f(quat(b))}" group="1" friction="0.5 0.01 0.001"/>`));
   level.loose.forEach((o) => world.push(`<body name="${o.name}" pos="${f(o.p)}" quat="${f(quat(o))}"><freejoint name="${o.name}"/>`
-    + `<geom name="${o.name}" type="${o.kind === 'ball' ? 'sphere' : 'box'}" size="${o.kind === 'ball' ? o.r : f(o.s)}" mass="${o.mass}" friction="${o.kind === 'ball' ? '0.7 0.01 0.004' : '0.7 0.01 0.001'}" ${o.kind === 'ball' ? 'condim="6"' : ''}/></body>`));
+    + `<geom name="${o.name}" type="${o.kind === 'ball' ? 'sphere' : 'box'}" size="${o.kind === 'ball' ? o.r : f(o.s)}" mass="${o.mass}" friction="${o.kind === 'ball' ? '0.6 0.01 0.004' : '0.5 0.01 0.001'}" ${o.kind === 'ball' ? 'condim="6"' : ''}/></body>`));
   world.push(...level.xml.world);
   // hands can hold anything loose: one joint per hand and thing, switched on by touch
   const eq = []; for (const o of level.loose) for (const s of ['L', 'R']) eq.push(`<connect name="grip_${s}_${o.name}" body1="hand_${s}" body2="${o.name}" anchor="0 0 -0.07" active="false" solref="0.012 1" solimp="0.8 0.95 0.01"/>`);

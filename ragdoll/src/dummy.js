@@ -7,7 +7,7 @@ import { NA, NOBS, SUB, H_STAND, feel, observe } from './senses.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-export const WALK = 1.35, RUN = 3.0;
+export const WALK = 1.35, RUN = 3.0, CARRY = 14;               // m/s, m/s, and the most he will try to lift (kg)
 
 export class Dummy {
   constructor(mj, m, d, A, ground, brains, loose) {
@@ -50,8 +50,21 @@ export class Dummy {
   /** one fixed physics step; every fourth one he decides again */
   step() {
     if (this.sub === 0) { this.reflect(); this.decide(); }
-    this.mj.mj_step(this.m, this.d); this.views();
+    this.advance(); this.views();
     this.sub = (this.sub + 1) % SUB;
+  }
+
+  /**
+   * One step of the engine. Now and then it stumbles over its own bookkeeping of which things
+   * are asleep and refuses to step. Nothing has moved at that point, so wake everything up
+   * from the very same positions and speeds, and take the step again.
+   */
+  advance() {
+    try { this.mj.mj_step(this.m, this.d); } catch (e) {
+      const d = this.d, all = ['qpos', 'qvel', 'ctrl', 'eq_active', 'qacc_warmstart'], keep = all.map((k) => d[k].slice()), t = d.time;
+      this.mj.mj_resetData(this.m, d); all.forEach((k, i) => d[k].set(keep[i])); d.time = t; this.hiccups = (this.hiccups || 0) + 1;
+      this.mj.mj_step(this.m, d);
+    }
   }
 
   feelPain() {
@@ -194,8 +207,8 @@ export class Dummy {
       const busy = want.speed > 0.05;                          // the player is steering: hands out, but he goes where he is told
       if (this.close ? face > 0.6 || face < -0.05 : face < 0.22 && face > 0.05 && Math.abs(turn) < 0.16) this.close = !this.close;
       if (!this.close && !busy) this.stepUp = [Math.abs(turn) > 0.6 ? 0 : face < 0.05 ? -0.3 : clamp(1.4 * face, 0.25, 0.6), clamp(3 * turn, -1.2, 1.2)];
-      if (wide < 0.36) { half = wide; squeeze = true; mid = [p[0] - F[0] * dep * 0.35, p[1] - F[1] * dep * 0.35, z]; }   // one hand each side
-      else { half = 0.2; mid = [p[0] - F[0] * (dep - 0.01), p[1] - F[1] * (dep - 0.01), z]; }                                                 // too wide: palms on the front
+      if (wide < 0.36 && o.mass <= CARRY) { half = wide; squeeze = true; mid = [p[0] - F[0] * dep * 0.35, p[1] - F[1] * dep * 0.35, z]; }   // one hand each side
+      else { half = 0.2; mid = [p[0] - F[0] * (dep - 0.05), p[1] - F[1] * (dep - 0.05), clamp(p[2] + tall * 0.5, f.gnd + 0.7, f.gnd + 1.3)]; }           // too wide or too heavy: palms on the front, and push
       low = this.close || (busy && face < 0.5) ? clamp((f.gnd + 1.0 - z) / 0.65, 0, 1) * (busy ? 0.5 : 1) : 0;
     } else { half = 0.17; mid = [f.x + F[0] * 0.55, f.y + F[1] * 0.55, f.z + 0.32]; }     // nothing there: hands out, ready to push
     this.stoop = low * 0.43;
@@ -207,7 +220,7 @@ export class Dummy {
       a.gap = o ? this.gap(o, palm) : 9;
       const w = squeeze ? half + (a.gap < 0.15 ? -0.08 : 0.05) : half;      // come in from the side, then press
       a.target = [mid[0] + L[0] * w * sg, mid[1] + L[1] * w * sg, mid[2]]; if (squeeze && a.grip) a.target = palm;   // got it: hold still until the other hand has it too
-      if (o && !a.grip && !this.tossing && !this.rested && a.gap < 0.045) this.grab(s, o, palm);
+      if (o && !a.grip && !this.tossing && !this.rested && o.mass <= CARRY && a.gap < 0.045) this.grab(s, o, palm);
       if (a.grip) {                                             // a grip is only so strong
         const slip = this.stretch(s); if (slip > 0.075) { V.eq_active[a.eq] = 0; a.grip = null; this.events.push({ type: 'slip' }); if (!this.held()) { this.target = null; } }
       }

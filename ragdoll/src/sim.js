@@ -78,7 +78,8 @@ export class Sim {
     o.mass = mass; o.live = true; o.thrownAt = this.time; this.d.tree_asleep && this.wake(o); return o;
   }
 
-  wake(o) { const t = this.m.body_treeid[o.id]; if (t >= 0) this.d.tree_asleep[t] = -1; }
+  /** Things at rest sleep in groups, each pointing at the next. Waking one means waking its whole group. */
+  wake(o) { const z = this.d.tree_asleep; for (let t = this.m.body_treeid[o.id]; t >= 0 && z[t] >= 0;) { const next = z[t]; z[t] = -11; t = next; } }
 }
 
 /** height of the highest fixed block over a point */

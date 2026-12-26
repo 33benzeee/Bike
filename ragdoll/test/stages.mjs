@@ -51,7 +51,11 @@ const stages = {
   },
   async 8() {
     for (const [name, back, min] of [['crate_25', 1.4, 0.8]]) { const s = await make({ start: [2.3 - back, -4.6, 0], sweep: 0 }), D = s.dummy, o = s.level.loose.find((q) => q.name === name), x = D.V.xpos[3 * o.id]; D.want.grab = false; go(s, 0, 1.2); run(s, 6); const moved = Math.hypot(D.V.xpos[3 * o.id] - x, 0); ok(8, 'shoves a 25 kg crate by walking into it', moved > min, n2(moved) + ' m, falls ' + D.falls); }
-    let lifted = 0, tossed = 0; for (const [name, y] of [['crate_4', -2.6], ['crate_10', -3.5], ['crate_terrace', 2.9]]) { const o0 = { crate_4: 2.6, crate_10: 3.6, crate_terrace: 8.13 }[name], s = await make({ start: [o0 - 0.85, y, 0], sweep: 0 }), D = s.dummy, o = s.level.loose.find((q) => q.name === name); run(s, 0.5); D.want.grab = true; run(s, 5); const z = D.V.xpos[3 * o.id + 2] - D.f.gnd; if (z > 0.6 && D.held() && !D.falls) lifted++; D.want.toss = 1; const x = D.V.xpos[3 * o.id]; run(s, 0.4); D.want.toss = 0; D.want.grab = false; run(s, 2); if (!D.held() && D.V.xpos[3 * o.id] - x > 0.3) tossed++; console.log(`       ${name}: lifted to ${n2(z)} m, tossed ${n2(D.V.xpos[3 * o.id] - x)} m, falls ${D.falls}`); }
+    let lifted = 0, tossed = 0, both = 0; for (const [name, x, y, yaw] of [['crate_4', 1.75, -2.6, 0], ['crate_10', 2.75, -3.5, 0], ['crate_terrace', 9.2, 2.9, Math.PI]]) {
+      const s = await make({ start: [x, y, yaw], sweep: 0 }), D = s.dummy, o = s.level.loose.find((q) => q.name === name), at = () => [...D.V.xpos.subarray(3 * o.id, 3 * o.id + 3)];
+      run(s, 0.5); D.want.grab = true; run(s, 5.5, () => { if (D.arms[0].grip && D.arms[1].grip) both |= 1 << o.id; }); const a = at(), up = a[2] - D.f.gnd; if (up > 0.6 && D.held() && !D.falls) lifted++;
+      D.want.toss = true; run(s, 0.55); D.want.toss = false; D.want.grab = false; run(s, 1.5); const b = at(), far = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!D.held() && far > 0.3) tossed++; console.log(`       ${name}: lifted to ${n2(up)} m, tossed ${n2(far)} m, falls ${D.falls}`);
+    }
     ok(8, 'picks crates up off the floor (4, 10, 9 kg)', lifted >= 2, lifted + ' of 3'); ok(8, 'tosses them away', tossed >= 2, tossed + ' of 3');
   },
   async 9() {
