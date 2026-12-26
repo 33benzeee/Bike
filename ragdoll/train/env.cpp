@@ -60,7 +60,7 @@ struct Env {
   double vf[3];                  // smoothed vx, vy, wz (heading frame)
   double push[3]; int pushBody, pushLeft, pushIn;
   bool armOv[2]; double armT[8], armG[8], load[2][3];
-  int t, cmdIn, lastLand; double qdPrev[NA]; double upTime; bool low, pupil;    // pupil: this one is in the crouching class
+  int t, cmdIn, lastLand; double qdPrev[NA]; double upTime; bool pupil; int low;    // pupil: this one is in the crouching class
 };
 
 struct Sim {
@@ -232,9 +232,9 @@ static void place(const Sim& S, Env& e) {
   for (int k = 0; k < 2; k++) { e.air[k] = e.con[k] = 0; e.touch[k] = true; e.fz[k] = 0.5 * L.weight; }
   e.vf[0] = e.vf[1] = e.vf[2] = 0; e.pushLeft = 0; e.pushIn = (int)r.u(50, 300); e.t = 0; e.upTime = 0; e.lastLand = -1;
   e.armOv[0] = e.armOv[1] = false; memset(e.load, 0, sizeof e.load);
-  newCommand(S, e); e.low = false;
+  newCommand(S, e); e.low = e.pupil ? 100 : 0;          // a pupil gets two seconds to get down there
   if (S.mode == 0 && (e.cmd[3] < -0.04 || e.cmd[4] > 0.1) && r.u() < (e.pupil ? 0.85 : 0.6)) {
-    e.low = true;
+    e.low = 1;
     // asked to be low: sometimes start low, balanced over the feet, so he finds out what that is worth
     double z = HNOM + e.cmd[3], pl = 0.4 * e.cmd[4], wp = 0.6 * e.cmd[4], best = 1e9, A = 0, T = 0;
     for (double al = 0; al < 0.72; al += 0.02) {
@@ -358,7 +358,8 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
     const double* H = d->xmat + 9 * L.bPelvis; R[24] = 1 - H[8];
     if (!moving) R[25] = qv2 * 0.05 + f.comv[0] * f.comv[0] + f.comv[1] * f.comv[1];
     // a crouching lesson: he starts low, and popping back up against the order ends it
-    if (e.low && (dh > 0.09 || e2 > 0.2)) quit = true;
+    if (e.low > 1) e.low--;
+    else if (e.low && (dh > clampd(-0.5 * e.cmd[3], 0.035, 0.09) || e2 > (e.cmd[4] > 0.1 ? clampd(0.03 + 0.25 * e.cmd[4] * e.cmd[4], 0, 0.2) : 0.2))) quit = true;
     fall = f.up[2] < 0.25 || f.h < 0.4 || f.pup[2] < 0.15;    // same bar whatever the order: a crouch must survive being told to stand
   } else {
     // Getting up. No poses: paid for how high the head is, for being the right way up,
@@ -389,12 +390,12 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
   double sum = 0; for (int k = 0; k < NW; k++) { double x = W[k] * R[k]; if (k != 23) sum += x * CDT; st[k] += R[k]; }
   sum = fmax(sum, 0) + W[23] * R[23];                    // never so miserable that falling over is a way out
   rew[i] = (float)sum; done[i] = fall || quit; tout[i] = late && !fall && !quit;
-  st[NW - 1] += fall; st[NW - 2] += late; st[NW - 3] += (S.mode == 1 && e.upTime > 0.5); st[NW - 4] += moving; if (late) st[NW - 5] += e.upTime > 0.5; if (S.mode == 0) { st[NW - 3] += quit; st[NW - 5] += e.low; }
+  st[NW - 1] += fall; st[NW - 2] += late; st[NW - 3] += (S.mode == 1 && e.upTime > 0.5); st[NW - 4] += moving; if (late) st[NW - 5] += e.upTime > 0.5; if (S.mode == 0) { st[NW - 3] += quit; st[NW - 5] += e.low == 1; }
   if (moving) { st[NW - 6] += fabs(e.cmd[0] - e.vf[0]); }
   if (fall || quit || late) {
     if (S.p[P_TERRAIN] >= 0 && r.u() < 0.3) { int nl = (int)S.lv.size(); int k = (int)(r.u() * nl); (void)k; }
     place(S, e); feel(L, e, f);
-  } else if (--e.cmdIn <= 0) { newCommand(S, e); e.low = false; }
+  } else if (--e.cmdIn <= 0) { newCommand(S, e); e.low = e.pupil ? 100 : 0; }
   observe(L, e, f, obs + i * NOBS, priv + i * (NOBS + NPRIV), p[P_NOISE] > 0 ? &r : nullptr);
 }
 
@@ -441,7 +442,7 @@ Sim* env_new(int n, int nthr, int mode, const char* const* xml, int nx, const do
     mj_deleteData(d);
   }
   S->e.resize(n);
-  for (int i = 0; i < n; i++) { Env& e = S->e[i]; e.lv = i % nx; e.low = false; e.pupil = (i / nx) % 10 < 3; e.r.s = (seed + 1) * 0x9E3779B97F4A7C15ull ^ (uint64_t)(i + 1) * 0xBF58476D1CE4E5B9ull; for (int k = 0; k < 8; k++) e.r.next(); e.d = mj_makeData(S->lv[e.lv].m); }
+  for (int i = 0; i < n; i++) { Env& e = S->e[i]; e.lv = i % nx; e.low = 0; e.pupil = (i / nx) % 10 < 3; e.r.s = (seed + 1) * 0x9E3779B97F4A7C15ull ^ (uint64_t)(i + 1) * 0xBF58476D1CE4E5B9ull; for (int k = 0; k < 8; k++) e.r.next(); e.d = mj_makeData(S->lv[e.lv].m); }
   for (int i = 0; i < nthr; i++) S->th.emplace_back(worker, S);
   return S;
 }
