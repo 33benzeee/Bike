@@ -12,10 +12,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gym as G
 
 HID = (256, 192, 128)
-WALK_W = dict(track_lin=2.0, headway=1.0, step_time=2.0, limp=-0.4, track_yaw=1.0, alive=0.4, height=0.5, torso=0.6, stride=2.0, both_feet=0.5, slide=-0.25, clearance=-0.6,
+WALK_W = dict(track_lin=2.0, headway=1.0, step_time=2.0, limp=-0.4, track_yaw=1.0, alive=0.4, height=1.3, torso=1.1, stride=2.0, both_feet=0.5, slide=-0.25, clearance=-0.6,
               gap=-1.0, toes=-0.5, act_rate=-0.012, act_jerk=-0.004, torque=-0.15, acc=-0.0012, limits=-1.0, hip_dev=-0.8, arm_dev=-0.12,
               waist_dev=-0.6, power=-0.15, impact=-0.5, angmom=-0.15, bounce=-0.4, fall=-2.0, pelvis_up=-1.0, stand_still=-0.25)
-WALK_P = dict(VXMAX=1.6, VXMIN=-0.6, VY=0.4, WZ=1.0, PUSH=0, CROUCH=0, BEND=0, ARM=0, LOAD=0, STAND=0.15, EPLEN=1000, NOISE=1, STRIDE=0.4)
+WALK_P = dict(VXMAX=1.6, VXMIN=-0.6, VY=0.4, WZ=1.0, PUSH=0, CROUCH=0, BEND=0, ARM=0, LOAD=0, STAND=0.22, EPLEN=1000, NOISE=1, STRIDE=0.38)
 UP_W = dict(head_h=1.0, head_h3=2.0, chest_up=0.4, pelvis_up=0.4, feet_under=1.5, hips_h=1.5, up=1.5, up_pose=1.5, up_still=1.0, up_feet=0.5, crossed=-1.0,
             act_rate=-0.006, act_jerk=-0.002, torque=-0.05, acc=-0.0003, limits=-0.3, hip_dev=-0.1, power=-0.05, impact=-0.1, speed=-0.3, spin=-0.05)
 UP_P = dict(EPLEN=350, NOISE=1, FALLH=1.1, SPARE=0.35)
@@ -52,11 +52,17 @@ def load(path):
     return p, list(z['on']), list(z['pn'])
 
 
+def walker_to_getup(p, on):
+    """Same thoughts, bigger muscles range: a walking brain re-scaled so that it moves the joints identically as a getting-up brain."""
+    r = (G.SCALE_UP / G.SCALE_WALK).astype(np.float32); W, b = p['pi'][-1]; p['pi'][-1] = (W / r, b / r); on = [a.copy() for a in on]; on[0][55:78] /= r; on[1][55:78] /= r
+    return p, on
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('mode'); ap.add_argument('out'); ap.add_argument('--iters', type=int, default=1000)
     ap.add_argument('--n', type=int, default=2048); ap.add_argument('--T', type=int, default=24)
-    ap.add_argument('--init'); ap.add_argument('--std', type=float); ap.add_argument('--lr', type=float, default=1e-3); ap.add_argument('--lrmax', type=float, default=1e-3)
+    ap.add_argument('--init'); ap.add_argument('--from-walker', action='store_true'); ap.add_argument('--std', type=float); ap.add_argument('--lr', type=float, default=1e-3); ap.add_argument('--lrmax', type=float, default=1e-3)
     ap.add_argument('--ent', type=float, default=0.004); ap.add_argument('--gamma', type=float, default=0.99)
     ap.add_argument('--epochs', type=int, default=4); ap.add_argument('--mb', type=int, default=4); ap.add_argument('--kl', type=float, default=0.01)
     ap.add_argument('--kinds', default='flat'); ap.add_argument('--variants', type=int, default=8); ap.add_argument('--seed', type=int, default=0)
@@ -78,6 +84,8 @@ def main():
     k = jax.random.PRNGKey(A.seed); k, k1, k2 = jax.random.split(k, 3)
     if A.init:
         params, on, pn = load(A.init)
+        if A.from_walker:                              # keep the body sense and balance, start judging from scratch
+            params, on = walker_to_getup(params, on); pn[0][:NO] = on[0]; pn[1][:NO] = on[1]; params['v'] = init(k2, (NPO,) + HID + (1,), 1.0)
         if A.std: params['ls'] = jnp.full(NA, np.log(A.std), jnp.float32)
     else:
         params = {'pi': init(k1, (NO,) + HID + (NA,), 0.01), 'v': init(k2, (NPO,) + HID + (1,), 1.0), 'ls': jnp.full(NA, np.log(A.std or 0.8), jnp.float32)}

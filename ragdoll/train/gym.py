@@ -38,7 +38,7 @@ def build():
     return so
 
 
-def level_xml(kind, rng, friction=1.0, mass=1.0, strength=1.0):
+def level_xml(kind, rng, friction=1.0, hard=1.0):
     """Floor plus things to trip over. Same shapes the game uses."""
     g = ['<geom name="floor" type="plane" size="0 0 1"/>']
     box = lambda x, y, z, a, b, c, yaw=0, pitch=0: g.append(
@@ -46,7 +46,7 @@ def level_xml(kind, rng, friction=1.0, mass=1.0, strength=1.0):
     if kind == 'stairs':
         for cx in (-5.5, 0, 5.5):
             for cy in (-5.5, 0, 5.5):                    # square step pyramids, walkable from all sides
-                h, dep, n = rng.uniform(.07, .165), rng.uniform(.32, .42), rng.integers(3, 6)
+                h, dep, n = rng.uniform(.135, .165) * hard, rng.uniform(.32, .42), rng.integers(3, 7)
                 top = rng.uniform(.6, .9)
                 for i in range(n):
                     r = top + dep * (n - 1 - i)
@@ -54,7 +54,7 @@ def level_xml(kind, rng, friction=1.0, mass=1.0, strength=1.0):
     if kind == 'slopes':
         for cx in (-5.5, 0, 5.5):
             for cy in (-5.5, 0, 5.5):
-                a, L, w = rng.uniform(.08, .32), 1.5, rng.uniform(1.0, 2.2)
+                a, L, w = rng.uniform(.2, .32) * hard, 1.5, rng.uniform(1.0, 2.2)
                 H = 2 * L * np.sin(a); run = 2 * L * np.cos(a)
                 box(cx, cy, H / 2, .8, w, H / 2)         # platform with a ramp each side
                 t = .05
@@ -62,7 +62,7 @@ def level_xml(kind, rng, friction=1.0, mass=1.0, strength=1.0):
                     box(cx + s * (.8 + run / 2 - t * np.sin(a)), cy, H / 2 - t * np.cos(a), L, w, t, 0, s * a)
     if kind == 'rubble':
         for _ in range(110):
-            h = rng.uniform(.01, .07)
+            h = rng.uniform(.01, .07) * hard
             box(*rng.uniform(-8.5, 8.5, 2), h - .02, rng.uniform(.12, .7), rng.uniform(.12, .7), h, rng.uniform(-3, 3))
     x = XML.replace('<!--LEVEL-->', '\n'.join(g)).replace('friction="0.9 ', f'friction="{.9 * friction:.3f} ').replace('friction="1.0 ', f'friction="{1.0 * friction:.3f} ')
     return x
@@ -78,7 +78,7 @@ class Gym:
         for v in range(variants):
             for k in kinds:
                 p = os.path.join(self.dir, f'{v}_{len(paths)}.xml')
-                m = mujoco.MjModel.from_xml_string(level_xml(k, rng, rng.uniform(.6, 1.2) if variants * len(kinds) > 1 else 1.0))
+                m = mujoco.MjModel.from_xml_string(level_xml(k, rng, rng.uniform(.6, 1.2) if variants * len(kinds) > 1 else 1.0, (v + 1) / variants))
                 if variants * len(kinds) > 1:
                     s = rng.uniform(.88, 1.12); m.actuator_gainprm[:, 0] *= s; m.actuator_biasprm[:, 1] *= s; m.actuator_biasprm[:, 2] *= rng.uniform(.85, 1.2)
                     f = rng.uniform(.92, 1.08, m.nbody); m.body_mass[:] *= f; m.body_inertia[:] *= f[:, None]

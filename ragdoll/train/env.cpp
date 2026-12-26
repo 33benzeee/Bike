@@ -309,9 +309,9 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
     if (sp > 0.12) R[27] = clampd((e.vf[0] * e.cmd[0] + e.vf[1] * e.cmd[1]) / (sp * sp), -1, 1);   // any headway counts
     R[2] = 1;
     double hT = HNOM + e.cmd[3] - 0.05 * clampd(sp - 1.5, 0, 1.5) / 1.5, dh = f.h - hT;
-    R[3] = exp(-dh * dh / 0.008);
+    R[3] = 0.5 * exp(-dh * dh / 0.006) + 0.5 * exp(-fabs(dh) / 0.15);            // sharp near the mark, but warmer all the way in
     double lean = e.cmd[4] + 0.07 * clampd(e.cmd[0] - 1.0, 0, 2), ex = f.up[0] - sin(lean), ey = f.up[1], ez = f.up[2] - cos(lean);
-    R[4] = exp(-(ex * ex + ey * ey + ez * ez) / 0.06);
+    double e2 = ex * ex + ey * ey + ez * ez; R[4] = 0.6 * exp(-e2 / 0.06) + 0.4 * exp(-sqrt(e2) / 0.4);
     int nt = e.touch[0] + e.touch[1];
     if (moving) {                                        // one foot at a time, for a decent while
       double mode = 1e9, want = p[P_STRIDE] - 0.06 * clampd(sp - 1, 0, 2), longest = fmax(e.air[0], e.air[1]);
@@ -350,9 +350,9 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
     double hh = d->xpos[3 * L.bHead + 2] - L.g.at(d->xpos[3 * L.bHead], d->xpos[3 * L.bHead + 1]);   // neck height, 1.48 standing
     double k = clampd(hh / 1.45, 0, 1);
     R[0] = k; R[1] = k * k * k;
-    R[2] = 0.5 + 0.5 * f.up[2];
-    R[3] = 0.5 + 0.5 * f.pup[2];
-    double ph = clampd(f.h / 0.92, 0, 1); 
+    double ph = clampd(f.h / 0.92, 0, 1);
+    R[2] = (0.5 + 0.5 * f.up[2]) * (0.15 + 0.85 * ph);
+    R[3] = (0.5 + 0.5 * f.pup[2]) * (0.15 + 0.85 * ph);            // sitting comfortably must not pay
     double under = 0; for (int s = 0; s < 2; s++) { double x = f.foot[s][0], y = f.foot[s][1]; under += 0.5 * exp(-(x * x + y * y) / 0.3); }
     R[4] = (0.35 + 0.65 * ph) * under * (e.touch[0] || e.touch[1] ? 1 : 0.3); R[10] = ph * ph;
     bool up = f.h > 0.84 && f.up[2] > 0.9 && f.pup[2] > 0.88 && e.touch[0] && e.touch[1];
