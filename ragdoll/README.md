@@ -183,6 +183,11 @@ The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`
 off), `slip` 0.09 m, `thin` 0.09 m (things thinner than this can be gripped, others only leaned on).
 **Carrying** (`CARRY` in `src/hands.js`): 14 kg.
 
+**Sound** (`SOUND` in `src/sound.js`): made in code, from what the physics just did. `loud` 0.8, `most` 10
+sounds at once, `voices` 2 people heard at once, `voice`, `body`, `things`, `feet` for how loud each kind
+is, `tire` 0.3 (the same sound over and over gets quieter), `whistle` 25 s between slide whistles. His
+noises are the `NOISES` in `src/voice.js`, his kind of voice comes from his traits. M mutes.
+
 **A scene of your own** (`src/scenes.js`) is an object with `id`, `title`, `say`, `cam` and a `make`
 that returns a room. `room({ people: [{ start: [x, y, yaw], traits: 'nervous', lie: 'back' }], slick: 0.05 })`
 sets who is there and how slippery it is. In `drive`, `sim.throwAt(0, { a, dist, speed, mass, at, ball })`
@@ -204,7 +209,8 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | `src/falls.js`, `src/recovery.js` | Going down, getting up |
 | `src/surroundings.js`, `src/hands.js` | Support from walls and rails; grabbing, carrying, tossing |
 | `src/traits.js` | Who he is |
-| `src/view.js`, `src/main.js`, `src/input.js`, `src/sound.js` | Drawing, loop and camera, controls, thuds |
+| `src/view.js`, `src/main.js`, `src/input.js` | Drawing, loop and camera, controls |
+| `src/sound.js`, `src/voice.js` | Knocks, steps and squeaks out of the physics; his made-up voice |
 | `train/env.cpp`, `train/gym.py`, `train/ppo.py`, `train/school.py` | The gym, its lessons, and the learning |
 | `test/stages.mjs`, `test/lab.mjs`, `test/parity.mjs` | Measured checks per build stage and per situation; game senses equal training senses |
 
