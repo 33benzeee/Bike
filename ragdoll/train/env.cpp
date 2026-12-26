@@ -202,7 +202,7 @@ static void newCommand(const Sim& S, Env& e) {
     if (!e.armOv[s]) e.load[s][0] = e.load[s][1] = 0;
   }
   e.drag = 0;
-  if (e.cmd[0] > 0.2 && r.u() < 0.15 && p[P_DRAG] > 0) { e.armOv[0] = e.armOv[1] = true; e.drag = r.u() * p[P_DRAG]; mju_zero(e.load[0], 3); mju_zero(e.load[1], 3); }   // pushing something that pushes back
+  if (e.cmd[0] > 0.2 && r.u() < 0.24 && p[P_DRAG] > 0) { e.armOv[0] = e.armOv[1] = true; e.drag = r.u() * p[P_DRAG]; mju_zero(e.load[0], 3); mju_zero(e.load[1], 3); }   // pushing something that pushes back
   else if (e.armOv[0] && r.u() < 0.7) { e.armOv[1] = true; for (int i = 0; i < 3; i++) e.load[1][i] = e.load[0][i]; }  // both hands on one thing
 }
 

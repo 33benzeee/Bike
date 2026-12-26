@@ -159,6 +159,7 @@ The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`
 | `duck`, `bend` | 0.42, 0.8 | how deep he ducks: knees (m), waist (rad) |
 | `lean`, `slip` | 0.6, 1.0 | slipping aside: tilt (rad), step speed (m/s) |
 | `backOff` | 0.65 | speed he backs away with (m/s) |
+| `flail`, `flailFrom` | 1, 0.45 | how far his arms swing out when he loses his balance, and the wobble that starts it |
 | `tense` | 1.25 | activation when bracing |
 | `after` | 0.3 | how long he stays covered (s) |
 | `hurts` | 16 | a shove harder than this (Ns) makes him hold the spot |

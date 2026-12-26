@@ -5,10 +5,13 @@ import { NA } from './senses.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Balance {
-  constructor(A, brain) { Object.assign(this, { A, brain, wobble: 0, drift: new Float64Array(8) }); }
+  constructor(A, brain) { Object.assign(this, { A, brain, wobble: 0, slip: 0, was: null, drift: new Float64Array(8) }); }
 
   /** how close he is to losing it: how far the spot he is falling towards has left his feet, 0 fine .. 1 going over */
-  feel(f, mind, dt) {
+  feel(f, mind, dt, X) {
+    // a foot with weight on it that keeps sliding: he feels it go
+    const at = this.A.feet.map((b) => [X[3 * b], X[3 * b + 1]]); let s = 0; if (this.was) for (let k = 0; k < 2; k++) if (mind.load[k] > 120) s = Math.max(s, Math.hypot(at[k][0] - this.was[k][0], at[k][1] - this.was[k][1]) / dt); this.was = at;
+    this.slip += clamp(clamp((s - 0.8) / 0.8, 0, 1) - this.slip, -2 * dt, 7 * dt);
     const c = mind.cmd, x = 0.5 * (f.cap[0][0] + f.cap[1][0]) - c[0] / 3.2, y = 0.5 * (f.cap[0][1] + f.cap[1][1]) - c[1] / 3.2;
     this.off = [x, y]; const w = clamp((Math.hypot(x, y) - 0.12) / 0.3, 0, 1); this.wobble += clamp(w - this.wobble, -2.5 * dt, 20 * dt);
   }

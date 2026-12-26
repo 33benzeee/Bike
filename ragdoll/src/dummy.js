@@ -47,7 +47,7 @@ export class Dummy {
 
   clear() {
     this.state = 'up'; this.steps = 0; this.falls = 0; this.gotUp = 0; this.touching = [false, false]; this.t = 0; this.standing = 0; this.events.length = 0; this.hits = [];
-    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.eyes.threats = []; this.balance.wobble = 0; this.motors.reset(this.V); this.hands.release(); this.around.letGo(this.V); this.touch.clear();
+    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.eyes.threats = []; this.balance.wobble = this.balance.slip = 0; this.balance.was = null; this.air = 0; this.motors.reset(this.V); this.hands.release(); this.around.letGo(this.V); this.touch.clear();
   }
 
   get tone() { return this.motors.tone.trunk; }
@@ -69,7 +69,7 @@ export class Dummy {
     const hits = this.hits = this.touch.take(V, this.things, this.ground, dt), held = hands.held();
     for (const h of hits) if (h.by !== held) reflex.felt(h, f); reflex.ache(this.touch.shock, this.touch.done.filter((h) => h.by !== held), hands.busy());
     const threats = this.alert ? this.eyes.update(V, f, this.things, held, this.t, dt) : [];
-    balance.feel(f, mind, dt);
+    balance.feel(f, mind, dt, V.xpos); this.air = mind.load[0] + mind.load[1] < 20 && f.comv[2] < -0.5 ? (this.air || 0) + dt : 0;
 
     // --- what state is his body really in?
     if (this.state === 'up' && falling.gone(f)) { this.state = 'falling'; this.falls++; falling.start(); hands.release(); this.events.push({ type: 'fall' }); mind.act.fill(0); }
@@ -84,7 +84,7 @@ export class Dummy {
 
     // --- everyone has their say
     hands.update(want, up, dt); const busy = hands.busy() || slack;
-    const urge = reflex.update({ V, f, threats, wobble: balance.wobble, up, busy, look: null, dt });
+    const urge = reflex.update({ V, f, threats, wobble: balance.wobble, slip: balance.slip, off: balance.off, air: this.air, up, busy, look: null, dt });
     const lean = this.around.update(V, f, balance.wobble, going || this.state === 'falling', this.loose, !busy && !reflex.handsUp && this.state !== 'down', dt); this.holding = lean;
     if (this.state === 'falling' || going) { if (going) falling.t = 0; falling.done = falling.update(V, f, this.ground, busy || lean, dt) && !going; } else falling.done = false;
 
@@ -118,7 +118,7 @@ export class Dummy {
     const f = this.f, v = Math.hypot(f.comv[0], f.comv[1]);
     if (this.state === 'falling') return 'Falling'; if (this.state === 'down') return this.tone < 0.4 ? 'Limp' : f.h < 0.45 ? 'Down, ' + Recovery.lying(f) : 'Getting up';
     if (this.around.hold[0] || this.around.hold[1]) return 'Holding on'; if (this.reflex.doing && this.balance.wobble < 0.9) return this.reflex.doing[0].toUpperCase() + this.reflex.doing.slice(1);
-    if (this.balance.wobble > 0.45) return this.holding ? 'Reaching for support' : 'Losing his balance'; if (this.held()) return v > 0.4 ? 'Carrying' : 'Holding';
+    if (this.balance.slip > 0.5) return 'Slipping'; if (this.balance.wobble > 0.45) return this.holding ? 'Reaching for support' : 'Losing his balance'; if (this.held()) return v > 0.4 ? 'Carrying' : 'Holding';
     if (v > 2) return 'Running'; if (v > 0.35) return Math.abs(f.comv[0] - this.mind.cmd[0]) > 0.6 ? 'Stumbling' : 'Walking'; return this.mind.cmd[3] < -0.12 ? 'Crouching' : 'Standing';
   }
 }
