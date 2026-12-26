@@ -8,7 +8,8 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), S1 = [1, -1];
 
 export const REFLEX = {
   guardReach: 0.3,      // how far in front of what he protects he holds his palms (m)
-  duck: 0.3, bend: 0.55, // how deep he ducks at normal reaction size (m, rad)
+  duck: 0.42, bend: 0.8,  // how deep he ducks at normal reaction size (m, rad)
+  lean: 0.6, slip: 1.0, // to get his head off its line: how far he tips sideways (rad, positive is to his right), how fast he steps (m/s)
   backOff: 0.65,        // speed he backs away with (m/s)
   tense: 1.25,          // muscle tone when bracing, before sturdiness
   after: 0.3,           // how long he stays covered once it should have hit (s)
@@ -26,15 +27,16 @@ export class Reflex {
   /** decide, once, what to do about something coming. Different each time and for each person. */
   plan(t, wobble) {
     const w = this.who, r = Math.random, front = Math.abs(t.from) < 0.9, back = Math.abs(t.from) > 2.1, care = clamp(t.shove * 2.2 + (t.part === 'head' ? 0.35 : 0) + (w.fear - 0.5) * 0.9 + 0.25 * gauss(), 0, 1.6);
-    const p = { id: t.id, t, for: 0, end: t.eta + REFLEX.after + 0.25 * w.fear * r(), care, guard: 0, duck: 0, twist: 0, vx: 0, vy: 0, tense: 1, name: 'watches', wait: Math.max(0, t.know.late), near: r() * 0.08 };
-    if (t.miss > t.size + 0.32) { if (w.fear + 0.3 * gauss() < 0.45) return p; p.name = 'leans away'; p.twist = -t.side * 0.25 * w.size; p.guard = t.part === 'head' ? 0.7 : 0; p.vy = 0; return p; }      // it will only just miss
+    const p = { id: t.id, t, for: 0, end: t.eta + REFLEX.after + 0.25 * w.fear * r(), care, guard: 0, duck: 0, twist: 0, lean: 0, vx: 0, vy: 0, tense: 1, name: 'watches', wait: Math.max(0, t.know.late), near: r() * 0.08 };
+    if (t.miss > t.size + 0.32) { if (w.fear + 0.3 * gauss() < 0.45) return p; p.name = 'leans away'; p.lean = t.side * 0.3 * w.size; p.guard = t.part === 'head' ? 0.7 : 0; p.vy = 0; return p; }      // it will only just miss
     if (care < 0.18) { p.name = 'shrugs it off'; p.tense = REFLEX.tense * w.brace; return p; }
     p.tense = REFLEX.tense * w.brace;
     const time = t.eta - p.wait, steady = wobble < 0.5;
     if (t.part === 'head' && (t.drop || t.over + t.know.err[2] > 0) && time > 0.24 && steady && r() < 0.35 + 0.35 * (1 - w.miss / 0.16)) { p.duck = (0.7 + 0.5 * r()) * w.size; p.name = 'ducks'; p.guard = r() < 0.3 + 0.6 * w.fear ? 0.8 : 0; if (t.drop) p.guard = 1; }
+    else if (t.part === 'head' && !t.drop && !back && time > 0.22 && steady && r() < 0.6 + 0.35 * (1 - w.miss / 0.16)) { const way = -(Math.abs(t.side) > 0.02 ? Math.sign(t.side) : r() < 0.5 ? 1 : -1); p.lean = -way * REFLEX.lean * (0.8 + 0.4 * r()) * w.size; p.vy = way * REFLEX.slip * w.size; p.duck = 0.45 * w.size; p.guard = 1; p.name = 'slips it'; }      // head off its line, arms up on the way
     else if (t.part === 'legs') { p.name = 'steps aside'; if (steady && time > 0.35) p.vy = -(t.side || 1) * 0.6; p.duck = 0.25 * w.size; if (!steady || time < 0.35) p.name = 'braces'; }
     else { p.guard = 1; p.duck = back ? 0.3 * w.size : 0.1; p.fold = back ? 0.4 : 0; p.name = back ? 'hunches' : 'guards'; if (!front && !back) { p.twist = Math.sign(t.from) * 0.35; p.name = 'turns a shoulder'; } else if (front && r() < 0.35) { p.twist = (r() < 0.5 ? 1 : -1) * 0.4 * w.size; p.name = 'turns a shoulder'; } }
-    if (steady && time > 0.4 && t.part !== 'legs' && t.shove > 0.12) {                     // give ground, along the way it is going
+    if (!p.lean && steady && time > 0.4 && t.part !== 'legs' && t.shove > 0.12) {                     // give ground, along the way it is going
       const v = REFLEX.backOff * w.size * clamp(0.35 + t.shove, 0, 1.2) * (0.5 + w.fear); p.vx = -Math.cos(t.from) * v; p.vy = -Math.sin(t.from) * v * 0.8;
       if (t.shove > 1.2 && time > 0.65 && w.delay < 0.35) { const a = t.from + (t.side > 0 ? -1 : 1) * Math.PI / 2; p.vx = Math.cos(a) * 0.8 - 0.3 * Math.cos(t.from); p.vy = Math.sin(a) * 0.7; p.name = 'dodges'; }      // too heavy to stop: get out of the way
     }
@@ -69,7 +71,8 @@ export class Reflex {
       const o = V.xpos.subarray(3 * t.o.id, 3 * t.o.id + 3), after = main.for > main.end - REFLEX.after - 0.1;
       u.vx += main.vx * (after ? 0.3 : 1); u.vy += main.vy * (after ? 0.3 : 1); u.hurry = 2.2;
       if (soon) { u.crouch = Math.max(u.crouch, REFLEX.duck * main.duck, 0.06 * main.care); u.bend = Math.max(u.bend, REFLEX.bend * main.duck * (main.fold ?? 1)); }
-      if (main.twist && soon) for (const [i, k] of [[0, 1], [1, main.guard ? 0 : 0.6]]) if (k) this.motors.ask('twist', i, main.twist * k, 0.7);
+      if (main.twist && soon) this.motors.ask('twist', 0, main.twist, 0.7);
+      if (main.lean && soon) this.motors.ask('twist', 1, main.lean, 0.85);
       if (main.guard && t.eta < 0.85 + 0.2 * w.fear && !c.busy) this.cover(V, f, t, main, P);
       look = this.limbs.look(V, f, t.eta < 0.13 && w.fear > 0.3 ? [X[3 * A.head] - (o[0] - X[3 * A.head]) + 0.001, X[3 * A.head + 1] + f.s, X[3 * A.head + 2] - 0.7] : o);      // eyes on it, and shut at the last moment
     }
