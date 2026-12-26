@@ -4,8 +4,8 @@
 // recovery gives a target for every joint, reflexes, hands, falling and support talk over it
 // where they need to, and the muscles (motors.js) pull.
 //
-// The only things written into the simulation are muscle targets, muscle gains and limits, and
-// "is this hand holding on". Positions, velocities and outside forces are never touched.
+// The only things written into the simulation are muscle targets, muscle gains and limits.
+// Positions, velocities and outside forces are never touched, and nothing is ever glued to his hands.
 
 import { NA, NOBS, SUB, H_STAND, feel, observe } from './senses.js';
 import { Motors } from './motors.js';
@@ -18,6 +18,7 @@ import { Reflex } from './reflex.js';
 import { Falls, FALL } from './falls.js';
 import { Recovery } from './recovery.js';
 import { Surroundings } from './surroundings.js';
+import { Fingers } from './fingers.js';
 import { traits, character } from './traits.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -37,7 +38,8 @@ export class Dummy {
     this.balance = new Balance(A, brains.walk); this.recovery = new Recovery(A, brains.getup);
     // later layers talk over earlier ones
     this.reflex = new Reflex(A, this.who, this.limbs, this.motors, this.events); this.falling = new Falls(A, this.limbs, this.motors, this.who);
-    this.around = new Surroundings(mj, m, A, this.limbs, this.motors, level.fixed, tag, this.events); this.hands = new Hands(mj, m, A, V, this.f, level.loose, this.limbs, this.motors, this.events, tag);
+    this.fingers = new Fingers(m, A, V, this.who, this.motors, this.limbs);
+    this.around = new Surroundings(A, this.limbs, this.motors, this.fingers, this.touch, level.fixed, this.events); this.hands = new Hands(A, V, this.f, level.loose, this.limbs, this.motors, this.fingers, this.touch, this.events);
     this.eyes = new Foresight(A, this.who); this.loose = level.loose; this.things = level.loose.concat(level.movers || []);
     this.muscle = 1; this.damping = 1; this.stiff = 1; this.setTraits(); this.clear();
   }
@@ -47,7 +49,7 @@ export class Dummy {
 
   clear() {
     this.state = 'up'; this.steps = 0; this.falls = 0; this.gotUp = 0; this.touching = [false, false]; this.t = 0; this.standing = 0; this.events.length = 0; this.hits = [];
-    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.eyes.threats = []; this.balance.wobble = this.balance.slip = 0; this.balance.was = null; this.air = 0; this.motors.reset(this.V); this.hands.release(); this.around.letGo(this.V); this.touch.clear();
+    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.eyes.threats = []; this.balance.wobble = this.balance.slip = 0; this.balance.was = null; this.air = 0; this.motors.reset(this.V); this.fingers.reset(); this.hands.release(); this.around.letGo(); this.touch.clear();
   }
 
   get tone() { return this.motors.tone.trunk; }
@@ -106,7 +108,7 @@ export class Dummy {
     if (up) { balance.blur(this.obs, who.wobble, dt); balance.think(this.obs, out); } else { this.obs.fill(0, 78, 83); (this.state === 'down' ? recovery : falling).think(this.obs, out); }
     for (let i = 0; i < NA; i++) motors.base[i] = A.neutral[i] + sc[i] * out[i];
     motors.base[NECK[0]] = up ? clamp(want.look[0], -0.9, 0.9) : 0; motors.base[NECK[1]] = up ? clamp(want.look[1] - f.up[0] * 0.5, -0.5, 0.5) : 0;
-    motors.commit(V, dt);
+    motors.commit(V, dt); this.fingers.update(f, this.state, slack, dt);
 
     // he knows what his muscles were really told, and whether an arm is spoken for
     for (let i = 0; i < NA; i++) mind.act[i] = motors.taken[i] > 0.01 ? (motors.target[i] - A.neutral[i]) / sc[i] : out[i];

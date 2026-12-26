@@ -52,6 +52,10 @@ export function anatomy(mj, m, tag = '') {
     root: qa[id(O.mjOBJ_JOINT, 'root')], rootV: da[id(O.mjOBJ_JOINT, 'root')],
   });
   A.partIds = A.parts.map(body);
+  // the hands' own muscles and finger bones, [left, right]
+  const both = (t, n) => ['L', 'R'].map((s) => id(t, `${n}_${s}`)); A.small = {}; A.bones = {};
+  for (const n of ['wrist', 'twist', 'bend', 'index', 'middle', 'ring', 'little', 'thumb']) A.small[n] = both(O.mjOBJ_ACTUATOR, n);
+  for (const n of ['index', 'middle', 'ring', 'little', 'thumb']) { const j = [both(O.mjOBJ_JOINT, n), both(O.mjOBJ_JOINT, n + '2')], b = [both(O.mjOBJ_BODY, n), both(O.mjOBJ_BODY, n + '2')]; A.bones[n] = [0, 1].map((s) => [0, 1].map((k) => ({ q: qa[j[k][s]], v: da[j[k][s]], lo: rg[2 * j[k][s]], hi: rg[2 * j[k][s] + 1], body: b[k][s] }))); }
   A.weight = m.body_subtreemass[A.pelvis] * 9.81;
   return A;
 }

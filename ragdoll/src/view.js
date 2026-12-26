@@ -146,11 +146,16 @@ export class View {
       head: hexa([-0.062, 0.078, -0.066, 0.066, 0.045, 0.035], [-0.08, 0.1, -0.08, 0.08, 0.262]),
       thigh: (y) => taper(0.05, 0.047, 0.074, 0.066, -0.415, -0.02, 0, 0.004 * y), shin: () => taper(0.037, 0.036, 0.052, 0.049, -0.4, -0.012, -0.004),
       foot: () => hexa([-0.073, 0.183, -0.05, 0.05, -0.075], [-0.06, 0.18, -0.044, 0.044, 0.008, -0.048]),
-      uparm: () => taper(0.037, 0.034, 0.05, 0.045, -0.272, 0.018), forearm: () => taper(0.029, 0.027, 0.041, 0.037, -0.242, -0.004), hand: () => taper(0.026, 0.02, 0.034, 0.026, -0.1, 0.008),
+      uparm: () => taper(0.037, 0.034, 0.05, 0.045, -0.272, 0.018), forearm: () => taper(0.029, 0.027, 0.041, 0.037, -0.242, -0.004), hand: (y) => taper(0.041, 0.0155, 0.031, 0.019, -0.069, 0.009, 0, -0.016 * y),
     };
     this.parts = []; this.skins = this.sim.dummies.map((D, k) => {
       const skin = this.mat.skin.clone(); skin.color.setHex(this.sim.people[k].skin ?? (this.studio ? 0x3f7be0 : C.skin));
       D.A.parts.forEach((n, i) => { const [b, s] = n.split('_'), g = G[b], m = this.add(new THREE.Mesh(typeof g === 'function' ? g(s === 'R' ? -1 : 1) : g, skin)), e = { mesh: m, id: D.A.partIds[i], name: n, D, skin }; this.bodies.push(e); this.parts.push(e); });
+      for (const n in D.A.bones) D.A.bones[n].forEach((two, s) => two.forEach((b, k) => {      // finger bones, drawn where their colliders are
+        const m = this.sim.m, q = m.body_geomadr[b.body], r = m.geom_size[3 * q], half = m.geom_size[3 * q + 1], g = taper(r * 0.84, r * 0.84, r * 1.02, r * 1.02, -half - r * 0.8, half + r * 0.7).toNonIndexed(), Q = m.geom_quat, P = m.geom_pos;
+        if (Q[4 * q + 1] ** 2 + Q[4 * q + 2] ** 2 > 0.5) g.rotateX(Math.PI); g.applyQuaternion(new THREE.Quaternion(Q[4 * q + 1], Q[4 * q + 2], Q[4 * q + 3], Q[4 * q])); g.translate(P[3 * q], P[3 * q + 1], P[3 * q + 2]);
+        const mesh = this.add(new THREE.Mesh(g, skin)), e = { mesh, id: b.body, name: n, D, skin, pull: () => D.fingers.effort(s, n) }; this.bodies.push(e); this.parts.push(e);
+      }));
       return skin;
     });
   }
@@ -188,7 +193,7 @@ export class View {
 
   senses() {
     if (!this.x.visible) return; const V = this.sim.V;
-    for (const p of this.parts) { let e = 0; for (const i of MOVES[p.name]) e = Math.max(e, p.D.motors.effort(V, i)); p.heat = (p.heat || 0) + (e - (p.heat || 0)) * 0.35; p.mesh.material.color.copy(p.skin.color).lerp(HOT, p.heat); }      // redder: pulling closer to the most it can
+    for (const p of this.parts) { let e = p.pull ? p.pull() : 0; for (const i of MOVES[p.name] || []) e = Math.max(e, p.D.motors.effort(V, i)); p.heat = (p.heat || 0) + (e - (p.heat || 0)) * 0.35; p.mesh.material.color.copy(p.skin.color).lerp(HOT, p.heat); }      // redder: pulling closer to the most it can
     this.xT.forEach((q, i) => {                                 // what he expects: where it is going, and where it will hit him. Grey until he has noticed
       const t = this.sim.dummy.eyes.threats?.[i], on = !!t && t.eta > 0.01; q.ring.visible = q.dot.visible = q.path.visible = on; if (!on) return; const fall = !t.o.driven, at = [t.p[0] + t.v[0] * t.eta, t.p[1] + t.v[1] * t.eta, t.z];
       q.c.color.setHex(t.seen ? 0xff6a2b : 0x8a93a1); q.path.material.color.copy(q.c.color); q.ring.position.set(...at); q.dot.position.set(...at); q.ring.rotation.set(Math.PI / 2, Math.atan2(t.v[1], t.v[0]) + Math.PI / 2, 0, 'XYZ'); q.ring.scale.setScalar(1 + 0.8 * t.eta);

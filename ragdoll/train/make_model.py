@@ -1,10 +1,11 @@
-"""Writes model/humanoid.xml: 16 rigid bodies, their colliders, joints and muscles.
+"""Writes model/humanoid.xml: 16 rigid bodies and 20 finger bones, their colliders, joints and muscles.
 
 This file is the one source for the body. The trainer and the game both load the XML it
 writes, so what he learned with is exactly what he plays with.
 Axes: x forward, y left, z up. Joint signs are mirrored so the same number means the same
 bend on the left and the right.
 """
+import math
 import os
 
 # name: (kp, kd, max torque Nm) -- one muscle pair per joint axis
@@ -39,6 +40,73 @@ def leg(s):
       </body>'''
 
 
+# The hand: a palm, four fingers and a thumb. Hanging down, the palm faces the thigh and the thumb
+# points forwards. The forearm turns it (twist) and the wrist bends it both ways. Every finger has two bones and one muscle: a tendon over both joints, so a
+# finger that meets something stops there with its first bone and wraps on with its tip.
+# Fingers never touch each other (contype 2), only everything else.
+FINGERS = ['index', 'middle', 'ring', 'little']
+PALM = (0.041, 0.017, 0.039)        # half sizes
+FINGER = {'index': (.030, .044, .036), 'middle': (.010, .047, .039), 'ring': (-.010, .044, .036), 'little': (-.030, .036, .030)}      # where along the palm, length of the two bones
+IN = .016                           # how far the hand sits to the palm's side, so that the palm is level with the thick of the forearm
+THICK, THUMB, THUMB_AT, THUMB_LEN = .0098, .0112, (.036, .004, -.012), (.042, .034)
+TIP = .8                            # how much of the muscle's pull goes to the outer joint
+SKIN = 'friction="1.5" solimp="0.96 0.99 0.001" priority="1"'      # firm contact, so that what he holds does not creep out of his hands
+KNUCKLE = 'armature="0.0012" damping="0.012" solreflimit="0.012 1"'
+CURL = {'finger': (5, .16, 4.2), 'thumb': (5, .16, 4.2), 'twist': (24, .8, 16), 'wrist': (6, .4, 12), 'bend': (22, .8, 18)}      # kp, kd, most torque (Nm)
+
+
+def cross(a, b): return (a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0])
+def dot(a, b): return sum(x*y for x, y in zip(a, b))
+def unit(a): l = dot(a, a) ** .5; return tuple(x / l for x in a)
+def flat(a, n): k = dot(a, n); return unit(tuple(x - k * y for x, y in zip(a, n)))          # a without its part along n
+def turn(a, n, t): c = cross(n, a); k = dot(n, a) * (1 - math.cos(t)); return tuple(x * math.cos(t) + y * math.sin(t) + k * z for x, y, z in zip(a, c, n))      # a turned round n
+def nums(a): return ' '.join(f'{x:.4g}' for x in a)
+
+
+def bone(name, joint, at, along, axis, length, r, mass, lo, hi, inner='', stiff=.12, ref=.15):
+    end = tuple(length * x for x in along)
+    return (f'<body name="{name}" pos="{nums(at)}"><joint name="{joint}" axis="{nums(axis)}" range="{lo} {hi}" stiffness="{stiff}" springref="{ref}" {KNUCKLE}/>'
+            f'<geom name="{name}" type="capsule" fromto="0 0 0 {nums(end)}" size="{r}" mass="{mass}" {SKIN} contype="2" conaffinity="1"/>{inner}</body>')
+
+
+def hand(s):
+    p = -1 if s == 'L' else 1       # which way the palm faces, along y
+    out = [f'''              <body name="hand_{s}" pos="0 0 -0.25">
+                <joint name="wrist_{s}" axis="0 1 0" range="-1.1 0.9" armature="0.004" damping="0.1"/>
+                <joint name="twist_{s}" axis="0 0 {-p}" range="-1.7 1.7" armature="0.004" damping="0.1"/>
+                <joint name="bend_{s}" axis="{p} 0 0" range="-1.35 1.3" armature="0.004" damping="0.1"/>
+                <geom name="hand_{s}" type="box" pos="0 {p * IN:g} -0.03" size="{nums(PALM)}" mass="0.36" {SKIN}/>
+                <site name="palm_{s}" pos="0 {p * IN:g} -0.06"/>''']
+    for f in FINGERS:
+        x, a, b = FINGER[f]; down, ax = (0, 0, -1), (p, 0, 0)      # turning about this axis swings the tip to the palm's side
+        tip = bone(f'{f}2_{s}', f'{f}2_{s}', (0, 0, -a), down, ax, b, round(THICK * .92, 5), .013, -.05, 1.75)
+        out.append('                ' + bone(f'{f}_{s}', f'{f}_{s}', (x, p * (IN + .004), PALM[2] * -1 - .03 + .002), down, ax, a, THICK, .021, -.35, 1.65, tip))
+    # the thumb's first joint swings it from beside the hand to in front of the palm, its second curls it
+    # down over whatever lies there. The first gives way more easily, so pulling does one after the other
+    d0, d1 = unit((.72, 0, -.69)), unit((.1, .97 * p, -.2)); ax = unit((.62, 0, .78)); ax = ax if p > 0 else tuple(-x for x in ax)
+    full = math.acos(max(-1, min(1, dot(flat(d0, ax), flat(d1, ax))))); over = unit(flat((.1, -.35 * p, -1), d1))
+    a, b = THUMB_LEN; at = (THUMB_AT[0], p * (IN + THUMB_AT[1]), THUMB_AT[2])
+    tip = bone(f'thumb2_{s}', f'thumb2_{s}', tuple(a * x for x in d0), d0, turn(cross(d1, over), ax, -full), b, round(THUMB * .92, 5), .014, -.1, 1.5, stiff=.5, ref=0)
+    out.append('                ' + bone(f'thumb_{s}', f'thumb_{s}', at, d0, ax, a, THUMB, .024, -.5, round(full + .1, 3), tip, stiff=.06, ref=0))
+    return '\n'.join(out) + '\n              </body>'
+
+
+def tendons():
+    return '\n'.join(f'    <fixed name="{f}_{s}"><joint joint="{f}_{s}" coef="1"/><joint joint="{f}2_{s}" coef="{TIP}"/></fixed>' for s in 'LR' for f in FINGERS + ['thumb'])
+
+
+def small_muscles():
+    out = []
+    for s in 'LR':
+        for j in ('wrist', 'twist', 'bend'): kp, kd, tq = CURL[j]; out.append(f'    <position name="{j}_{s}" joint="{j}_{s}" kp="{kp}" kv="{kd}" forcerange="-{tq} {tq}"/>')
+        for f in FINGERS + ['thumb']: kp, kd, tq = CURL['thumb' if f == 'thumb' else 'finger']; out.append(f'    <position name="{f}_{s}" tendon="{f}_{s}" kp="{kp}" kv="{kd}" forcerange="-{tq / 2:g} {tq}"/>')
+    return '\n'.join(out)
+
+
+def no_touch():
+    return '\n'.join(f'    <exclude body1="{b}_{s}" body2="{f}{k}_{s}"/>' for s in 'LR' for f in FINGERS + ['thumb'] for b, k in (('hand', 2), ('forearm', '')))
+
+
 def arm(s):
     y = 1 if s == 'L' else -1
     return f'''
@@ -49,12 +117,8 @@ def arm(s):
             <geom name="uparm_{s}" type="box" pos="0 0 -0.125" size="0.045 0.04 0.14" mass="2.0"/>
             <body name="forearm_{s}" pos="0 0 -0.28">
               <joint name="elbow_{s}" axis="0 1 0" range="-2.5 0"/>
-              <geom name="forearm_{s}" type="box" pos="0 0 -0.12" size="0.037 0.034 0.115" mass="1.3"/>
-              <body name="hand_{s}" pos="0 0 -0.25">
-                <joint name="wrist_{s}" axis="0 1 0" range="-0.9 0.9" stiffness="6" damping="0.4" armature="0.004"/>
-                <geom name="hand_{s}" type="box" pos="0 0 -0.045" size="0.036 0.026 0.055" mass="0.55" friction="1.2"/>
-                <site name="palm_{s}" pos="0 0 -0.07"/>
-              </body>
+              <geom name="forearm_{s}" type="box" pos="0 0 -0.062" size="0.037 0.034 0.057" mass="0.66"/><geom name="forearm2_{s}" type="box" pos="0 0 -0.177" size="0.031 0.027 0.058" mass="0.64"/>
+{hand(s)}
             </body>
           </body>'''
 
@@ -116,12 +180,17 @@ XML = f'''<mujoco model="dummy">
     <exclude body1="thigh_L" body2="thigh_R"/>
     <exclude body1="belly" body2="uparm_L"/>
     <exclude body1="belly" body2="uparm_R"/>
+{no_touch()}
   </contact>
+  <tendon>
+{tendons()}
+  </tendon>
   <equality>
     <!--EQUALITY-->
   </equality>
   <actuator>
 {muscles()}
+{small_muscles()}
   </actuator>
 </mujoco>
 '''

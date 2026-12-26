@@ -1,0 +1,81 @@
+// Hands that hold. Each hand has four fingers and a thumb of two bones each, and one muscle per
+// finger pulling a tendon over both its joints. Nothing here says where a finger ends up: it is
+// told how far to close and how hard to pull, and it wraps round whatever stops it. What he
+// holds stays in his hand only by squeeze, friction and fingers round it.
+//
+// How far and how hard follows from what the arm is doing at that moment: which system is
+// driving it (motors.js layers), or what hands.js and surroundings.js ask for.
+import { gauss } from './balance.js';
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), S1 = [1, -1];
+export const DIGITS = ['index', 'middle', 'ring', 'little', 'thumb'];
+
+// curl: how far the tendon is pulled in (rad, both joints together), -0.2 stretched .. 3 closed tight. thumb: 0 beside
+// the hand, 1.45 across from the fingers, 2.6 closed over them. pull: share of the muscle's strength. wrist: share of the wrist's. cup: bent a little further towards the palm (rad)
+export const GRIPS = {
+  rest: { curl: 0.55, thumb: 0.45, pull: 0.35, wrist: 1 },         // hanging, nothing to do
+  run: { curl: 1.7, thumb: 1.7, pull: 0.4, wrist: 1 },             // loosely closed
+  open: { curl: -0.1, thumb: 0.1, pull: 0.55, wrist: 1.6 },        // guarding: spread, palm to it, and giving when it hits
+  catch: { curl: 0.1, thumb: 0.15, pull: 0.7, wrist: 2 },          // about to land on it
+  flat: { curl: 0, thumb: -0.4, pull: 0.8, wrist: 1.4 },           // pushing
+  hold: { curl: 0.15, thumb: -0.4, pull: 1, wrist: 1.6, cup: 0.22 }, // a palm each side of something square, pressed on it
+  ready: { curl: 0.45, thumb: 1.4, pull: 0.6, wrist: 1.5 },        // round something, not touching yet
+  grip: { curl: 3, thumb: 3, pull: 1, wrist: 2 },                  // closed on it with all he has
+  round: { curl: 0.7, thumb: 0.5, pull: 0.8, wrist: 1.4, cup: 0.1 }, // the same for a ball: fingers bent round it
+  fist: { curl: 1.9, thumb: 2.1, pull: 0.45, wrist: 1 },           // clutching a sore spot, flinching
+  down: { curl: 0.2, thumb: 0.2, pull: 0.5, wrist: 1 },            // on the floor, working his way up
+};
+export const FINGERS = { speed: 16, turn: 11, strength: 1, loose: 0.14 };   // how fast the pull may change (rad/s), how fast the forearm turns the hand (rad/s), how strong his grip is, how much hands differ from each other (rad)
+
+export class Fingers {
+  constructor(m, A, V, who, motors, limbs) {
+    Object.assign(this, { m, A, V, who, motors, limbs }); this.ng = m.actuator_gainprm.length / m.nu; this.nb = m.actuator_biasprm.length / m.nu;
+    this.hands = [0, 1].map((s) => {
+      const muscles = ['wrist', 'twist', 'bend', ...DIGITS].map((n) => { const a = A.small[n][s]; return { a, kp: m.actuator_gainprm[a * this.ng], kd: -m.actuator_biasprm[a * this.nb + 2], lo: m.actuator_forcerange[2 * a], hi: m.actuator_forcerange[2 * a + 1], q: 0, set: -1 }; });
+      return { muscles, asked: null, mode: 'rest', own: DIGITS.map(() => gauss() * FINGERS.loose) };
+    });
+  }
+  reset() { for (const h of this.hands) { h.asked = null; h.mode = 'rest'; h.muscles.forEach((u, i) => { u.q = i < 3 ? 0 : 0.3; u.set = -1; this.V.ctrl[u.a] = u.q; }); h.own = DIGITS.map(() => gauss() * FINGERS.loose); } }
+
+  /** this hand, this moment: what it does and which way the palm should face (a direction in the world). pull: more or less than usual. along: which way the fingers should point */
+  ask(s, mode, face = null, pull = 1, along = null) { this.hands[s].asked = { mode, face, pull, along }; }
+
+  /** the tips' way round: how closed the fingers really are, 0 straight .. 1 rolled up */
+  closed(s) { let q = 0; for (const n of DIGITS.slice(0, 4)) for (const j of this.A.bones[n][s]) q += this.V.qpos[j.q]; return q / 13.6; }
+
+  /** nobody asked: go by what the arm is busy with */
+  guess(s, f, state) {
+    const L = this.motors.layers, i = 15 + 4 * s, on = (n) => (L[n]?.w[i] || 0) > 0.3, X = this.V.xpos, P = 3 * this.A.palms[s], palm = [0, 1, 2].map((k) => this.V.site_xpos[P + k]), C = 3 * this.A.chest, H = 3 * this.A.head;
+    if (state === 'down') return { mode: 'down' };
+    if (on('catch')) { const near = Math.hypot(palm[0] - X[H], palm[1] - X[H + 1], palm[2] - X[H + 2] - 0.12) < 0.24; return near ? { mode: 'rest' } : { mode: 'catch', face: [0, 0, -1] }; }
+    if (on('guard')) { const o = [palm[0] - X[C], palm[1] - X[C + 1]], l = Math.hypot(...o) || 1; return { mode: 'open', face: [o[0] / l, o[1] / l, 0.15] }; }          // palms away from what they protect
+    if (on('sore')) return { mode: 'fist', face: [X[C] - palm[0], X[C + 1] - palm[1], 0], pull: 0.7 };
+    if (on('flinch')) return { mode: 'fist' };
+    if (on('flail') || state === 'falling') return { mode: 'open', pull: 0.7, face: on('flail') ? [0, 0, -1] : null };
+    return { mode: Math.hypot(f.comv[0], f.comv[1]) > 2 ? 'run' : 'rest' };
+  }
+
+  /** how far to tip the wrist, turn the forearm and bend the wrist sideways so that the palm faces a direction (and the fingers point along another), from how the forearm lies now */
+  turn(s, face, along, now) {
+    const b = 9 * this.A.partIds[s ? 14 : 11], R = this.V.xmat, p = -S1[s], l = Math.hypot(...face) || 1, F = [0, 1, 2].map((k) => (R[b + k] * face[0] + R[b + 3 + k] * face[1] + R[b + 6 + k] * face[2]) / l); let tip = 0;
+    if (along) { const d = [0, 2].map((k) => R[b + k] * along[0] + R[b + 3 + k] * along[1] + R[b + 6 + k] * along[2]); tip = clamp(Math.atan2(-d[0], -d[1]), -1.05, 0.85); const c = Math.cos(tip), z = Math.sin(tip), x = F[0]; F[0] = c * x - z * F[2]; F[2] = z * x + c * F[2]; }
+    const flat = Math.hypot(F[0], F[1]), a = flat < 0.2 ? now : clamp(-p * Math.atan2(-p * F[0], p * F[1]), -1.7, 1.7), out = p * (Math.sin(p * a) * F[0] + Math.cos(p * a) * F[1]);
+    return [tip, a, clamp(Math.atan2(F[2], Math.max(0.05, out)), -1.3, 1.25)];
+  }
+
+  update(f, state, slack, dt) {
+    const m = this.m, V = this.V, T = FINGERS;
+    for (let s = 0; s < 2; s++) {
+      const h = this.hands[s], want = slack ? { mode: 'rest', pull: 0.15 } : h.asked || this.guess(s, f, state); h.asked = null; h.mode = want.mode;
+      const g = GRIPS[want.mode], pull = g.pull * (want.pull ?? 1), [tip, turn, bend] = want.face ? this.turn(s, want.face, want.along, h.muscles[1].q) : [0, want.mode === 'rest' || want.mode === 'run' ? 0.25 : 0, 0], aim = [tip, turn, bend + (g.cup || 0)], tight = g.curl > 2 ? 0 : 1;
+      h.muscles.forEach((u, i) => {
+        const to = i < 3 ? aim[i] : i === 7 ? g.thumb + 0.6 * tight * h.own[4] : g.curl + tight * (h.own[i - 3] + (want.mode === 'rest' ? 0.09 * (i - 4.5) : 0)), v = (i < 3 ? T.turn : T.speed) * dt;
+        V.ctrl[u.a] = u.q += clamp(to - u.q, -v, v);
+        const k = i < 3 ? (i === 2 ? g.wrist : 1) * (slack ? 0.3 : 1) : Math.max(0.05, pull); if (Math.abs(k - u.set) < 1e-3) return; u.set = k;
+        const lim = i < 3 ? Math.max(1, k) : k * T.strength * this.who.strength; m.actuator_gainprm[u.a * this.ng] = u.kp * k; m.actuator_biasprm[u.a * this.nb + 1] = -u.kp * k; m.actuator_biasprm[u.a * this.nb + 2] = -u.kd * Math.sqrt(Math.max(k, 0.2)); m.actuator_forcerange[2 * u.a] = u.lo * lim; m.actuator_forcerange[2 * u.a + 1] = u.hi * lim;
+      });
+    }
+  }
+
+  /** how hard a finger, or the wrist, pulls: a share of the most it can */
+  effort(s, name) { const u = this.hands[s].muscles[name === 'hand' ? 2 : 3 + DIGITS.indexOf(name)]; return Math.min(1, Math.abs(this.V.actuator_force[u.a]) / u.hi); }
+}
