@@ -2,6 +2,7 @@
 // box, a rod on a motor, a car, a patch of ice) and sometimes asks him to walk. What he does
 // about it is never written down here.
 import { quat } from './level.js';
+import { SILLY } from './silly.js';
 
 const TAU = Math.PI * 2, rnd = (a, b) => a + (b - a) * Math.random(), pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -100,5 +101,6 @@ export const SCENES = [
     make: () => { const L = room({ people: [{ start: [0, 0, 0], traits: 'drunk' }] }); L.drive = (sim) => { const w = sim.dummy.want; if (sim.steer) return; if (sim.time < 0.01) L.turn = 0; w.speed = sim.time > 1.5 ? 0.8 : 0; if (sim.time > (L.turn || 0)) { L.turn = sim.time + rnd(2, 4); w.dir = Math.hypot(sim.dummy.f.x, sim.dummy.f.y) > 3 ? Math.atan2(-sim.dummy.f.y, -sim.dummy.f.x) : rnd(-3, 3); } }; return L; } },
   { id: 'people', title: 'No two alike', say: 'The same ball for everyone. Alert, nervous, sleepy, tough, frail, drunk.', cam: { yaw: 2.75, dist: 7.6 }, again: 7,
     make: () => { const names = ['alert', 'nervous', 'sleepy', 'tough', 'frail', 'drunk'], L = room({ people: names.map((t, i) => ({ start: [0, (2.5 - i) * 1.5, 0], traits: t, name: t, skin: [0x35a37c, 0xf0a32f, 0x8f7fd6, 0x30343c, 0xe58fb0, BLUE][i] })) }); L.drive = (sim) => { if (sim.time < 0.01) L.sent = false; if (!L.sent && sim.time > 1.3) { L.sent = true; const at = rnd(1.2, 1.7); sim.dummies.forEach((_, i) => sim.throwAt(i, { a: 0, dist: 6, speed: 7, mass: 9, ball: 0.17, at })); } }; return L; } },
+  ...SILLY,
 ];
 for (const [i, s] of SCENES.entries()) s.no = String(i + 1).padStart(2, '0');

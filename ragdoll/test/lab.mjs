@@ -5,6 +5,7 @@
 //   node test/lab.mjs 2 3 motors   just those. Run a few at once in separate shells to save time.
 import { make, run } from './lib.mjs';
 import { SCENES, room } from '../src/scenes.js';
+import { SILLY } from '../src/silly.js';
 import { NA } from '../src/senses.js';
 import { N, MOTOR } from '../src/motors.js';
 
@@ -80,6 +81,18 @@ const tests = {
     let s = await scene('rail'), D = s.dummy, g = 0; let falls = 0; for (let i = 0; i < 4; i++) { s.reset(); run(s, 16, () => { for (const e of D.events.splice(0)) { g += e.type === 'grab'; } }); falls += D.falls; } ok('around', 'grabs the rail or the wall when he loses his balance', g >= 5 && falls <= 3, `${g} grabs in 64 s of pokes, falls ${falls}`);
     s = await one(); let seen = 0, back = 0; for (let i = 0; i < 10; i++) { seen += !!toss(s, { a: 0, speed: 8, mass: 4 }, 1.1).react; back += !!toss(s, { a: Math.PI, speed: 8, mass: 4 }, 0.6).react; } ok('around', 'cannot see behind him', back < seen, `noticed ${seen} of 10 from the front, ${back} of 10 from behind`);
     s = await scene('ice'); D = s.dummy; run(s, 14); const ice = D.falls; s = await scene('deck'); run(s, 18); console.log(`             ice for 14 s: ${ice} falls. Moving deck for 17 s: ${s.dummy.falls} falls`);
+  },
+  async silly() {
+    for (const g of SILLY) {
+      const s = await scene(g.id), n = 3; let bad = 0, far = 0, fell = 0, back = 0, ms = 0; const first = [];
+      for (let i = 0; i < n; i++) {
+        s.reset(); const down = s.dummies.map(() => 0), t0 = performance.now(); let f = 0;
+        run(s, 20, () => { s.dummies.forEach((D, k) => { for (const e of D.events.splice(0)) { if (!f && (e.type === 'fall' || (e.type === 'hit' && e.force > 1500))) f = s.time; if (e.type === 'fall') { fell++; down[k] = 1; } if (e.type === 'up' && down[k]) { back++; down[k] = 0; } } }); });
+        ms += performance.now() - t0; first.push(f || 20); const V = s.views(); for (const x of V.qpos) bad += !Number.isFinite(x);
+        for (let b = 1; b < s.m.nbody; b++) if (!s.shots.some((o) => o.id === b && !o.live)) far = Math.max(far, Math.hypot(V.xpos[3 * b], V.xpos[3 * b + 1], V.xpos[3 * b + 2]));
+      }
+      ok('silly', `${g.title}: starts, restarts, stays in the room`, !bad && !s.hiccups && far < 80 && (fell < 3 || back >= 0.5 * fell), `first knock ${n2(mean(first))} s, ${fell} falls, up again ${back}, ${n2(far)} m away at most, ${Math.round(ms / (20 * n))} ms per second`); s.free();
+    }
   },
 };
 
