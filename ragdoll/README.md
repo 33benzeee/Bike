@@ -55,6 +55,7 @@ upper arms, forearms, hands, thighs, shins and feet are separate rigid bodies wi
 Fifty times a second this happens, for every person in the world:
 
 ```
+ eyes ─────────────────────┐
  senses ──► balance ──► foresee ──► reflex ──┐
    │        (how far     (what will  (guard,  │ wishes: step back, crouch, bend, hurry
    │         off he is)   hit me,     duck,   ▼
@@ -81,8 +82,17 @@ spot where a foot would have to be to stop him. How far that is outside his feet
 0 to 1. The reflexes, the reach for support and the fall all use it, so someone who is already
 stumbling reacts differently from someone who is standing.
 
-**Foresight and reflexes** (`src/foresee.js`, `src/reflex.js`). He only sees what is in front of him
-and sometimes hears the rest. After his reaction time he knows, with an error, when something will
+**Eyes** (`src/eyes.js`). Two eyes take turns sending some 400 lines of sight into the world, packed
+close where he looks and thin towards the edge. Whatever a line hits first is what he sees there, so a
+wall, somebody in the way or his own hands hide what is behind them. From those hits he works out where
+a thing is, how big it is and, over several looks, how fast it goes. How heavy it is he guesses from
+its size. Ground he never looked at he takes to be level, and he trips over the step he missed. The eyes
+go to whatever is most interesting, the head follows them, he blinks, and he shuts them just before
+something lands. They can be fooled: a rolling ball holds them while a box comes in from the other
+side, he does double takes, and a hard knock on the head sends them round in circles.
+
+**Foresight and reflexes** (`src/foresee.js`, `src/reflex.js`). He knows what his eyes tell him, and
+sometimes hears the rest, late. After his reaction time he knows, with an error, when something will
 reach him, how high, from which side and how hard. Then he picks something to do: watch it, shrug it
 off, guard, turn a shoulder, slip his head off its line, duck, hunch, step aside or dodge. The choice
 is random, weighted by the threat and by who he is. Arm angles are worked out on the spot
@@ -143,14 +153,31 @@ Ready-made: `normal`, `alert`, `nervous`, `sleepy`, `tough`, `frail`, `drunk`.
 
 The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`, `forcerange`).
 
-**Seeing** (`SIGHT` in `src/foresee.js`)
+**Eyes** (`EYES` in `src/eyes.js`)
+
+| | Default | |
+| --- | --- | --- |
+| `fine` | 1.5 | gap between lines of sight where he looks (degrees) |
+| `coarse`, `edge` | 0.24, 7 | how fast that gap grows away from there, and its largest (degrees) |
+| `crowd` | 1.2 | gaps this much wider with more than two people |
+| `side`, `up`, `down`, `nose` | 95, 45, 68, 58 | how far he sees each way (degrees) |
+| `turn`, `speed` | 0.7 and 0.5, 11 | how far (rad) and how fast (rad/s) his eyes turn |
+| `keep` | 4 | how long he remembers a loose thing he no longer sees (s) |
+| `flinch` | 0.03 to 0.16 | shuts his eyes this long before a hit, brave to scared (s) |
+| `twice` | 0.35 | chance of a double take at something odd |
+| `dizzy`, `spin` | 9, 7 | a knock on the head that sets his eyes wandering (Ns), and how fast (rad/s) |
+
+A person made with `blind: true` sees nothing, one with `deaf: true` hears nothing coming.
+
+**Foresight** (`SIGHT` in `src/foresee.js`)
 
 | | Default | |
 | --- | --- | --- |
 | `ahead` | 1.7 | how many seconds ahead he looks |
-| `view`, `sharp` | 1.75, 0.9 | half his field of view, and its sharp part (rad) |
-| `hear` | 0.35 | chance that he hears something from behind |
+| `hear`, `near` | 0.35, 0.55 | chance that he hears something coming, and how long before it lands (s) |
 | `min` | 0.7 | slowest thing worth a look (m/s) |
+| `nerves` | 0.1 | the part of his reaction time that is not seeing (s) |
+| `edge`, `other` | 0.8, 0.35 | how fast it sinks in from the corner of his eye, and while he watches something else |
 
 **Reflexes** (`REFLEX` in `src/reflex.js`)
 
@@ -199,6 +226,7 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | `src/motors.js` | PD motors, layers, activation, limits |
 | `src/balance.js` | Capture point, wobble, orders for the walking brain |
 | `src/contacts.js` | What touched him, where and how hard |
+| `src/eyes.js` | What he sees, and where he looks |
 | `src/foresee.js`, `src/things.js` | What is coming, and where things are |
 | `src/reflex.js`, `src/poses.js` | What he does about it, and the arm and neck maths |
 | `src/falls.js`, `src/recovery.js` | Going down, getting up |
@@ -233,8 +261,9 @@ The gym also has `fall` lessons. The brain they made landed harder than the refl
 - He is made of boxes with flat hands: no fingers, no soft skin. A grip is a joint that can slip.
 - His arms cannot stop much. About 5 kg at 7 m/s is what a good guard handles; past that he has to
   get out of the way or go down.
-- He sees positions and speeds of things from the simulation, with a delay, errors and a field of
-  view. There is no camera image behind it.
+- His eyes feel along lines of sight. They do not make a picture: he knows a box from a person because
+  the simulation says what the line hit, not because he recognises it.
+- Once he has decided to grab something, his hands go to where it really is.
 - Which reaction he picks is a rule with chance in it. How his legs and body carry it out is learned.
 - Every person costs about as much as the first one. Six at once is fine on a laptop and heavy on an
   old phone.

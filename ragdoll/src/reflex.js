@@ -69,7 +69,7 @@ export class Reflex {
     let look = c.look;
     if (main && c.up) {
       const t = main.t, soon = t.eta < 0.9; this.doing = main.name; this.tense = 1 + (main.tense - 1) * (soon ? 1 : 0.4);
-      const o = V.xpos.subarray(3 * t.o.id, 3 * t.o.id + 3), after = main.for > main.end - REFLEX.after - 0.1;
+      const o = t.p, after = main.for > main.end - REFLEX.after - 0.1;
       u.vx += main.vx * (after ? 0.3 : 1); u.vy += main.vy * (after ? 0.3 : 1); u.hurry = 2.2;
       if (soon) { u.crouch = Math.max(u.crouch, REFLEX.duck * main.duck, 0.06 * main.care); u.bend = Math.max(u.bend, REFLEX.bend * main.duck * (main.fold ?? 1)); }
       if (main.twist && soon) this.motors.ask('twist', 0, main.twist, 0.7);
