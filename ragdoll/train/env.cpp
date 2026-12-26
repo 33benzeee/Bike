@@ -197,7 +197,17 @@ static void place(const Sim& S, Env& e) {
     for (int i = 3; i < 6; i++) d->qvel[i] = r.n() * 0.2;
   } else {                                                // a random heap: dropped, tumbling or part-way up
     double k = r.u(), q[4];
-    if (k < 0.75) {
+    if (k < S.p[P_SPARE]) {                               // somewhere between a deep squat and standing, feet on the floor
+      double kn = r.u(0.3, 2.4), al = fmin(kn * r.u(0.35, 0.55), 0.7), th = kn - al, lean = r.u(0, 0.7), z = 0.42 * cos(al) + 0.43 * cos(th) + 0.04 * cos(lean) + 0.075;
+      double qy[4] = {cos(yaw / 2), 0, 0, sin(yaw / 2)}, qt[4] = {cos(lean / 2), 0, sin(lean / 2), 0};
+      mju_mulQuat(q, qy, qt); d->qpos[2] = gz + z + 0.01;
+      for (int i = 0; i < NA; i++) {
+        double t = L.neutral[i];
+        if (i == 5 || i == 11) t = -th - lean; if (i == 6 || i == 12) t = kn; if (i == 7 || i == 13) t = -al;
+        if (i == 15 || i == 19) t = r.u(-1.2, 0.2);
+        d->qpos[L.qadr[i]] = clampd(t + r.n() * 0.12, L.lo[i], L.hi[i]);
+      }
+    } else if (k < 0.82) {
       for (int i = 0; i < 4; i++) q[i] = r.n();
       mju_normalize4(q);
       d->qpos[2] = gz + r.u(0.35, S.p[P_FALLH]);
@@ -212,8 +222,9 @@ static void place(const Sim& S, Env& e) {
       for (int i = 0; i < NA; i++) d->qpos[L.qadr[i]] = clampd(L.neutral[i] + r.n() * 0.3, L.lo[i], L.hi[i]);
     }
     mju_copy4(d->qpos + 3, q);
-    for (int i = 0; i < 3; i++) d->qvel[i] = r.n() * 0.8;
-    for (int i = 3; i < 6; i++) d->qvel[i] = r.n() * 1.2;
+    double sv = k < S.p[P_SPARE] ? 0.25 : 1;
+    for (int i = 0; i < 3; i++) d->qvel[i] = r.n() * 0.8 * sv;
+    for (int i = 3; i < 6; i++) d->qvel[i] = r.n() * 1.2 * sv;
   }
   for (int i = 0; i < NA; i++) { e.act[i] = e.act1[i] = e.act2[i] = 0; e.qdPrev[i] = d->qvel[L.dadr[i]]; d->ctrl[i] = d->qpos[L.qadr[i]]; }
   for (int i = 0; i < 8; i++) e.armT[i] = e.armG[i] = L.neutral[15 + i];
@@ -342,8 +353,8 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
     R[2] = 0.5 + 0.5 * f.up[2];
     R[3] = 0.5 + 0.5 * f.pup[2];
     double ph = clampd(f.h / 0.92, 0, 1); 
-    double under = 0; for (int s = 0; s < 2; s++) { double x = f.foot[s][0], y = f.foot[s][1]; under += 0.5 * exp(-(x * x + y * y) / 0.15); }
-    R[4] = ph * under * (e.touch[0] || e.touch[1] ? 1 : 0.3);
+    double under = 0; for (int s = 0; s < 2; s++) { double x = f.foot[s][0], y = f.foot[s][1]; under += 0.5 * exp(-(x * x + y * y) / 0.3); }
+    R[4] = (0.35 + 0.65 * ph) * under * (e.touch[0] || e.touch[1] ? 1 : 0.3); R[10] = ph * ph;
     bool up = f.h > 0.84 && f.up[2] > 0.9 && f.pup[2] > 0.88 && e.touch[0] && e.touch[1];
     if (up) {
       double z = 0; for (int j = 0; j < NA; j++) { double q = d->qpos[L.qadr[j]] - L.neutral[j]; z += q * q; }
