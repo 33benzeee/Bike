@@ -10,13 +10,13 @@ export const GRAB = { reach: 0.85, from: 0.45, slip: 0.09, thin: 0.09 };   // ar
 export class Surroundings {
   constructor(mj, m, A, limbs, motors, fixed, tag, events) {
     Object.assign(this, { m, A, limbs, motors, events }); motors.layer('support', { rise: 10, fall: 4, speed: 16 });
-    this.solid = fixed.map((b) => ({ p: b.p, s: b.s, R: b.R || (b.R = matrix(quat(b))), rail: b.rail || [0, 1, 2].filter((k) => b.s[k] < GRAB.thin).length >= 2 }));
+    this.solid = fixed.map((b, i) => ({ i, p: b.p, s: b.s, R: b.R || (b.R = matrix(quat(b))), rail: b.rail || [0, 1, 2].filter((k) => b.s[k] < GRAB.thin).length >= 2 }));
     this.eq = ['L', 'R'].map((s) => mj.mj_name2id(m, mj.mjtObj.mjOBJ_EQUALITY.value, `hold_${tag}${s}`)); this.hold = [null, null]; this.calm = 0;
   }
   letGo(V) { for (let s = 0; s < 2; s++) if (this.hold[s]) { V.eq_active[this.eq[s]] = 0; this.hold[s] = null; } }
 
   /** @returns true while a hand is on, or on its way to, something solid */
-  update(V, f, wobble, falling, loose, free, dt) {
+  update(V, f, wobble, falling, loose, free, dt, eyes) {
     const A = this.A, X = V.xpos, go = wobble > GRAB.from || falling; this.calm = go ? 0 : this.calm + dt; let any = false;
     if (!free) { this.letGo(V); return false; }
     for (let s = 0; s < 2; s++) {
@@ -24,7 +24,7 @@ export class Surroundings {
       if (h) { const d = Math.hypot(palm[0] - h.at[0], palm[1] - h.at[1], palm[2] - h.at[2]); if (d > GRAB.slip || this.calm > 0.8) { V.eq_active[this.eq[s]] = 0; this.hold[s] = null; if (d > GRAB.slip) this.events.push({ type: 'slip' }); } else { any = true; const q = this.limbs.point(V, s, h.at, { stiff: 2 }); for (let k = 0; k < 4; k++) this.motors.ask('support', 15 + 4 * s + k, q[k]); } continue; }
       if (!go) continue;
       const b = 3 * A.partIds[A.parts.indexOf(s ? 'uparm_R' : 'uparm_L')], sh = [X[b], X[b + 1], X[b + 2]], ax = f.c * f.comv[0] - f.s * f.comv[1] + f.c * f.up[0] - f.s * f.up[1], ay = f.s * f.comv[0] + f.c * f.comv[1] + f.s * f.up[0] + f.c * f.up[1]; let best = null, bd = GRAB.reach;
-      const list = this.solid.concat(loose.filter((o) => o.mass > 30 && o.kind === 'box').map((o) => ({ ...place(V, o), s: o.s, o })));
+      const list = this.solid.filter((q) => !eyes || eyes.knows(q.i)).concat(loose.filter((o) => o.mass > 30 && o.kind === 'box' && (!eyes || eyes.sees(o))).map((o) => ({ ...place(V, o), s: o.s, o })));
       for (const q of list) {
         const n = nearest(q.p, q.R, q.s, [sh[0], sh[1], sh[2] - 0.15]), d = Math.hypot(n[0] - sh[0], n[1] - sh[1], n[2] - sh[2]), to = (n[0] - sh[0]) * ax + (n[1] - sh[1]) * ay; if (n[2] - f.gnd < 0.45) continue;
         const side = -f.s * (n[0] - f.x) + f.c * (n[1] - f.y), cost = d + (to < 0 ? 0.25 : 0) + (side * (s ? -1 : 1) < -0.25 ? 0.3 : 0) - (q.rail ? 0.15 : 0); if (cost < bd) { bd = cost; best = { q, n }; }

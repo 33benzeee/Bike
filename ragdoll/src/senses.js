@@ -26,10 +26,11 @@ export class GroundMap {
     for (let i = 0; i < this.n; i++) for (let j = 0; j < this.n; j++) this.h[i * this.n + j] = top((i - this.n / 2) * this.res, (j - this.n / 2) * this.res);
     return this;
   }
-  at(x, y) {
+  /** eyes: whose eyes the loose things have to have been seen by; left out, all of them count */
+  at(x, y, eyes) {
     const i = Math.floor(x / this.res + this.n / 2 + 0.5), j = Math.floor(y / this.res + this.n / 2 + 0.5);
     const g = i < 0 || j < 0 || i >= this.n || j >= this.n ? 0 : this.h[i * this.n + j];
-    return this.extra ? Math.max(g, this.extra(x, y)) : g;
+    return this.extra ? Math.max(g, this.extra(x, y, eyes)) : g;
   }
 }
 

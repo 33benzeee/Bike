@@ -14,6 +14,7 @@ import { Hands, CARRY } from './hands.js';
 import { Balance } from './balance.js';
 import { Touch } from './contacts.js';
 import { Foresight } from './foresee.js';
+import { Eyes } from './eyes.js';
 import { Reflex } from './reflex.js';
 import { Falls, FALL } from './falls.js';
 import { Recovery } from './recovery.js';
@@ -38,7 +39,7 @@ export class Dummy {
     // later layers talk over earlier ones
     this.reflex = new Reflex(A, this.who, this.limbs, this.motors, this.events); this.falling = new Falls(A, this.limbs, this.motors, this.who);
     this.around = new Surroundings(mj, m, A, this.limbs, this.motors, level.fixed, tag, this.events); this.hands = new Hands(mj, m, A, V, this.f, level.loose, this.limbs, this.motors, this.events, tag);
-    this.eyes = new Foresight(A, this.who); this.loose = level.loose; this.things = level.loose.concat(level.movers || []);
+    this.eyes = new Foresight(A, this.who); this.sight = new Eyes({ mj, m, d, level, ground }, A, this.who, who); this.motors.layer('gaze', { rise: 10, fall: 5, speed: 7 }); this.loose = level.loose; this.things = level.loose.concat(level.movers || []);
     this.muscle = 1; this.damping = 1; this.stiff = 1; this.setTraits(); this.clear();
   }
 
@@ -47,7 +48,7 @@ export class Dummy {
 
   clear() {
     this.state = 'up'; this.steps = 0; this.falls = 0; this.gotUp = 0; this.touching = [false, false]; this.t = 0; this.standing = 0; this.events.length = 0; this.hits = [];
-    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.eyes.threats = []; this.balance.wobble = this.balance.slip = 0; this.balance.was = null; this.air = 0; this.motors.reset(this.V); this.hands.release(); this.around.letGo(this.V); this.touch.clear();
+    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.eyes.threats = []; this.sight.clear(); this.balance.wobble = this.balance.slip = 0; this.balance.was = null; this.air = 0; this.motors.reset(this.V); this.hands.release(); this.around.letGo(this.V); this.touch.clear();
   }
 
   get tone() { return this.motors.tone.trunk; }
@@ -68,7 +69,8 @@ export class Dummy {
     // --- what has touched him, and what is coming
     const hits = this.hits = this.touch.take(V, this.things, this.ground, dt), held = hands.held();
     for (const h of hits) if (h.by !== held) reflex.felt(h, f); reflex.ache(this.touch.shock, this.touch.done.filter((h) => h.by !== held), hands.busy());
-    const threats = this.alert ? this.eyes.update(V, f, this.things, held, this.t, dt) : [];
+    const eyes = this.sight; if (this.alert) { eyes.ask = reflex.gaze || null; eyes.update(V, f, dt); }
+    const threats = this.alert ? this.eyes.update(V, f, eyes, this.things, held, this.t, dt) : [];
     balance.feel(f, mind, dt, V.xpos); this.air = mind.load[0] + mind.load[1] < 20 && f.comv[2] < -0.5 ? (this.air || 0) + dt : 0;
 
     // --- what state is his body really in?
@@ -84,8 +86,9 @@ export class Dummy {
 
     // --- everyone has their say
     hands.update(want, up, dt); const busy = hands.busy() || slack;
-    const urge = reflex.update({ V, f, threats, wobble: balance.wobble, slip: balance.slip, off: balance.off, air: this.air, up, busy, look: null, dt });
-    const lean = this.around.update(V, f, balance.wobble, going || this.state === 'falling', this.loose, !busy && !reflex.handsUp && this.state !== 'down', dt); this.holding = lean;
+    const urge = reflex.update({ V, f, threats, sights: this.alert ? eyes.sights() : [], wobble: balance.wobble, slip: balance.slip, off: balance.off, air: this.air, up, busy, look: null, dt });
+    if (this.alert && eyes.turnHead && up) { const q = this.limbs.look(V, f, eyes.turnHead.at); for (let i = 0; i < 2; i++) motors.ask('gaze', NECK[i], q[i], eyes.turnHead.much); }
+    const lean = this.around.update(V, f, balance.wobble, going || this.state === 'falling', this.loose, !busy && !reflex.handsUp && this.state !== 'down', dt, this.alert ? eyes : null); this.holding = lean;
     if (this.state === 'falling' || going) { if (going) falling.t = 0; falling.done = falling.update(V, f, this.ground, busy || lean, dt) && !going; } else falling.done = false;
 
     // --- how hard each part pulls
@@ -102,7 +105,7 @@ export class Dummy {
     // --- think: a target for every joint
     const mode = up ? 'walk' : 'getup', sc = A.scale[mode], out = this.out;
     if (up) balance.orders(want, urge, hands, f, mind, dt); else mind.cmd.fill(0);
-    observe(V, A, this.ground, f, mind, this.obs);
+    observe(V, A, this.alert ? eyes.known : this.ground, f, mind, this.obs);
     if (up) { balance.blur(this.obs, who.wobble, dt); balance.think(this.obs, out); } else { this.obs.fill(0, 78, 83); (this.state === 'down' ? recovery : falling).think(this.obs, out); }
     for (let i = 0; i < NA; i++) motors.base[i] = A.neutral[i] + sc[i] * out[i];
     motors.base[NECK[0]] = up ? clamp(want.look[0], -0.9, 0.9) : 0; motors.base[NECK[1]] = up ? clamp(want.look[1] - f.up[0] * 0.5, -0.5, 0.5) : 0;

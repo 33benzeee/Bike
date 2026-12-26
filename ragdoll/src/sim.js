@@ -34,7 +34,7 @@ export class Sim {
     const brains = { walk: new Brain(files.walk), getup: new Brain(files.getup) };
     this.dummies = this.people.map((p, i) => new Dummy({ mj, m, d: this.d, V: this.V, ground: this.ground, brains, level: L }, anatomy(mj, m, tags[i]), tags[i], p));
     this.dummy = this.dummies[0]; this.A = this.dummy.A; this.decks = (L.movers || []).filter((o) => o.deck);
-    this.ground.extra = (x, y) => Math.max(this.looseTop(x, y), this.deckTop(x, y));
+    this.ground.extra = (x, y, eyes) => Math.max(this.looseTop(x, y, eyes), this.deckTop(x, y));
     this.shots = L.loose.filter((o) => o.shot); this.sweep = opts.sweep ?? 0.9; this.reset();
   }
 
@@ -85,7 +85,7 @@ export class Sim {
   free() { this.d.delete(); this.m.delete(); }
 
   /** tops of loose things lying around, so he can feel for them with his feet */
-  looseTop(x, y) {
+  looseTop(x, y, eyes) {
     if (!this.near || this.time - this.nearAt >= 0.1) {
       this.nearAt = this.time; this.near = []; const X = this.V.xpos, R = this.V.xmat;
       for (const o of this.level.loose) {
@@ -93,11 +93,11 @@ export class Sim {
         if (!this.dummies.some((D) => Math.abs(px - D.f.x) < 2 && Math.abs(py - D.f.y) < 2 && pz - D.f.gnd < 0.3) || this.dummies.some((D) => D.held() === o)) continue;
         const up = [6, 7, 8].findIndex((k) => Math.abs(R[9 * b + k]) > 0.97); if (up < 0) continue;
         const k = up - 6, a = (k + 1) % 3, c = (k + 2) % 3;
-        this.near.push({ px, py, top: pz + o.s[k], ax: R[9 * b + a], ay: R[9 * b + 3 + a], sa: o.s[a], bx: R[9 * b + c], by: R[9 * b + 3 + c], sb: o.s[c] });
+        this.near.push({ o, px, py, top: pz + o.s[k], ax: R[9 * b + a], ay: R[9 * b + 3 + a], sa: o.s[a], bx: R[9 * b + c], by: R[9 * b + 3 + c], sb: o.s[c] });
       }
     }
     let t = 0;
-    for (const n of this.near) { const u = x - n.px, v = y - n.py; if (Math.abs(u * n.ax + v * n.ay) < n.sa && Math.abs(u * n.bx + v * n.by) < n.sb) t = Math.max(t, n.top); }
+    for (const n of this.near) { if (eyes && !eyes.sees(n.o)) continue; const u = x - n.px, v = y - n.py; if (Math.abs(u * n.ax + v * n.ay) < n.sa && Math.abs(u * n.bx + v * n.by) < n.sb) t = Math.max(t, n.top); }
     return t < 0.45 ? t : 0;
   }
 
