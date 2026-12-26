@@ -112,7 +112,7 @@ class Gym:
         o = np.zeros(NW); self.lib.env_stats(self.h, self._p(o)); return o
 
     def ladder(self):
-        o = np.zeros(4); self.lib.env_ladder(self.h, self._p(o)); return o
+        o = np.zeros(48); self.lib.env_ladder(self.h, self._p(o)); return o
 
     def cmd(self, i, c, hold=10**8):
         c = np.array(c, float); self.lib.env_cmd(self.h, i, self._p(c), hold)

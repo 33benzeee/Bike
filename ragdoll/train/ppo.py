@@ -34,6 +34,9 @@ def mlp(ps, x):
     return x @ ps[-1][0] + ps[-1][1]
 
 
+def rungs(q): return ''.join(str(int(min(9, 10 * x))) for x in q)      # squat ... floor, 0 never to 9 always
+
+
 def logp(mu, ls, a):
     return jnp.sum(-0.5 * ((a - mu) / jnp.exp(ls)) ** 2 - ls - 0.9189385, -1)
 
@@ -167,7 +170,7 @@ def main():
         s_ = env.stats() / (T * N); score = B['r'].mean()
         if it % 10 == 0 or it == 1:
             tl = ' '.join(f'{names[i]}={s_[i] * w.get(names[i], 0):.3f}' for i in range(30) if i in names and w.get(names[i], 0))
-            msg = (f'it {it} {time.time() - t0:.0f}s rew {score * 50:.3f} fall/s {s_[39] * 50:.4f} {f'low {s_[35]:.3f} popup/s {s_[37] / max(s_[35], 1e-9) * 50:.2f}' if mode == 0 else f'up {s_[37]:.2f} upEnd {s_[35] / max(s_[38], 1e-9):.2f} ladder {(lambda q: f"{q[0]:.0f} rungs, {q[1]:.0f} in play from {q[2]:.2f} m, {q[3]:.0f} easy")(env.ladder())}'} dvx {s_[34] / max(s_[36], 1e-9):.3f} '
+            msg = (f'it {it} {time.time() - t0:.0f}s rew {score * 50:.3f} fall/s {s_[39] * 50:.4f} {f'low {s_[35]:.3f} popup/s {s_[37] / max(s_[35], 1e-9) * 50:.2f}' if mode == 0 else f'up {s_[37]:.2f} upEnd {s_[35] / max(s_[38], 1e-9):.2f} back {rungs(env.ladder()[:24])} belly {rungs(env.ladder()[24:])}'} dvx {s_[34] / max(s_[36], 1e-9):.3f} '
                    f'std {float(jnp.exp(params["ls"]).mean()):.3f} lr {float(lr):.1e} kl {np.mean(kls):.4f} vl {float(vl):.3f} | {tl}')
             print(msg, flush=True); log.write(msg + '\n'); log.flush()
         if it % 50 == 0 or it == A.iters: save(A.out + '/last.npz', dict(p=params, on=on, pn=pn))
