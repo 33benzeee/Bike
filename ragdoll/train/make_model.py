@@ -78,7 +78,7 @@ def muscles():
 
 XML = f'''<mujoco model="dummy">
   <compiler angle="radian" autolimits="true"/>
-  <option timestep="0.005" integrator="implicitfast" cone="pyramidal" iterations="12" ls_iterations="12"/>
+  <option timestep="0.005" integrator="implicitfast" cone="pyramidal" iterations="25" ls_iterations="12"/>
   <size memory="OPT_MEMORY"/>
   <default>
     <joint armature="0.012" damping="0.6" solreflimit="0.02 1"/>
