@@ -94,7 +94,7 @@ something lands. His neck follows his eyes, unless a reflex or his balance needs
 side, he does double takes, and a hard knock on the head sends them round in circles.
 
 **Foresight and reflexes** (`src/foresee.js`, `src/reflex.js`). He knows what his eyes tell him, and
-sometimes hears the rest, late. After his reaction time he knows, with an error, when something will
+sometimes hears the rest, late and roughly. After his reaction time he knows, with an error, when something will
 reach him, how high, from which side and how hard. Then he picks something to do: watch it, shrug it
 off, guard, turn a shoulder, slip his head off its line, duck, hunch, step aside or dodge. The choice
 is random, weighted by the threat and by who he is. Arm angles are worked out on the spot
@@ -193,12 +193,22 @@ The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`
 A person made with `blind: true` sees nothing, one with `deaf: true` hears nothing coming, and one
 with `alert: false` has no reflexes and doesn't look.
 
+**Ears** (`EARS` in `src/ears.js`). Rolling, sliding, bangs, motors, people landing, and anything so fast
+that it whooshes. A box that flies quietly is quiet.
+
+| | Default | |
+| --- | --- | --- |
+| `aim`, `far` | 0.24, 0.35 | how far off he is about which way (rad) and how far away (0.35: about a third) |
+| `wall`, `vague` | 0.3, 1.6 | what a wall leaves of the loudness, and how much worse his guesses get |
+| `quiet`, `whoosh` | 0.5, 13 | the faintest he hears; how fast a thing must fly to be heard (m/s) |
+| `keep` | 3 | how long he remembers where a noise came from (s) |
+
 **What he expects** (`SIGHT` in `src/foresee.js`)
 
 | | Default | |
 | --- | --- | --- |
 | `ahead` | 1.7 | how many seconds ahead he looks |
-| `hear`, `near` | 0.35, 0.55 | chance that he hears something coming, and how long before it lands (s) |
+| `hear`, `near` | 0.35, 0.8 | chance that he makes something of a noise coming nearer (more if it is loud or he is scared), and how long before it lands (s) |
 | `min` | 0.7 | slowest thing worth a look (m/s) |
 | `nerves` | 0.1 | the part of his reaction time that is not seeing (s) |
 | `edge`, `other` | 0.8, 0.35 | how fast it sinks in from the corner of his eye, and while he watches something else |
@@ -275,7 +285,7 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | `src/motors.js` | PD motors, layers, activation, limits |
 | `src/balance.js` | Capture point, wobble, orders for the walking brain |
 | `src/contacts.js` | What touched him, where and how hard |
-| `src/eyes.js`, `src/foresee.js`, `src/things.js` | What he sees and where he looks, what is coming, and where things really are |
+| `src/eyes.js`, `src/ears.js`, `src/foresee.js`, `src/things.js` | What he sees and where he looks, what he hears, what is coming, and where things really are |
 | `src/reflex.js`, `src/poses.js` | What he does about it, and the arm and neck maths |
 | `src/feelings.js`, `src/antics.js` | How rattled and curious it leaves him, and the fuss he makes afterwards |
 | `src/falls.js`, `src/recovery.js` | Going down, getting up |

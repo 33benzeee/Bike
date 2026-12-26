@@ -14,6 +14,7 @@ import { Hands, CARRY } from './hands.js';
 import { Balance } from './balance.js';
 import { Touch } from './contacts.js';
 import { Foresight } from './foresee.js';
+import { Ears } from './ears.js';
 import { Eyes, EYES } from './eyes.js';
 import { Reflex, REFLEX } from './reflex.js';
 import { Falls, FALL } from './falls.js';
@@ -39,7 +40,7 @@ export class Dummy {
     // later layers talk over earlier ones
     this.motors.layer('gaze', { rise: 10, fall: 25, speed: 7 }); this.reflex = new Reflex(A, this.who, this.limbs, this.motors, this.events); this.falling = new Falls(A, this.limbs, this.motors, this.who);
     this.around = new Surroundings(mj, m, A, this.limbs, this.motors, level.fixed, tag, this.events); this.hands = new Hands(mj, m, A, V, this.f, level.loose, this.limbs, this.motors, this.events, tag);
-    this.eyes = new Foresight(A, this.who, who); this.sight = new Eyes({ mj, m, d, level, ground, people: world.people }, A, this.who, who); this.sight.events = this.events; this.loose = level.loose; this.things = level.loose.concat(level.movers || []);
+    this.eyes = new Foresight(A, this.who); this.sight = new Eyes({ mj, m, d, level, ground, people: world.people }, A, this.who, who); this.ears = new Ears(A, this.sight, who.deaf); this.sight.events = this.events; this.loose = level.loose; this.things = level.loose.concat(level.movers || []);
     this.muscle = 1; this.damping = 1; this.stiff = 1; this.setTraits(); this.clear();
   }
 
@@ -48,7 +49,7 @@ export class Dummy {
 
   clear() {
     this.state = 'up'; this.steps = 0; this.falls = 0; this.gotUp = 0; this.touching = [false, false]; this.t = 0; this.standing = 0; this.events.length = 0; this.hits = [];
-    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.eyes.threats = []; this.sight.clear(); this.balance.wobble = this.balance.slip = 0; this.balance.was = null; this.air = this.shy = 0; this.motors.reset(this.V); this.hands.release(); this.around.letGo(this.V); this.touch.clear();
+    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.ears.reset(); this.reflex.feelings.ears = this.ears; this.eyes.threats = []; this.sight.clear(); this.balance.wobble = this.balance.slip = 0; this.balance.was = null; this.air = this.shy = 0; this.motors.reset(this.V); this.hands.release(); this.around.letGo(this.V); this.touch.clear();
   }
 
   get tone() { return this.motors.tone.trunk; }
@@ -68,9 +69,9 @@ export class Dummy {
     const { A, f, mind, V, want, motors, reflex, falling, recovery, balance, hands, who } = this, dt = SUB * 0.005; this.t += dt;
     // --- what has touched him, and what is coming
     const hits = this.hits = this.touch.take(V, this.things, this.ground, dt), held = hands.held();
-    for (const h of hits) if (h.by !== held) reflex.felt(h, f, V); reflex.ache(this.touch.shock, this.touch.done.filter((h) => h.by !== held), hands.busy());
-    const eyes = this.sight; if (this.alert) { eyes.ask = reflex.gaze || null; eyes.update(V, f, dt); this.views(); }
-    const threats = this.alert ? this.eyes.update(V, f, eyes, this.things, held, this.t, dt) : [];
+    for (const h of hits) if (h.by !== held) { reflex.feelings.blow = h; reflex.felt(h, f, V); if (typeof h.by === 'object') this.sight.touch(h.by); } reflex.ache(this.touch.shock, this.touch.done.filter((h) => h.by !== held), hands.busy());
+    const eyes = this.sight; if (this.alert) { eyes.ask = reflex.gaze || null; eyes.update(V, f, dt); this.views(); this.ears.update(V, f, this.things, this.others || [], held, this.t, dt); this.views(); }
+    const threats = this.alert ? this.eyes.update(V, f, eyes, this.ears, held, this.t, dt) : [];
     if (this.alert) {
       if (this.touch.shock.head > EYES.dizzy) eyes.dizzy = Math.max(eyes.dizzy, Math.min(3.5, this.touch.shock.head / EYES.dizzy));                 // seeing stars
       const w = EYES.flinch[0] + (EYES.flinch[1] - EYES.flinch[0]) * who.fear; if (threats.some((t) => t.seen && t.eta < w && t.eta > 0 && t.miss < t.size + 0.25 && t.shove > 0.08)) eyes.squeeze(0.1 + 0.15 * who.fear);        // here it comes: eyes shut

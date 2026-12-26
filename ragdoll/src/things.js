@@ -21,6 +21,7 @@ export function gapBox(p, R, s, x) {
 }
 export function gap(V, o, x) {
   const { p, R } = place(V, o); if (o.kind === 'ball') return Math.hypot(x[0] - p[0], x[1] - p[1], x[2] - p[2]) - o.r;
+  if (o.parts) return Math.min(...o.parts.map((q) => gapBox([0, 1, 2].map((k) => p[k] + R[3 * k] * q.p[0] + R[3 * k + 1] * q.p[1] + R[3 * k + 2] * q.p[2]), R, q.s, x)));          // a machine made of several boxes
   return gapBox(p, R, o.s, x);
 }
 
