@@ -55,6 +55,10 @@ function label(text) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 }
 
+// which muscles move which part, for showing how hard they work
+const MOVES = { pelvis: [3, 4, 5, 9, 10, 11], thigh_L: [3, 4, 5], shin_L: [6], foot_L: [7, 8], thigh_R: [9, 10, 11], shin_R: [12], foot_R: [13, 14], belly: [0, 1], chest: [2], head: [23, 24], uparm_L: [15, 16, 17], forearm_L: [18], hand_L: [], uparm_R: [19, 20, 21], forearm_R: [22], hand_R: [] };
+const HOT = new THREE.Color(0xff4a1c);
+
 export class View {
   constructor(canvas, sim, { low = false } = {}) {
     this.low = low;
@@ -146,7 +150,7 @@ export class View {
     };
     this.parts = []; this.skins = this.sim.dummies.map((D, k) => {
       const skin = this.mat.skin.clone(); skin.color.setHex(this.sim.people[k].skin ?? (this.studio ? 0x3f7be0 : C.skin));
-      D.A.parts.forEach((n, i) => { const [b, s] = n.split('_'), g = G[b], m = this.add(new THREE.Mesh(typeof g === 'function' ? g(s === 'R' ? -1 : 1) : g, skin)), e = { mesh: m, id: D.A.partIds[i], name: n }; this.bodies.push(e); this.parts.push(e); });
+      D.A.parts.forEach((n, i) => { const [b, s] = n.split('_'), g = G[b], m = this.add(new THREE.Mesh(typeof g === 'function' ? g(s === 'R' ? -1 : 1) : g, skin)), e = { mesh: m, id: D.A.partIds[i], name: n, D, skin }; this.bodies.push(e); this.parts.push(e); });
       return skin;
     });
   }
@@ -159,10 +163,11 @@ export class View {
     put(new THREE.RingGeometry(0.07, 0.1, 28), flat(0xffd23f), 'xFall'); put(new THREE.BufferGeometry(), flat(0x57e39a, 0.4), 'xArea'); this.xArea.material.side = THREE.DoubleSide; this.xArea.geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 3 * 6), 3)); this.xArea.frustumCulled = false;
     this.xF = [0, 1].map((i) => put(new THREE.CylinderGeometry(0.014, 0.014, 1, 8).rotateX(Math.PI / 2).translate(0, 0, 0.5), flat(0x4fd1ff), 'xF' + i));
     this.xJ = this.sim.A.parts.map((_, i) => put(new THREE.SphereGeometry(0.02, 8, 6), flat(0xff5d73, 0.9), 'xj' + i));
+    this.xT = [0, 1, 2].map(() => { const c = flat(0xff6a2b, 0.95), ring = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 8, 32), c), dot = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), c), path = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff6a2b, depthTest: false, transparent: true })); path.geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 13), 3)); path.frustumCulled = false; for (const o of [ring, dot, path]) { o.renderOrder = 11; g.add(o); } return { ring, dot, path, c }; });
     this.aim = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.115, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false })); this.aim.visible = false; this.aim.renderOrder = 9; this.w.add(this.aim);
   }
 
-  showSenses(on) { this.x.visible = on; for (const k of this.skins) { k.transparent = on; k.opacity = on ? 0.45 : 1; k.needsUpdate = true; } }
+  showSenses(on) { this.x.visible = on; for (const p of this.parts) { if (on && !p.glow) { p.glow = p.skin.clone(); p.glow.transparent = true; p.glow.opacity = 0.62; } p.mesh.material = on ? p.glow : p.skin; } }
 
   /** remember where every body is after a physics step */
   snap() {
@@ -182,7 +187,14 @@ export class View {
   }
 
   senses() {
-    if (!this.x.visible) return; const f = this.sim.dummy.f, D = this.sim.dummy, g = this.sim.ground;
+    if (!this.x.visible) return; const V = this.sim.V;
+    for (const p of this.parts) { let e = 0; for (const i of MOVES[p.name]) e = Math.max(e, p.D.motors.effort(V, i)); p.heat = (p.heat || 0) + (e - (p.heat || 0)) * 0.35; p.mesh.material.color.copy(p.skin.color).lerp(HOT, p.heat); }      // redder: pulling closer to the most it can
+    this.xT.forEach((q, i) => {                                 // what he expects: where it is going, and where it will hit him. Grey until he has noticed
+      const t = this.sim.dummy.eyes.threats?.[i], on = !!t && t.eta > 0.01; q.ring.visible = q.dot.visible = q.path.visible = on; if (!on) return; const fall = !t.o.driven, at = [t.p[0] + t.v[0] * t.eta, t.p[1] + t.v[1] * t.eta, t.z];
+      q.c.color.setHex(t.seen ? 0xff6a2b : 0x8a93a1); q.path.material.color.copy(q.c.color); q.ring.position.set(...at); q.dot.position.set(...at); q.ring.rotation.set(Math.PI / 2, Math.atan2(t.v[1], t.v[0]) + Math.PI / 2, 0, 'XYZ'); q.ring.scale.setScalar(1 + 0.8 * t.eta);
+      const a = q.path.geometry.attributes.position; for (let k = 0; k <= 12; k++) { const s = (t.eta * k) / 12; a.setXYZ(k, t.p[0] + t.v[0] * s, t.p[1] + t.v[1] * s, t.p[2] + (fall ? t.v[2] * s - 4.905 * s * s : 0)); } a.needsUpdate = true;
+    });
+    const f = this.sim.dummy.f, D = this.sim.dummy, g = this.sim.ground;
     this.xCom.position.set(...f.com); const z = f.gnd + 0.01, h = Math.max(0.01, f.com[2] - z); this.xDrop.scale.z = h; this.xDrop.position.set(f.com[0], f.com[1], z + h / 2);
     this.xFall.position.set(f.fallTo[0], f.fallTo[1], g.at(...f.fallTo) + 0.012);
     const pts = []; for (let s = 0; s < 2; s++) if (D.touching[s]) { const b = this.sim.A.feet[s], P = D.V.xpos, R = D.V.xmat; for (const x of [-0.073, 0.183]) for (const y of [-0.05, 0.05]) pts.push([0, 1, 2].map((i) => P[3 * b + i] + R[9 * b + 3 * i] * x + R[9 * b + 3 * i + 1] * y - R[9 * b + 3 * i + 2] * 0.075)); }

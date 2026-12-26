@@ -124,7 +124,7 @@ function frame(now) {
   const portrait = innerWidth < innerHeight, k = 1 - Math.exp(-real * 9), up = mode === 'menu' ? 0.02 : 0.2; for (let i = 0; i < 3; i++) cam.at[i] += (p[i] + (i === 2 ? up : 0) - cam.at[i]) * k;
   const cp = Math.cos(cam.pitch), dir = [-Math.cos(cam.yaw) * cp, -Math.sin(cam.yaw) * cp, Math.sin(cam.pitch)]; let at = cam.at;
   if (mode === 'menu') { cam.yaw += Math.sin(now / 5000) * 0.0004; if (!portrait) at = [cam.at[0] + Math.sin(cam.yaw) * -0.75, cam.at[1] + Math.cos(cam.yaw) * 0.75, cam.at[2] + 0.05]; else at = [cam.at[0], cam.at[1], cam.at[2] - 0.45]; }
-  const dist = view.clear(at, dir, cam.dist * (portrait ? 1.2 : 1)), eye = at.map((v, i) => v + dir[i] * dist); eye[2] = Math.max(eye[2], sim.ground.at(eye[0], eye[1]) + 0.18); view.look(eye, at);
+  const dist = view.clear(at, dir, cam.dist * (portrait ? (sim.dummies.length > 1 ? 1.9 : 1.25) : 1)), eye = at.map((v, i) => v + dir[i] * dist); eye[2] = Math.max(eye[2], sim.ground.at(eye[0], eye[1]) + 0.18); view.look(eye, at);
   if (mode === 'play') hud(real); view.draw();
 }
 let hudT = 0;

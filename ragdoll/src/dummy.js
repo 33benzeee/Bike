@@ -117,7 +117,7 @@ export class Dummy {
   mood() {
     const f = this.f, v = Math.hypot(f.comv[0], f.comv[1]);
     if (this.state === 'falling') return 'Falling'; if (this.state === 'down') return this.tone < 0.4 ? 'Limp' : f.h < 0.45 ? 'Down, ' + Recovery.lying(f) : 'Getting up';
-    if (this.around.hold[0] || this.around.hold[1]) return 'Holding on'; if (this.reflex.doing) return this.reflex.doing[0].toUpperCase() + this.reflex.doing.slice(1);
+    if (this.around.hold[0] || this.around.hold[1]) return 'Holding on'; if (this.reflex.doing && this.balance.wobble < 0.9) return this.reflex.doing[0].toUpperCase() + this.reflex.doing.slice(1);
     if (this.balance.wobble > 0.45) return this.holding ? 'Reaching for support' : 'Losing his balance'; if (this.held()) return v > 0.4 ? 'Carrying' : 'Holding';
     if (v > 2) return 'Running'; if (v > 0.35) return Math.abs(f.comv[0] - this.mind.cmd[0]) > 0.6 ? 'Stumbling' : 'Walking'; return this.mind.cmd[3] < -0.12 ? 'Crouching' : 'Standing';
   }

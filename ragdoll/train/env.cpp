@@ -405,7 +405,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
   for (int k = 0; k < NA; k++) e.qdPrev[k] = d->qvel[L.dadr[k]];
 
   if (S.mode == 2) {                                      // fall well: spend the speed on arms and legs, not on the head
-    double v = mju_norm3(f.comv), down = f.comv[2]; R[0] = 1; R[1] = J[1] / 3 + (J[1] / 8) * (J[1] / 8); R[2] = pow(fmax(0, J[2] - 12) / 14, 1.5); R[4] = pow(fmax(0, J[1] + J[2] + J[3] + J[4] - 24) / 40, 1.5);
+    double v = mju_norm3(f.comv), down = f.comv[2]; R[0] = 1; R[1] = 3 * log1p(fmax(0, J[1] - 1.5) / 3); R[2] = 2 * log1p(fmax(0, J[2] - 12) / 15); R[4] = log1p(fmax(0, J[1] + J[2] + J[3] + J[4] - 24) / 40);
     if (J[2] > 12 || J[1] > 2) e.upTime = 1;              // the trunk has landed
     R[3] = !e.upTime && J[3] > 0.6 && down < -0.2; R[5] = exp(-2 * v * v - 0.01 * qv2); double hh = d->xpos[3 * L.bHead + 2] - groundAt(L, d, d->xpos[3 * L.bHead], d->xpos[3 * L.bHead + 1]); R[6] = v > 0.6 ? exp(-fmax(0, hh - 0.05) / 0.12) : 0;      // head down near the floor while he is still moving
     double w = mju_norm3(f.w); R[7] = fmax(0, w - 6);
