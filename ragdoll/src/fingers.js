@@ -86,7 +86,7 @@ export class Fingers {
       h.muscles.forEach((u, i) => {
         const to = i < 3 ? aim[i] : i === 7 ? g.thumb + 0.6 * tight * h.own[4] : g.curl + tight * (h.own[i - 3] + (want.mode === 'rest' ? 0.09 * (i - 4.5) : 0) + (g.shake ? 0.35 * Math.sin(17 * this.t + i) : 0)), v = (i < 3 ? T.turn : T.speed * (g.slow || 1)) * dt;
         V.ctrl[u.a] = u.q += clamp(to - u.q, -v, v);
-        const k = i < 3 ? (i === 2 ? g.wrist : 1) * (slack ? 0.3 : 1) : Math.max(0.05, pull); if (Math.abs(k - u.set) < 1e-3) return; u.set = k;
+        const k = i < 3 ? (i === 2 ? g.wrist : 1) * (g.lock || 1) * (slack ? 0.3 : 1) : Math.max(0.05, pull); if (Math.abs(k - u.set) < 1e-3) return; u.set = k;
         const lim = i < 3 ? Math.max(1, k) : k * T.strength * this.who.strength; m.actuator_gainprm[u.a * this.ng] = u.kp * k; m.actuator_biasprm[u.a * this.nb + 1] = -u.kp * k; m.actuator_biasprm[u.a * this.nb + 2] = -u.kd * Math.sqrt(Math.max(k, 0.2)); m.actuator_forcerange[2 * u.a] = u.lo * lim; m.actuator_forcerange[2 * u.a + 1] = u.hi * lim;
       });
     }
