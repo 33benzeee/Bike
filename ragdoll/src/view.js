@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { quat } from './level.js';
 
 const C = {
-  skin: 0xd3b0a3, floor: 0xb7a0d8, floorLine: 0x9a86bd, tile: 0xb4a9cc, tileLine: 0x9a8fb8, coral: 0xe8727a, coralLight: 0xf5aaa5, mint: 0xa7d6c2,
+  skin: 0xd3b0a3, floor: 0xb3a2cf, floorLine: 0x9484b3, tile: 0xb4a9cc, tileLine: 0x9a8fb8, coral: 0xe8727a, coralLight: 0xf5aaa5, mint: 0xa7d6c2,
   crate: 0xf0a32f, crateLight: 0xf7bd5a, crateDark: 0xd9772c, ball: 0xf6ead9, ballDark: 0x5b4a86, ballLight: 0x7fb5dd, metal: 0x8d84a6, ringIn: 0xdb5f6b,
 };
 
@@ -77,7 +77,7 @@ export class View {
         float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
         float fb(vec2 p){ float a=.5, s=0.; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
         void main(){ vec3 v=normalize(d); float y=max(v.y,0.);
-          vec3 c=mix(vec3(.90,.79,.84), vec3(.70,.70,.88), smoothstep(0.,.22,y)); c=mix(c, vec3(.36,.50,.80), smoothstep(.15,.85,y));
+          vec3 c=mix(vec3(.90,.79,.84), vec3(.70,.70,.88), smoothstep(0.,.22,y)); c=mix(c, vec3(.36,.52,.80), smoothstep(.12,.7,y));
           vec2 p=v.xz/(y+.22)*1.15; float k=smoothstep(.52,.80,fb(p*1.1+3.)) * smoothstep(.02,.2,y);
           c=mix(c, mix(vec3(.97,.86,.84), vec3(1.), smoothstep(.1,.6,y)), k*.75); gl_FragColor=vec4(pow(c,vec3(2.2)),1.); 
           #include <colorspace_fragment>
@@ -104,7 +104,7 @@ export class View {
       const put = (mat, s, p = [0, 0, 0], c = 0.02) => { const m = new THREE.Mesh(chamferBox(...s, c), this.mat[mat]); m.position.set(...p); m.castShadow = m.receiveShadow = true; g.add(m); this.solid.push(m); };
       if (b.cap) {                                             // tiled wall, coral lip, mint floor
         const [a, c, h] = b.s; put('tile', [a, c, h - 0.05], [0, 0, -0.05]); put('coral', [a + 0.03, c + 0.03, 0.045], [0, 0, h - 0.055]); put('mint', [a - 0.12, c - 0.12, 0.01], [0, 0, h - 0.0099], 0.002);
-      } else if (b.ring) { const [a, l, t] = b.s; put('tile', [a, l, t * 0.62], [0, 0, -t * 0.38], 0.01); put('ringIn', [a * 0.86, l * 0.8, t * 0.4], [0, 0, t * 0.6], 0.01); }
+      } else if (b.ring) { const [a, l, t] = b.s, e = (++this.seg || (this.seg = 1)) % 2 ? 0 : 0.002; put('tile', [a - e, l, t * 0.62], [0, 0, -t * 0.38], 0.01); put('ringIn', [a * 0.86 - e, l * 0.9, t * 0.4], [0, 0, t * 0.6], 0.004); }
       else put(b.mat, b.s, [0, 0, 0], b.step ? 0.03 : 0.02);
     }
     for (const o of L.loose) {
