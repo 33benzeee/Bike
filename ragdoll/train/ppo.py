@@ -12,10 +12,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gym as G
 
 HID = (256, 192, 128)
-WALK_W = dict(track_lin=2.0, headway=1.0, step_time=2.0, limp=-0.4, track_yaw=1.0, alive=0.4, height=1.3, torso=1.1, stride=2.0, both_feet=0.5, slide=-0.25, clearance=-0.6,
+WALK_W = dict(track_lin=2.0, headway=1.0, step_time=2.0, limp=-0.7, track_yaw=1.0, alive=0.4, height=2.4, torso=1.8, stride=2.0, both_feet=0.5, slide=-0.25, clearance=-0.6,
               gap=-1.0, toes=-0.5, act_rate=-0.012, act_jerk=-0.004, torque=-0.15, acc=-0.0012, limits=-1.0, hip_dev=-0.8, arm_dev=-0.12,
               waist_dev=-0.6, power=-0.15, impact=-0.5, angmom=-0.15, bounce=-0.4, fall=-2.0, pelvis_up=-1.0, stand_still=-0.25)
-WALK_P = dict(VXMAX=1.6, VXMIN=-0.6, VY=0.4, WZ=1.0, PUSH=0, CROUCH=0, BEND=0, ARM=0, LOAD=0, STAND=0.22, EPLEN=1000, NOISE=1, STRIDE=0.38)
+WALK_P = dict(VXMAX=1.6, VXMIN=-0.6, VY=0.4, WZ=1.0, PUSH=0, CROUCH=0, BEND=0, ARM=0, LOAD=0, STAND=0.3, EPLEN=1000, NOISE=1, STRIDE=0.38)
 UP_W = dict(head_h=1.0, head_h3=2.0, chest_up=0.4, pelvis_up=0.4, feet_under=1.5, hips_h=1.5, up=1.5, up_pose=1.5, up_still=1.0, up_feet=0.5, crossed=-1.0,
             act_rate=-0.006, act_jerk=-0.002, torque=-0.05, acc=-0.0003, limits=-0.3, hip_dev=-0.1, power=-0.05, impact=-0.1, speed=-0.3, spin=-0.05)
 UP_P = dict(EPLEN=350, NOISE=1, FALLH=1.1, SPARE=0.35)

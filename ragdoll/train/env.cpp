@@ -158,7 +158,7 @@ static void newCommand(const Sim& S, Env& e) {
   if (S.mode == 1) return;
   double k = r.u();
   if (k < p[P_STAND]) {                                  // stand, maybe crouch and bend
-    if (r.u() < 0.5) { e.cmd[3] = -r.u() * p[P_CROUCH]; if (r.u() < 0.7) e.cmd[4] = r.u() * p[P_BEND]; }
+    if (r.u() < 0.65) { if (r.u() < 0.85) e.cmd[3] = -r.u() * p[P_CROUCH]; if (r.u() < 0.6) e.cmd[4] = r.u() * p[P_BEND]; }
     if (r.u() < 0.25) e.cmd[2] = r.u(-1, 1) * p[P_WZ];   // turn on the spot
   } else {
     e.cmd[0] = r.u() < 0.8 ? r.u(0.2, p[P_VXMAX]) : r.u(p[P_VXMIN], 0.3);
@@ -232,6 +232,18 @@ static void place(const Sim& S, Env& e) {
   e.vf[0] = e.vf[1] = e.vf[2] = 0; e.pushLeft = 0; e.pushIn = (int)r.u(50, 300); e.t = 0; e.upTime = 0; e.lastLand = -1;
   e.armOv[0] = e.armOv[1] = false; memset(e.load, 0, sizeof e.load);
   newCommand(S, e);
+  if (S.mode == 0 && (e.cmd[3] < -0.04 || e.cmd[4] > 0.1) && fabs(e.cmd[0]) < 0.1 && r.u() < 0.6) {
+    // asked to be low: sometimes start low, balanced over the feet, so he finds out what that is worth
+    double z = HNOM + e.cmd[3], pl = 0.4 * e.cmd[4], wp = 0.6 * e.cmd[4], best = 1e9, A = 0, T = 0;
+    for (double al = 0; al < 0.72; al += 0.02) {
+      double th = acos(clampd((z - 0.115 - 0.42 * cos(al)) / 0.43, -0.2, 1)), x = 0.42 * sin(al) - 0.43 * sin(th) + 0.7 * (0.12 * sin(pl) + 0.26 * sin(pl + wp));
+      if (fabs(x - 0.03) < best) { best = fabs(x - 0.03); A = al; T = th; }
+    }
+    double qy[4] = {cos(yaw / 2), 0, 0, sin(yaw / 2)}, qt[4] = {cos(pl / 2), 0, sin(pl / 2), 0}, q[4]; mju_mulQuat(q, qy, qt); mju_copy4(d->qpos + 3, q); mju_zero(d->qvel, 6);
+    d->qpos[2] = gz + z + 0.012;
+    for (int i = 0; i < NA; i++) { double t = L.neutral[i]; if (i == 5 || i == 11) t = -T - pl; if (i == 6 || i == 12) t = A + T; if (i == 7 || i == 13) t = -A; if (i == 2) t = wp;
+      d->qpos[L.qadr[i]] = clampd(t + r.n() * 0.05, L.lo[i], L.hi[i]); d->ctrl[i] = d->qpos[L.qadr[i]]; e.act[i] = e.act1[i] = e.act2[i] = (d->qpos[L.qadr[i]] - L.neutral[i]) / L.scale[i]; }
+  }
   if (S.mode == 1) { e.fz[0] = e.fz[1] = 0; e.touch[0] = e.touch[1] = false; }
   mj_kinematics(L.m, d); mj_comPos(L.m, d); mj_comVel(L.m, d); mj_subtreeVel(L.m, d);
 }
@@ -309,7 +321,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
     if (sp > 0.12) R[27] = clampd((e.vf[0] * e.cmd[0] + e.vf[1] * e.cmd[1]) / (sp * sp), -1, 1);   // any headway counts
     R[2] = 1;
     double hT = HNOM + e.cmd[3] - 0.05 * clampd(sp - 1.5, 0, 1.5) / 1.5, dh = f.h - hT;
-    R[3] = 0.5 * exp(-dh * dh / 0.006) + 0.5 * exp(-fabs(dh) / 0.15);            // sharp near the mark, but warmer all the way in
+    R[3] = 0.5 * exp(-dh * dh / 0.004) + 0.5 * fmax(0, 1 - fabs(dh) / 0.4);            // sharp near the mark, but warmer all the way in
     double lean = e.cmd[4] + 0.07 * clampd(e.cmd[0] - 1.0, 0, 2), ex = f.up[0] - sin(lean), ey = f.up[1], ez = f.up[2] - cos(lean);
     double e2 = ex * ex + ey * ey + ez * ez; R[4] = 0.6 * exp(-e2 / 0.06) + 0.4 * exp(-sqrt(e2) / 0.4);
     int nt = e.touch[0] + e.touch[1];
@@ -329,7 +341,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
       if (e.touch[s]) R[7] += fmin(v2, 4); else R[8] += pow(fmin(0, clr - (0.075 + 0.02 * sp)), 2) * fmin(sqrt(v2), 3) * 100;
       double fx = f.c * M[0] + f.s * M[3], fy = -f.s * M[0] + f.c * M[3]; double toe = atan2(fy, fx) * (s ? -1 : 1) - 0.08;
       R[10] += toe * toe + (e.touch[s] ? 1 - M[8] : 0.3 * (1 - M[8]));
-      R[20] += pow(fmax(0, fpk[s] / L.weight - (1.7 + 0.35 * sp)), 2);
+      R[20] += pow(clampd(fpk[s] / L.weight - (1.7 + 0.35 * sp), 0, 3), 2);
     }
     double gap = f.foot[0][1] - f.foot[1][1];
     R[9] = pow(fmax(0, 0.17 - gap), 2) * 40 + pow(fmax(0, gap - 0.32), 2) * 10;
