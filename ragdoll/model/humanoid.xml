@@ -1,0 +1,134 @@
+<mujoco model="dummy">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.005" integrator="implicitfast" cone="pyramidal" iterations="12" ls_iterations="12"/>
+  <size memory="2M"/>
+  <default>
+    <joint armature="0.012" damping="0.6" solreflimit="0.02 1"/>
+    <geom friction="0.9 0.02 0.002" condim="3" solref="0.012 1" solimp="0.9 0.96 0.002" contype="1" conaffinity="1"/>
+    <default class="foot"><geom friction="1.0 0.02 0.002"/></default>
+  </default>
+  <asset>
+    <!--ASSETS-->
+  </asset>
+  <worldbody>
+    <!--LEVEL-->
+    <body name="pelvis" pos="0 0 0.965">
+      <freejoint name="root"/>
+      <geom name="pelvis" type="box" pos="0 0 0.01" size="0.082 0.145 0.075" mass="10"/>
+      <body name="thigh_L" pos="0 0.092 -0.04">
+        <joint name="hip_yaw_L" axis="0 0 1" range="-0.7 0.8"/>
+        <joint name="hip_roll_L" axis="1 0 0" range="-0.35 0.9"/>
+        <joint name="hip_pitch_L" axis="0 1 0" range="-2.2 0.8"/>
+        <geom name="thigh_L" type="box" pos="0 0.004 -0.215" size="0.066 0.062 0.19" mass="7.0"/>
+        <body name="shin_L" pos="0 0 -0.43">
+          <joint name="knee_L" axis="0 1 0" range="0 2.5"/>
+          <geom name="shin_L" type="box" pos="-0.004 0 -0.2" size="0.05 0.046 0.185" mass="3.2"/>
+          <body name="foot_L" pos="0 0 -0.42">
+            <joint name="ankle_pitch_L" axis="0 1 0" range="-0.75 0.9"/>
+            <joint name="ankle_roll_L" axis="1 0 0" range="-0.45 0.45"/>
+            <geom name="foot_L" type="box" pos="0.055 0 -0.045" size="0.128 0.05 0.03" mass="1.1" class="foot"/>
+            <site name="sole_L" pos="0.04 0 -0.075"/>
+          </body>
+        </body>
+      </body>
+      <body name="thigh_R" pos="0 -0.092 -0.04">
+        <joint name="hip_yaw_R" axis="0 0 -1" range="-0.7 0.8"/>
+        <joint name="hip_roll_R" axis="-1 0 0" range="-0.35 0.9"/>
+        <joint name="hip_pitch_R" axis="0 1 0" range="-2.2 0.8"/>
+        <geom name="thigh_R" type="box" pos="0 -0.004 -0.215" size="0.066 0.062 0.19" mass="7.0"/>
+        <body name="shin_R" pos="0 0 -0.43">
+          <joint name="knee_R" axis="0 1 0" range="0 2.5"/>
+          <geom name="shin_R" type="box" pos="-0.004 0 -0.2" size="0.05 0.046 0.185" mass="3.2"/>
+          <body name="foot_R" pos="0 0 -0.42">
+            <joint name="ankle_pitch_R" axis="0 1 0" range="-0.75 0.9"/>
+            <joint name="ankle_roll_R" axis="-1 0 0" range="-0.45 0.45"/>
+            <geom name="foot_R" type="box" pos="0.055 0 -0.045" size="0.128 0.05 0.03" mass="1.1" class="foot"/>
+            <site name="sole_R" pos="0.04 0 -0.075"/>
+          </body>
+        </body>
+      </body>
+      <body name="belly" pos="0 0 0.09">
+        <joint name="waist_yaw" axis="0 0 1" range="-0.8 0.8"/>
+        <joint name="waist_roll" axis="1 0 0" range="-0.5 0.5"/>
+        <geom name="belly" type="box" pos="0 0 0.065" size="0.072 0.112 0.07" mass="7"/>
+        <body name="chest" pos="0 0 0.13">
+          <joint name="waist_pitch" axis="0 1 0" range="-0.45 1.25"/>
+          <geom name="chest" type="box" pos="0 0 0.155" size="0.095 0.165 0.135" mass="17"/>
+          <body name="head" pos="0.005 0 0.32">
+            <joint name="neck_yaw" axis="0 0 1" range="-1.2 1.2" armature="0.006"/>
+            <joint name="neck_pitch" axis="0 1 0" range="-0.7 0.7" armature="0.006"/>
+            <geom name="head" type="box" pos="0.012 0 0.15" size="0.088 0.078 0.11" mass="4.5"/>
+          </body>
+          <body name="uparm_L" pos="0 0.222 0.235">
+            <joint name="shoulder_pitch_L" axis="0 1 0" range="-3.0 1.0"/>
+            <joint name="shoulder_roll_L" axis="1 0 0" range="-0.25 2.6"/>
+            <joint name="shoulder_yaw_L" axis="0 0 1" range="-1.5 1.5"/>
+            <geom name="uparm_L" type="box" pos="0 0 -0.125" size="0.045 0.04 0.14" mass="2.0"/>
+            <body name="forearm_L" pos="0 0 -0.28">
+              <joint name="elbow_L" axis="0 1 0" range="-2.5 0"/>
+              <geom name="forearm_L" type="box" pos="0 0 -0.12" size="0.037 0.034 0.115" mass="1.3"/>
+              <body name="hand_L" pos="0 0 -0.25">
+                <joint name="wrist_L" axis="0 1 0" range="-0.9 0.9" stiffness="6" damping="0.4" armature="0.004"/>
+                <geom name="hand_L" type="box" pos="0 0 -0.045" size="0.036 0.026 0.055" mass="0.55" friction="1.2"/>
+                <site name="palm_L" pos="0 0 -0.07"/>
+              </body>
+            </body>
+          </body>
+          <body name="uparm_R" pos="0 -0.222 0.235">
+            <joint name="shoulder_pitch_R" axis="0 1 0" range="-3.0 1.0"/>
+            <joint name="shoulder_roll_R" axis="-1 0 0" range="-0.25 2.6"/>
+            <joint name="shoulder_yaw_R" axis="0 0 -1" range="-1.5 1.5"/>
+            <geom name="uparm_R" type="box" pos="0 0 -0.125" size="0.045 0.04 0.14" mass="2.0"/>
+            <body name="forearm_R" pos="0 0 -0.28">
+              <joint name="elbow_R" axis="0 1 0" range="-2.5 0"/>
+              <geom name="forearm_R" type="box" pos="0 0 -0.12" size="0.037 0.034 0.115" mass="1.3"/>
+              <body name="hand_R" pos="0 0 -0.25">
+                <joint name="wrist_R" axis="0 1 0" range="-0.9 0.9" stiffness="6" damping="0.4" armature="0.004"/>
+                <geom name="hand_R" type="box" pos="0 0 -0.045" size="0.036 0.026 0.055" mass="0.55" friction="1.2"/>
+                <site name="palm_R" pos="0 0 -0.07"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <contact>
+    <exclude body1="pelvis" body2="chest"/>
+    <exclude body1="belly" body2="thigh_L"/>
+    <exclude body1="belly" body2="thigh_R"/>
+    <exclude body1="thigh_L" body2="thigh_R"/>
+    <exclude body1="belly" body2="uparm_L"/>
+    <exclude body1="belly" body2="uparm_R"/>
+  </contact>
+  <equality>
+    <!--EQUALITY-->
+  </equality>
+  <actuator>
+    <position name="waist_yaw" joint="waist_yaw" kp="150" kv="6" forcerange="-90 90"/>
+    <position name="waist_roll" joint="waist_roll" kp="250" kv="10" forcerange="-160 160"/>
+    <position name="waist_pitch" joint="waist_pitch" kp="250" kv="10" forcerange="-180 180"/>
+    <position name="hip_yaw_L" joint="hip_yaw_L" kp="100" kv="4" forcerange="-80 80"/>
+    <position name="hip_roll_L" joint="hip_roll_L" kp="180" kv="7" forcerange="-150 150"/>
+    <position name="hip_pitch_L" joint="hip_pitch_L" kp="200" kv="7" forcerange="-200 200"/>
+    <position name="knee_L" joint="knee_L" kp="220" kv="7" forcerange="-220 220"/>
+    <position name="ankle_pitch_L" joint="ankle_pitch_L" kp="90" kv="3.5" forcerange="-130 130"/>
+    <position name="ankle_roll_L" joint="ankle_roll_L" kp="50" kv="2" forcerange="-50 50"/>
+    <position name="hip_yaw_R" joint="hip_yaw_R" kp="100" kv="4" forcerange="-80 80"/>
+    <position name="hip_roll_R" joint="hip_roll_R" kp="180" kv="7" forcerange="-150 150"/>
+    <position name="hip_pitch_R" joint="hip_pitch_R" kp="200" kv="7" forcerange="-200 200"/>
+    <position name="knee_R" joint="knee_R" kp="220" kv="7" forcerange="-220 220"/>
+    <position name="ankle_pitch_R" joint="ankle_pitch_R" kp="90" kv="3.5" forcerange="-130 130"/>
+    <position name="ankle_roll_R" joint="ankle_roll_R" kp="50" kv="2" forcerange="-50 50"/>
+    <position name="shoulder_pitch_L" joint="shoulder_pitch_L" kp="70" kv="3" forcerange="-70 70"/>
+    <position name="shoulder_roll_L" joint="shoulder_roll_L" kp="70" kv="3" forcerange="-70 70"/>
+    <position name="shoulder_yaw_L" joint="shoulder_yaw_L" kp="40" kv="1.6" forcerange="-40 40"/>
+    <position name="elbow_L" joint="elbow_L" kp="55" kv="2.2" forcerange="-55 55"/>
+    <position name="shoulder_pitch_R" joint="shoulder_pitch_R" kp="70" kv="3" forcerange="-70 70"/>
+    <position name="shoulder_roll_R" joint="shoulder_roll_R" kp="70" kv="3" forcerange="-70 70"/>
+    <position name="shoulder_yaw_R" joint="shoulder_yaw_R" kp="40" kv="1.6" forcerange="-40 40"/>
+    <position name="elbow_R" joint="elbow_R" kp="55" kv="2.2" forcerange="-55 55"/>
+    <position name="neck_yaw" joint="neck_yaw" kp="12" kv="0.8" forcerange="-12 12"/>
+    <position name="neck_pitch" joint="neck_pitch" kp="18" kv="1.0" forcerange="-16 16"/>
+  </actuator>
+</mujoco>

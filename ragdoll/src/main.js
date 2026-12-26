@@ -1,0 +1,110 @@
+import { Sim, DT } from './sim.js';
+import { View } from './view.js';
+import { Input } from './input.js';
+import { Sound } from './sound.js';
+import { WALK, RUN } from './dummy.js';
+
+const $ = (id) => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const play = $('play'), snd = new Sound(); let sim, view, inp, mode = 'menu', prevMode = 'play';
+const cam = { yaw: Math.PI * 0.86, pitch: 0.06, dist: 3.3, at: [0, 0, 1] }, tune = { mass: 3, speed: 8, auto: false, time: 1 };
+
+// ---------------------------------------------------------------- loading
+async function bytes(url, on) {
+  const r = await fetch(new URL('../' + url, import.meta.url)); if (!r.ok) throw new Error(`${url} did not load (${r.status})`);
+  if (!r.body || !on) return r.arrayBuffer(); const rd = r.body.getReader(), out = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; out.push(value); n += value.length; on(n); } const b = new Uint8Array(n); let k = 0; for (const c of out) { b.set(c, k); k += c.length; } return b.buffer;
+}
+async function boot() {
+  const engine = import('../vendor/mujoco.js');
+  const [wasm, walk, getup, xml] = await Promise.all([bytes('vendor/mujoco.wasm', (n) => { play.textContent = `Loading physics… ${(n / 1048576).toFixed(1)} MB`; }), bytes('model/walk.bin'), bytes('model/getup.bin'), bytes('model/humanoid.xml')]);
+  play.textContent = 'Waking him up…'; const mj = await (await engine).default({ wasmBinary: wasm });
+  sim = new Sim(mj, { humanoid: new TextDecoder().decode(xml), walk, getup }); inp = new Input($('view'));
+  view = new View($('view'), sim, { low: inp.touch && Math.min(screen.width, screen.height) < 900 });
+  inp.onmode = () => { $('touch').hidden = !inp.touch || mode !== 'play'; }; const fit = () => view.resize(innerWidth, innerHeight, devicePixelRatio || 1); addEventListener('resize', fit); fit();
+  play.textContent = 'Play'; play.disabled = false; window.game = { sim, view, inp, cam, tune, goals, start: begin }; ui(); requestAnimationFrame(frame);
+}
+boot().catch((e) => { console.error(e); play.textContent = 'Could not start'; $('pitch').textContent = `Something stopped the physics engine from loading: ${e.message}. Reload to try again.`; });
+
+// ---------------------------------------------------------------- things to try
+const goals = [
+  { id: 'stairs', text: 'Climb the coral stairs', test: (f) => f.gnd > 1.0 && f.x > 7.8 },
+  { id: 'ring', text: 'Step through the ring', test: (f) => f.gnd > 0.9 && Math.abs(f.x - 10.6) < 0.4 && Math.abs(f.y + 2.7) < 1.2 },
+  { id: 'run', text: 'Run flat out for two seconds', test: (f, D, dt) => (run2 = f.comv[0] > 2.3 && D.state === 'up' ? run2 + dt : 0) > 2 },
+  { id: 'getup', text: 'Fall over, then get back up', test: (f, D) => D.gotUp > 0 },
+  { id: 'carry', text: 'Carry a crate five metres', test: () => carried > 5 },
+  { id: 'tower', text: 'Bulldoze the tower', test: () => { const V = sim.dummy.V.xpos; return sim.level.loose.filter((o) => o.set === 'tower' && V[3 * o.id + 2] < 0.3).length >= 7; } },
+  { id: 'gate', text: 'Weigh down the mint plate, get through the gate', test: (f) => f.x < -4.2 && f.x > -7 && f.y > 9.5 && f.y < 12.9 },
+  { id: 'boxes', text: 'Take five boxes without falling', test: () => hits >= 5 },
+];
+let run2 = 0, carried = 0, lastPos = null, hits = 0; const saved = new Set(); try { for (const k of JSON.parse(localStorage.getItem('justphysics.done') || '[]')) saved.add(k); } catch { /* private window */ }
+function drawGoals() { const o = $('todo'); o.replaceChildren(...goals.map((g) => { const li = document.createElement('li'); li.textContent = g.text; if (saved.has(g.id)) li.className = 'done'; return li; })); }
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2200); }
+function checkGoals(dt) {
+  const D = sim.dummy, f = D.f, o = D.held();
+  if (o && sim.dummy.V.xpos[3 * o.id + 2] - f.gnd > 0.45) { if (lastPos) carried += Math.hypot(f.x - lastPos[0], f.y - lastPos[1]); lastPos = [f.x, f.y]; } else { lastPos = null; if (!o) carried = 0; }
+  for (const s of sim.shots) if (s.live && !s.hit && sim.time - s.thrownAt < 3) { const p = 3 * s.id, X = D.V.xpos; if (D.parts?.length !== 0 && sim.A.partIds.some((b) => Math.hypot(X[3 * b] - X[p], X[3 * b + 1] - X[p + 1], X[3 * b + 2] - X[p + 2]) < s.s[0] + 0.17)) { s.hit = true; if (D.state === 'up') hits++; } }
+  if (D.state !== 'up') hits = 0;
+  for (const g of goals) if (!saved.has(g.id) && g.test(f, D, dt)) { saved.add(g.id); try { localStorage.setItem('justphysics.done', JSON.stringify([...saved])); } catch { /* fine */ } drawGoals(); toast(saved.size === goals.length ? 'That is everything. He did it all himself.' : g.text + '!'); snd.chime(); }
+}
+
+// ---------------------------------------------------------------- panels
+function ui() {
+  drawGoals(); play.onclick = begin; $('b-pause').onclick = () => pause(); $('b-senses').onclick = senses; $('b-insp').onclick = insp; $('i-close').onclick = insp; $('b-reset').onclick = () => { sim.reset(); view.snap(); view.snap(); };
+  const link = (id, out, fmt, set) => { const r = $(id), f = () => { set(+r.value); $(out).textContent = fmt(+r.value); }; r.oninput = f; f(); };
+  link('r-mus', 'o-mus', (v) => v + '%', (v) => { sim.dummy.muscle = v / 100; }); link('r-dmp', 'o-dmp', (v) => v + '%', (v) => { sim.dummy.damping = v / 100; });
+  link('r-mass', 'o-mass', (v) => v + ' kg', (v) => { tune.mass = v; }); link('r-spd', 'o-spd', (v) => v + ' m/s', (v) => { tune.speed = v; });
+  link('r-swp', 'o-swp', (v) => (v / 10).toFixed(1), (v) => { sim.sweep = v / 10; }); link('r-time', 'o-time', (v) => v + '%', (v) => { tune.time = v / 100; }); $('c-auto').onchange = (e) => { tune.auto = e.target.checked; };
+  addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(true); });
+}
+function begin() { snd.start(); mode = 'play'; $('menu').hidden = true; $('hud').hidden = false; $('touch').hidden = !inp.touch; cam.goYaw = cam.goYaw ?? sim.dummy.f.yaw; cam.goT = 1; play.textContent = 'Carry on'; inp.once.clear(); inp.taps.length = 0; }
+function pause() { if (mode !== 'play') return; mode = 'menu'; $('menu').hidden = false; $('hud').hidden = true; $('touch').hidden = true; $('inspector').hidden = true; $('b-insp').setAttribute('aria-pressed', 'false'); }
+function senses() { const on = !view.x.visible; view.showSenses(on); $('b-senses').setAttribute('aria-pressed', on); }
+function insp() { const p = $('inspector'); p.hidden = !p.hidden; $('b-insp').setAttribute('aria-pressed', !p.hidden); }
+
+// ---------------------------------------------------------------- throwing
+function throwAt(target, from) {
+  const s = tune.speed, d = [0, 1, 2].map((i) => target[i] - from[i]), l = Math.hypot(...d), t = l / s, v = d.map((x) => (x / l) * s); v[2] += 0.5 * 9.81 * t;
+  const o = sim.throwBox(from, v, tune.mass); o.hit = false; snd.tick(); return o;
+}
+function throwAtHim() { const f = sim.dummy.f, a = cam.yaw + Math.PI / 2 + (Math.random() - 0.5) * 1.6 + (Math.random() < 0.5 ? Math.PI : 0), c = sim.dummy.V.xpos, k = 3 * sim.A.chest; throwAt([c[k] + f.v[0] * 0.2 * f.c, c[k + 1] + f.v[0] * 0.2 * f.s, c[k + 2] + 0.05], [f.x + Math.cos(a) * 3.2, f.y + Math.sin(a) * 3.2, f.gnd + 1.5]); }
+
+// ---------------------------------------------------------------- the loop
+let last = 0, acc = 0, autoT = 0, slow = 0;
+function frame(now) {
+  requestAnimationFrame(frame); const real = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; const D = sim.dummy, w = D.want, f = D.f;
+  const r = inp.read();
+  if (mode === 'play') {
+    if (inp.hit('Escape', 'KeyP')) pause(); if (inp.hit('KeyV')) senses(); if (inp.hit('KeyI', 'Tab')) insp(); if (inp.hit('KeyR')) $('b-reset').onclick(); if (inp.hit('KeyM')) snd.on = !snd.on;
+    if (inp.hit('KeyF', 'box')) throwAtHim(); w.toss = inp.hit('KeyQ', 'toss') ? 0.3 : Math.max(0, (w.toss || 0) - real);
+    cam.yaw -= inp.look[0] * 0.0052; cam.pitch = clamp(cam.pitch + inp.look[1] * 0.004, -0.25, 1.25); if (inp.look[0]) cam.goT = 0; cam.dist = clamp(cam.dist + inp.zoom, 1.6, 9);
+    if (cam.goT > 0) { cam.goT -= real; const e = wrap(cam.goYaw - cam.yaw); cam.yaw += e * Math.min(1, real * 4); cam.pitch += (0.2 - cam.pitch) * Math.min(1, real * 4); cam.dist += (4.1 - cam.dist) * Math.min(1, real * 4); }
+    w.speed = r.speed * (r.run ? RUN : WALK); if (r.speed > 0.05) w.dir = cam.yaw - Math.atan2(r.x, r.y);
+    w.crouch = r.crouch ? 1 : 0; w.bend = r.bend ? 0.95 : 0; w.limp = r.limp; const had = D.held(); w.grab = r.grab; if (had && !D.held()) inp.letGo('grab');
+    const lk = wrap(cam.yaw - f.yaw); w.look = [Math.abs(lk) < 1.7 ? lk : 0, clamp(cam.pitch * 0.6 - 0.1, -0.4, 0.4)];
+    for (const [x, y] of inp.taps) { const q = view.pickRay((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), from = q.from.map((v, i) => v + q.dir[i] * Math.min(1.2, cam.dist * 0.3)); throwAt(q.hit || q.from.map((v, i) => v + q.dir[i] * 20), from); }
+    if (tune.auto && (autoT -= real * tune.time) < 0) { autoT = 1.6; throwAtHim(); }
+  } else { w.speed = 0; w.grab = w.limp = false; w.crouch = w.bend = 0; cam.goYaw = undefined; const lk = wrap(cam.yaw + Math.PI - f.yaw); w.look = [clamp(lk, -0.9, 0.9), 0]; if (!inp.touch) inp.once.clear(); }
+  inp.look[0] = inp.look[1] = 0; inp.zoom = 0; inp.taps.length = 0;
+
+  acc += real * (mode === 'play' ? tune.time : 1); let n = 0;
+  while (acc >= DT && n < 14) { sim.step(); view.snap(); acc -= DT; n++; } if (acc > DT) acc = 0;      // too slow a machine: time stretches, physics stays true
+  const p = view.pose(clamp(acc / DT, 0, 1));
+  for (const e of D.events.splice(0)) {
+    if (e.type === 'step') snd.step(e.force); else if (e.type === 'fall') { if (mode === 'play') toast('Whoops'); } else if (e.type === 'knock') snd.thud(e.force); else if (e.type === 'grab') snd.tick(); else if (e.type === 'slip' && mode === 'play') toast('Lost his grip');
+  }
+  if (D.state !== 'up') snd.thud(D.press[8] + D.press[0] > 900 ? D.press[8] + D.press[0] : 0);
+  if (mode === 'play') checkGoals(real);
+
+  // camera: follows the pelvis the physics gives us
+  const portrait = innerWidth < innerHeight, k = 1 - Math.exp(-real * 9), up = mode === 'menu' ? 0.02 : 0.2; for (let i = 0; i < 3; i++) cam.at[i] += (p[i] + (i === 2 ? up : 0) - cam.at[i]) * k;
+  const cp = Math.cos(cam.pitch), dir = [-Math.cos(cam.yaw) * cp, -Math.sin(cam.yaw) * cp, Math.sin(cam.pitch)]; let at = cam.at;
+  if (mode === 'menu') { cam.yaw += Math.sin(now / 5000) * 0.0004; if (!portrait) at = [cam.at[0] + Math.sin(cam.yaw) * -0.75, cam.at[1] + Math.cos(cam.yaw) * 0.75, cam.at[2] + 0.05]; else at = [cam.at[0], cam.at[1], cam.at[2] - 0.45]; }
+  const dist = view.clear(at, dir, cam.dist * (portrait ? 1.2 : 1)), eye = at.map((v, i) => v + dir[i] * dist); eye[2] = Math.max(eye[2], sim.ground.at(eye[0], eye[1]) + 0.18); view.look(eye, at);
+  if (mode === 'play') hud(real); view.draw();
+}
+let hudT = 0;
+function hud(dt) {
+  if ((hudT -= dt) > 0) return; hudT = 0.12; const D = sim.dummy, f = D.f, v = Math.hypot(f.comv[0], f.comv[1]); let m;
+  if (D.state === 'down') m = D.tone < 0.4 ? 'Limp' : f.h < 0.45 ? 'Down' : 'Getting up'; else if (D.held()) m = v > 0.4 ? 'Carrying' : 'Holding'; else if (v > 2) m = 'Running'; else if (v > 0.35) m = Math.abs(f.comv[0] - D.mind.cmd[0]) > 0.6 ? 'Stumbling' : 'Walking'; else m = D.mind.cmd[3] < -0.12 ? 'Crouching' : 'Standing';
+  $('mood').textContent = m; $('info').textContent = `${v.toFixed(1)} m/s · ${Math.round(D.mind.load[0] + D.mind.load[1])} N on his feet`;
+}
