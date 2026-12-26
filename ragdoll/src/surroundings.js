@@ -38,7 +38,7 @@ export class Surroundings {
       if (best.q.rail && !best.q.o) {
         const r = this.over(best.q, n); r.q = best.q; this.toRail(V, s, r, palm, sh);
         if (shaky) this.after = GRAB.after;
-        if (r.near < GRAB.shut + r.half) { this.shut[s] += dt; if (this.shut[s] > 0.05 && this.pressed(s) > 8 && this.fingers.closed(s) > 0.3 && !this.miss[s]) { this.hold[s] = r; this.events.push({ type: 'grab', side: s, rail: true }); } } else this.shut[s] = 0;
+        if (r.near < GRAB.shut + r.half) { this.shut[s] = this.pressed(s) > 8 ? this.shut[s] + dt : 0; if (this.shut[s] > 0.05 && this.pressed(s) > 8 && this.fingers.closed(s) > 0.3 && !this.miss[s]) { this.hold[s] = r; this.events.push({ type: 'grab', side: s, rail: true }); } } else this.shut[s] = 0;
         continue;
       }
       const l = Math.hypot(n[0] - palm[0], n[1] - palm[1], n[2] - palm[2]) || 1, to = n.map((v, k) => v + ((v - palm[k]) / l) * 0.05);
@@ -61,7 +61,7 @@ export class Surroundings {
 
   /** hold on, until he is steady again or it is pulled out of his hand */
   keep(V, s, h, palm, sh) {
-    this.toRail(V, s, h, palm, sh); const off = h.near > GRAB.slip + h.half || this.miss[s] > 0; if (off || this.calm > GRAB.calm) { this.hold[s] = null; this.shut[s] = 0; if (off) this.events.push({ type: 'slip' }); return false; }
+    this.toRail(V, s, h, palm, sh); h.air = this.pressed(s) > 2 ? 0 : (h.air || 0) + this.dt; const off = h.near > GRAB.slip + h.half || h.air > 0.12 || this.miss[s] > 0; if (off || this.calm > GRAB.calm) { this.hold[s] = null; this.shut[s] = 0; if (off) this.events.push({ type: 'slip' }); return false; }
     return true;
   }
 }

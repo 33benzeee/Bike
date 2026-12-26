@@ -36,6 +36,9 @@ async function handed(o) {
 
 const tests = {
   async fingers() {
+    { const s = await make({ start: [2.75, -3.5, 0], sweep: 0 }), D = s.dummy, m = s.m, O = s.mj.mjtObj, tied = []; for (let e = 0; e < m.neq; e++) for (const b of [m.eq_obj1id[e], m.eq_obj2id[e]]) { const n = s.mj.mj_id2name(m, O.mjOBJ_BODY.value, b) || ''; if (/hand|index|middle|ring|little|thumb/.test(n)) tied.push(n); }
+      ok('fingers', 'no joint anywhere can tie a hand to anything', !tied.length, `${tied.length} of ${m.neq} constraints`);
+      D.hands.eyes = { sees: () => false }; D.want.grab = true; run(s, 5); const blind = D.held(); D.hands.eyes = { sees: () => true }; let t = 0; while (!D.held() && t < 12) { s.step(); t += 0.005; } ok('fingers', 'only goes for what he has seen or felt', !blind && !!D.held(), `unseen: ${blind ? 'took it' : 'left it'}, seen: ${D.held() ? 'took it after ' + n2(t) + ' s' : 'left it'}`); }
     const k = 'fingers', bar = { kind: 'box', mass: 1, s: [0.25, 0.022, 0.022] }, ball = { kind: 'ball', mass: 0.5, r: 0.042, s: [0.042, 0.042, 0.042] };
     for (const [name, o, most] of [['a bar', bar, 60], ['a ball', ball, 15]]) {
       const t = await handed(o), D = t.D, touching = () => { const on = new Set(), m = t.s.m; for (let i = 0; i < t.s.d.ncon; i++) { const c = t.s.d.contact.get(i), a = m.geom_bodyid[c.geom1], b = m.geom_bodyid[c.geom2]; c.delete(); if (a === t.b || b === t.b) on.add(t.s.mj.mj_id2name(m, t.s.mj.mjtObj.mjOBJ_BODY.value, a === t.b ? b : a)); } return [...on].filter((n) => /index|middle|ring|little|thumb/.test(n)); };

@@ -25,8 +25,8 @@ export class Balance {
     } else if (hands.stepUp) { [vx, wz, vy = 0] = hands.stepUp; }           // walk up to the thing he is asked to grab
     else if (want.face != null) { const e = wrap(want.face - f.yaw); if (Math.abs(e) > 0.35) wz = clamp(2 * e, -1.2, 1.2); }
     const own = want.speed > 0.05 ? 0.35 : 1; vx = clamp(vx + own * urge.vx, -0.9, 3.4); vy = clamp(vy + own * urge.vy, -0.6, 0.6); wz = clamp(wz + own * urge.wz, -1.8, 1.8);
-    const heavy = hands.held() ? 0.75 : 1, acc = (vx > c[0] ? 2.6 : 5) * dt * (urge.hurry || 1);
-    c[0] += clamp(vx * heavy - c[0], -acc, acc); c[1] += clamp(vy - c[1], -acc, acc); c[2] += clamp(wz - c[2], -8 * dt, 8 * dt);
+    const heavy = hands.held() ? hands.HOLD.load : 1, acc = (hands.held() && !(urge.hurry > 1) ? hands.HOLD.gentle : vx > c[0] ? 2.6 : 5) * dt * (urge.hurry || 1);
+    c[0] += clamp(vx * heavy - c[0], -acc, acc); c[1] += clamp(vy - c[1], -acc, acc); const w = hands.held() ? hands.HOLD.wheel : 9; c[2] += clamp(clamp(wz, -w, w) - c[2], (w < 9 ? -3 : -8) * dt, (w < 9 ? 3 : 8) * dt);      // arms full: no spinning round
     if (Math.abs(c[0]) < 0.02) c[0] = 0; if (Math.abs(c[1]) < 0.02) c[1] = 0; if (Math.abs(c[2]) < 0.02) c[2] = 0;
     const slow = clamp(1.6 - c[0], 0, 1), q = urge.hurry || 1;
     c[3] += clamp(-Math.max(want.crouch * 0.34, hands.stoop || 0, urge.crouch) * slow - c[3], -1.1 * dt * q, 0.9 * dt);

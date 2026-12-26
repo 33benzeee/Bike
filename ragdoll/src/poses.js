@@ -11,9 +11,9 @@ export class Limbs {
    * Which angles would take a palm towards a point, from where the arm really is now. Steers by
    * the palm's Jacobian, and leans into it (a slow integral) when something holds the arm back.
    * who: whoever is using the arm; a new user starts with a clean slate. most: effort, as how far
-   * the target may run ahead of the joint (rad). push: a force to lean on it with (N, in the world).
+   * the target may run ahead of the joint (rad). push: a force to lean on it with (N, in the world). elbow: how far out to the side the upper arm would like to be (rad).
    */
-  reach(V, s, to, who, { eager = 1, most = 0.7, hold = 1, push = null } = {}) {
+  reach(V, s, to, who, { eager = 1, most = 0.7, hold = 1, push = null, elbow = 0 } = {}) {
     const { mj, m, d, A } = this, nv = m.nv, S = 3 * A.palms[s], e = [0, 1, 2].map((k) => clamp(to[k] - V.site_xpos[S + k], -0.22 * eager, 0.22 * eager));
     const I = this.lean[s]; if (this.who[s] !== who) { this.who[s] = who; I.fill(0); }
     mj.mj_jacSite(m, d, this.jac, null, A.palms[s]); const J = this.jac.GetView(), cols = [0, 1, 2, 3].map((k) => A.dadr[15 + 4 * s + k]);
@@ -23,7 +23,7 @@ export class Limbs {
       const i = 15 + 4 * s + k, q = V.qpos[A.qadr[i]], dq = j[0][k] * y[0] + j[1][k] * y[1] + j[2][k] * y[2];
       I[k] = clamp(0.995 * I[k] + 0.05 * eager * hold * clamp(dq, -0.5, 0.5), -most, most);
       const lean = push ? (j[0][k] * push[0] + j[1][k] * push[1] + j[2][k] * push[2]) / this.kp[k] : 0;            // the torque that makes that force, as a target that far off
-      out.push(clamp(q + clamp(0.9 * eager * dq, -most, most) + I[k] + 0.05 * (A.neutral[i] - q), A.lo[i] - 0.2, A.hi[i] + 0.2) + lean);
+      out.push(clamp(q + clamp(0.9 * eager * dq, -most, most) + I[k] + 0.05 * (A.neutral[i] - q) + (elbow && k === 1 ? 0.3 * (elbow - q) : 0), A.lo[i] - 0.2, A.hi[i] + 0.2) + lean);
     }
     return out;
   }

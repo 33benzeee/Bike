@@ -125,5 +125,5 @@ export function assemble(humanoid, level, parts, tags = ['']) {
   }
   return humanoid.replace(own[0], () => '\n' + bodies.join('\n')).replace(own[1], () => skip.join('\n')).replace(own[2], () => muscles.join('\n')).replace(own[3], () => cords.join('\n')).replace('<!--LEVEL-->', world.join('\n')).replace('<!--EQUALITY-->', (level.xml.eq || []).join('\n'))
     .replace('</actuator>', level.xml.act.join('\n') + '\n</actuator>\n<sensor>\n' + sensors.join('\n') + '\n</sensor>')
-    .replace('memory="2M"', 'memory="24M"').replace('ls_iterations="12"/>', 'ls_iterations="12"><flag sleep="enable"/></option>');
+    .replace('memory="4M"', 'memory="24M"').replace('ls_iterations="12"/>', 'ls_iterations="12"><flag sleep="enable"/></option>');
 }

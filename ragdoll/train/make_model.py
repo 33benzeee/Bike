@@ -142,7 +142,7 @@ def muscles():
 
 XML = f'''<mujoco model="dummy">
   <compiler angle="radian" autolimits="true"/>
-  <option noslip_iterations="3" timestep="0.005" integrator="implicitfast" cone="pyramidal" iterations="50" ls_iterations="12"/>
+  <option noslip_iterations="10" timestep="0.005" integrator="implicitfast" cone="pyramidal" iterations="50" ls_iterations="12"/>
   <size memory="OPT_MEMORY"/>
   <default>
     <joint armature="0.012" damping="0.6" solreflimit="0.02 1"/>
@@ -197,5 +197,5 @@ XML = f'''<mujoco model="dummy">
 
 if __name__ == '__main__':
     p = os.path.join(os.path.dirname(__file__), '..', 'model', 'humanoid.xml')
-    open(p, 'w').write(XML.replace('OPT_MEMORY', '2M'))
+    open(p, 'w').write(XML.replace('OPT_MEMORY', '4M'))
     print('wrote', os.path.normpath(p))

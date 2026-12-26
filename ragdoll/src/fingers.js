@@ -30,7 +30,7 @@ export const GRIPS = {
   like: { curl: 2.9, thumb: -0.4, pull: 0.7, wrist: 1.5 },          // thumbs up
   down: { curl: 0.2, thumb: 0.2, pull: 0.5, wrist: 1 },            // on the floor, working his way up
 };
-export const FINGERS = { speed: 16, turn: 11, strength: 1, loose: 0.14, bored: 14 };   // how fast the pull may change (rad/s), how fast the forearm turns the hand (rad/s), how strong his grip is, how much hands differ from each other (rad), how long he stands about before he gets silly (s, at least)
+export const FINGERS = { speed: 16, turn: 11, strength: 1, loose: 0.14, bored: 22 };   // how fast the pull may change (rad/s), how fast the forearm turns the hand (rad/s), how strong his grip is, how much hands differ from each other (rad), how long he stands about before he gets silly (s, at least)
 
 export class Fingers {
   constructor(m, A, V, who, motors, limbs) {

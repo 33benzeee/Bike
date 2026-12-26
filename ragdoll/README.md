@@ -190,7 +190,7 @@ The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`
 off), `slip` 0.11 m, `thin` 0.05 m (half as thick as this can be gripped, others only leaned on).
 **Carrying** (`CARRY` and `HOLD` in `src/hands.js`): 14 kg; `squeeze` 10 N per kg.
 **Hands** (`GRIPS` and `FINGERS` in `src/fingers.js`): one line per hand shape; `strength` of his grip,
-`bored` 14 s before he gets silly.
+`bored` 22 s before he gets silly.
 
 **A scene of your own** (`src/scenes.js`) is an object with `id`, `title`, `say`, `cam` and a `make`
 that returns a room. `room({ people: [{ start: [x, y, yaw], traits: 'nervous', lie: 'back' }], slick: 0.05 })`
