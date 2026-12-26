@@ -22,9 +22,9 @@ export class Balance {
     if (want.speed > 0.05) {
       const e = wrap(want.dir - f.yaw), top = want.speed > 1.8 ? 1.3 : 1.6;
       wz = clamp(3.2 * e, -top, top); vx = want.speed * Math.max(0, Math.cos(e)); if (Math.abs(e) > 1.2) vx = Math.min(vx, 0.35);
-    } else if (hands.stepUp) { vx = hands.stepUp[0]; wz = hands.stepUp[1]; }           // walk up to the thing he is asked to grab
+    } else if (hands.stepUp) { [vx, wz, vy = 0] = hands.stepUp; }           // walk up to the thing he is asked to grab
     else if (want.face != null) { const e = wrap(want.face - f.yaw); if (Math.abs(e) > 0.35) wz = clamp(2 * e, -1.2, 1.2); }
-    const own = want.speed > 0.05 ? 0.35 : 1; vx = clamp(vx + own * urge.vx, -0.9, 3.4); vy = clamp(own * urge.vy, -0.6, 0.6); wz = clamp(wz + own * urge.wz, -1.8, 1.8);
+    const own = want.speed > 0.05 ? 0.35 : 1; vx = clamp(vx + own * urge.vx, -0.9, 3.4); vy = clamp(vy + own * urge.vy, -0.6, 0.6); wz = clamp(wz + own * urge.wz, -1.8, 1.8);
     const heavy = hands.held() ? 0.75 : 1, acc = (vx > c[0] ? 2.6 : 5) * dt * (urge.hurry || 1);
     c[0] += clamp(vx * heavy - c[0], -acc, acc); c[1] += clamp(vy - c[1], -acc, acc); c[2] += clamp(wz - c[2], -8 * dt, 8 * dt);
     if (Math.abs(c[0]) < 0.02) c[0] = 0; if (Math.abs(c[1]) < 0.02) c[1] = 0; if (Math.abs(c[2]) < 0.02) c[2] = 0;

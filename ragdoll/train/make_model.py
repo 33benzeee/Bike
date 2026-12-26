@@ -50,7 +50,7 @@ FINGER = {'index': (.030, .044, .036), 'middle': (.010, .047, .039), 'ring': (-.
 IN = .016                           # how far the hand sits to the palm's side, so that the palm is level with the thick of the forearm
 THICK, THUMB, THUMB_AT, THUMB_LEN = .0098, .0112, (.036, .004, -.012), (.042, .034)
 TIP = .8                            # how much of the muscle's pull goes to the outer joint
-SKIN = 'friction="1.5" solimp="0.96 0.99 0.001" priority="1"'      # firm contact, so that what he holds does not creep out of his hands
+SKIN = 'friction="2.2" solimp="0.96 0.99 0.001" priority="1"'      # firm contact, so that what he holds does not creep out of his hands
 KNUCKLE = 'armature="0.0012" damping="0.012" solreflimit="0.012 1"'
 CURL = {'finger': (5, .16, 4.2), 'thumb': (5, .16, 4.2), 'twist': (24, .8, 16), 'wrist': (6, .4, 12), 'bend': (22, .8, 18)}      # kp, kd, most torque (Nm)
 
@@ -142,7 +142,7 @@ def muscles():
 
 XML = f'''<mujoco model="dummy">
   <compiler angle="radian" autolimits="true"/>
-  <option timestep="0.005" integrator="implicitfast" cone="pyramidal" iterations="12" ls_iterations="12"/>
+  <option noslip_iterations="3" timestep="0.005" integrator="implicitfast" cone="pyramidal" iterations="12" ls_iterations="12"/>
   <size memory="OPT_MEMORY"/>
   <default>
     <joint armature="0.012" damping="0.6" solreflimit="0.02 1"/>
