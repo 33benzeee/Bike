@@ -124,7 +124,7 @@ export class Sound {
 
   /** one person: his feet, his bumps, and what he has to say about it */
   follow(D, sim, dt) {
-    const V = D.V, f = D.f, T = sim.time, t = this.c.currentTime, ice = sim.level.slick > 0 && sim.level.slick < 0.3; let me = this.me.get(D); if (!me) this.me.set(D, (me = { feet: [0, 1].map(() => ({ at: null, peak: 0, since: 0 })), close: 0, idle: T + rnd(3.5, 5.5), run: 0 }));
+    const V = D.V, f = D.f, T = sim.time, t = this.c.currentTime, ice = sim.level.slick > 0 && sim.level.slick < 0.3; let me = this.me.get(D); if (!me) this.me.set(D, (me = { feet: [0, 1].map(() => ({ at: null, peak: 0, since: 0 })), close: 0, idle: T + rnd(2.5, 4), run: 0 }));
     const X = 3 * D.A.head, mouth = this.place([V.xpos[X], V.xpos[X + 1], V.xpos[X + 2]]), up = D.state === 'up', load = D.mind.load;
     const floor = sim.decks?.[0]?.vel(V) || [0, 0];        // on a moving floor only sliding over it counts
     // feet: a step as loud as the force it lands with; a squeak when a foot with weight on it slides
@@ -147,27 +147,27 @@ export class Sound {
     for (const e of D.events) {
       if (e.type === 'knock') { if (e.out) this.speak(D, me, 'dazed', 1, 5, mouth, 0.7, 0.3); }
       else if (e.type === 'fall') { me.close = 0; me.fell = T; me.top = f.com[2]; if (!me.air) this.speak(D, me, this.one(['whoa', 'waah', 'whoa', 'uhoh']), 0.4, 3, mouth); }
-      else if (e.type === 'landed') { me.haul = false; if (Math.random() < 0.8) this.speak(D, me, 'groan', 0.4, 1.5, mouth, 0.6, rnd(...SOUND.wince)); }
+      else if (e.type === 'landed') { me.haul = false; if (Math.random() < 0.8) this.speak(D, me, 'groan', 0.4, 1.5, mouth, 0.6, rnd(0.25, 0.4)); }
       else if (e.type === 'squirm') this.speak(D, me, this.one(['strain', 'groan', 'ngh']), 0.4, 1.5, mouth, 0.55);
       else if (e.type === 'up') { if (e.after > 2.5) me.run = 2.6; this.speak(D, me, this.one(['proud', 'proud', 'sigh']), 0.5, 2, mouth, 0.7); }      // that took it out of him
-      else if (e.type === 'toss') { this.speak(D, me, 'hup', 0.6, 2, mouth, 0.8); this.whoosh(0.4, mouth); } else if (e.type === 'grab') { if (e.rail && !this.wait('clang', 0.4)) this.clang(0.15, mouth); const o = D.held(); if (o && o.mass > 3 && !this.wait('lift', 2)) this.speak(D, me, 'strain', o.mass / 20, 2, mouth, 0.6); }
-      else if (e.type === 'react') { const q = D.eyes.threats.find((x) => x.o.name === e.to), shove = q ? q.shove : 0.3, big = clamp(0.3 * shove + 0.6 * (D.who.fear - 0.3), 0, 1); if (Math.random() < 0.35 + big) { if (e.eta > 0.6) this.speak(D, me, big > 0.27 ? this.one(['worry', 'worry', 'uhoh']) : this.one(['hmm', 'uhoh']), clamp((e.eta - 0.4) / 1.1, 0.1, 1), 2, mouth, 0.45 + 0.4 * big); else this.speak(D, me, big > 0.5 || D.who.fear > 0.7 ? this.one(['eep', 'eep', 'gasp', 'yow']) : this.one(['hup', 'gasp', 'uhoh', 'eep']), big, 2, mouth, 0.45 + 0.35 * big); } }
+      else if (e.type === 'toss') { this.speak(D, me, 'hup', 0.6, 2, mouth, 0.8); this.whoosh(0.4, mouth); } else if (e.type === 'grab') { if (e.rail && !this.wait('clang', 0.4)) this.clang(0.15, mouth); const o = D.held(); if (o && o.mass <= 3 && !this.wait('lift', 2)) this.speak(D, me, 'hmm', 0.5, 1.5, mouth, 0.6); else if (o && o.mass > 3 && !this.wait('lift', 2)) this.speak(D, me, 'strain', o.mass / 20, 2, mouth, 0.6); }
+      else if (e.type === 'react') { const q = D.eyes.threats.find((x) => x.o.name === e.to), shove = q ? q.shove : 0.3, big = clamp(0.3 * shove + 0.6 * (D.who.fear - 0.3), 0, 1); if (Math.random() < 0.35 + big) { if (e.eta > 0.42) this.speak(D, me, big > 0.3 ? this.one(['worry', 'worry', 'uhoh']) : this.one(['hmm', 'uhoh']), clamp((e.eta - 0.4) / 1.1, 0.1, 1), 2, mouth, 0.45 + 0.4 * big); else this.speak(D, me, big > 0.5 || D.who.fear > 0.7 ? this.one(['eep', 'eep', 'gasp', 'yow']) : this.one(['hup', 'gasp', 'uhoh', 'eep']), big, 2, mouth, 0.45 + 0.35 * big); } }
     }
     // tipping over, and getting away with it
     const w = D.balance.wobble; if (up && w > 0.6) { if (!me.close && Math.random() < 0.8) this.speak(D, me, this.one(['whoa', 'wobble', 'wobble']), clamp(D.balance.slip + 0.3, 0, 1), 1.8, mouth, 0.7); me.close = T; } else if (up && me.close && w < 0.15 && T - me.close > 0.35) { if (T - me.close < 4 && !this.wait('phew', 4)) this.speak(D, me, this.one(['giggle', 'phew']), 0.5, 1.6, mouth, 0.6); me.close = 0; } if (!up) me.close = 0;
     // a long way down: the pitch goes with him
     const g = sim.ground.at(f.x, f.y), drop = f.z - g, air = load[0] + load[1] < 20 && f.comv[2] < -2 && T > 0.6 && drop > (me.air ? 0.9 : 1.25);
-    if (air && !me.air && !this.wait('fall' + sim.dummies.indexOf(D), 1.2)) { me.air = true; const left = (Math.sqrt(f.comv[2] ** 2 + 19.6 * Math.max(0, drop - 0.3)) + f.comv[2]) / 9.81 / this.slow; if (drop > 1.45 && !this.wait('whistle', SOUND.whistle)) this.whistle(me, mouth); this.speak(D, me, this.one(['wheee', 'wheee', 'waah']), clamp(left - 0.2, 0, 1), 3.5, mouth); }
+    if (air && !me.air && !this.wait('fall' + sim.dummies.indexOf(D), 1.2)) { me.air = true; let fly = this.one(['wheee', 'wheee', 'waah']); const left = (Math.sqrt(f.comv[2] ** 2 + 19.6 * Math.max(0, drop - 0.3)) + f.comv[2]) / 9.81 / this.slow; if (drop > 1.45 && !this.wait('whistle', SOUND.whistle)) { this.whistle(me, mouth); fly = 'wheee'; } this.speak(D, me, fly, clamp(left - 0.2, 0, 1), 5, mouth); if (me.word === fly && me.say) me.say.rank = 3.5; }      // over the oof that sent him off, but the landing shuts him up
     if (me.pipe) { const p = me.pipe; if (load[0] + load[1] > 40 || f.comv[2] > -0.8 || D.press.some((x) => x > 200)) this.drop(me); else p.o.frequency.setTargetAtTime(clamp(420 * 2 ** (0.62 * drop), 300, 2600) * this.slow ** 0.3, t, 0.025); }
     if (!air && me.air && !me.pipe && f.comv[2] > -1) me.air = false;
     // hard work: hauling himself off the floor, or leaning on something that will not budge
-    if (D.state === 'down' && !me.haul && f.h > 0.3 && f.comv[2] > 0.25) { me.haul = true; this.speak(D, me, this.one(['strain', 'hup']), 0.5, 1.6, mouth, 0.6); }
+    if (D.state === 'down' && !me.haul && f.h > 0.3 && f.comv[2] > 0.25) { me.haul = true; this.speak(D, me, this.one(['strain', 'groan', 'hup']), 0.5, 1.6, mouth, 0.6); }
     const big = D.hands.target; me.lean = up && big?.mass > 14 && D.press[D.A.parts.indexOf('hand_L')] + D.press[D.A.parts.indexOf('hand_R')] > 40 ? (me.lean || 0) + dt : Math.max(0, (me.lean || 0) - dt); if (big && me.lean > 0.35 && !this.wait('shove', 3)) this.speak(D, me, 'strain', clamp(big.mass / 60, 0.3, 1), 1.6, mouth, 0.7);
     // busy a moment ago, but it still holds
     if (me.later && !(me.say && t < me.say.end + 0.16)) { const q = me.later; me.later = null; if (t < q.till && D.state === q.state) this.speak(D, me, ...q.a); }
     // out of breath after a run; bored when nothing happens
     const v = Math.hypot(f.comv[0], f.comv[1]); me.run = up && v > 1.9 ? Math.min(6, me.run + dt) : Math.max(0, me.run - 2 * dt); if (me.run > 1.6) me.blown = true; else if (me.run < 0.5) me.blown = false; if (me.blown && !this.wait('puff', rnd(0.55, 0.7))) this.speak(D, me, 'puff', 0.5, 0.2, mouth, 0.4);
-    if (!up || v > 0.3 || w > 0.2 || D.eyes.threats.length) me.idle = T + rnd(3.5, 6); else if (T > me.idle) { me.idle = T + rnd(9, 16); this.speak(D, me, this.one(['bored', 'bored', 'bored', 'sigh', 'hmm']), 0.5, 0.1, mouth, 0.35); }
+    if (!up || v > 0.3 || w > 0.2 || D.eyes.threats.length) me.idle = T + rnd(2.5, 4); else if (T > me.idle) { me.idle = T + rnd(7, 12); this.speak(D, me, this.one(['bored', 'bored', 'bored', 'sigh', 'hmm']), 0.5, 0.1, mouth, 0.35); }
   }
 
   /** right after a loud knock the ear misses the little ones of the same kind */
@@ -177,7 +177,8 @@ export class Sound {
   one(names) { let best, b = 1e9; for (const n of names) { const a = (this.told[n] ?? -60) + rnd(0, 12); if (a < b) { b = a; best = n; } } return best; }
   /** say something (wait: in this many seconds), unless he is busy saying something more urgent, or others are already shouting */
   speak(D, me, name, k, rank, w, loud = 1, wait = 0) {
-    const c = this.c, t = c.currentTime; const old = t - (this.told[name] ?? -99) < SOUND.stale; if (me.say && t < me.say.end + (rank < 3 ? 0.15 : 0)) { if (t >= me.say.end || rank <= me.say.rank) { if (LATER.has(name)) me.later = { a: [name, k, rank, w, loud], till: me.say.end + 0.5, state: D.state }; return; } } if (name === me.word && rank < 4 && name !== 'puff') return; if (this.crowd > 2 && rank < 3 && old && Math.random() < 0.5) return; if (rank < 4 && old && Math.random() < 0.13 * (this.tired.voice?.n || 0) * Math.exp(((this.tired.voice?.t || 0) - t) / SOUND.rest)) return;      // not a chatterbox
+    const c = this.c, t = c.currentTime; const old = t - (this.told[name] ?? -99) < SOUND.stale; if (me.say && t < me.say.from && rank < 5) return;      // he is about to say something: that will do for both
+    if (me.say && t < me.say.end + (rank < 3 ? 0.15 : 0)) { if (t >= me.say.end || rank <= me.say.rank) { if (LATER.has(name)) me.later = { a: [name, k, rank, w, loud], till: me.say.end + 1.2, state: D.state }; return; } } if (name === me.word && rank < 4 && name !== 'puff') return; if (this.crowd > 2 && rank < 3 && old && Math.random() < 0.5) return; if (rank < 4 && old && Math.random() < 0.13 * (this.tired.voice?.n || 0) * Math.exp(((this.tired.voice?.t || 0) - t) / SOUND.rest)) return;      // not a chatterbox
     const talking = [...this.me.values()].filter((q) => q !== me && q.say && t < q.say.end); if (talking.length >= SOUND.voices) { const q = talking.reduce((a, b) => (a.say.rank < b.say.rank ? a : b)); if (q.say.rank >= rank) return; q.say.cut(); q.say.end = t; }
     const who = throat(D.traits), x = this.open('voice', SOUND.voice * w.gain * (0.6 + 0.4 * loud) * who.big * (0.7 + 0.3 * k), w); if (!x) return; me.say?.cut(0.02); me.word = name; const from = x.t + wait / (this.slow || 1) ** 0.6;
     me.say = utter(c, x.out, { name, k, who, loud: x.vol, t: from, slow: this.slow || 1, noise: this.noise, buzz: this.buzz }); me.say.rank = rank; me.say.from = from; this.told[name] = from; x.end = me.say.end + 0.05; this.duck(); this.heard['voice ' + name] = (this.heard['voice ' + name] || 0) + 1;
