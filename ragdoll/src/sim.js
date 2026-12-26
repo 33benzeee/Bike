@@ -40,7 +40,7 @@ export class Sim {
     const V = this.dummy.views();
     if (this.act.sweeper >= 0) V.ctrl[this.act.sweeper] = this.sweep;
     this.pressed = V.qpos[this.plateQ] < -0.02;
-    V.ctrl[this.act.gate] = this.pressed ? 2 : 0;
+    V.ctrl[this.act.gate] = this.pressed ? 2.2 : 0;
     this.dummy.step(); this.time += DT;
   }
 
@@ -75,16 +75,13 @@ export class Sim {
     const a = Math.random() * 3, b = Math.random() * 2;
     V.qpos.set([from[0], from[1], from[2], Math.cos(a / 2) * Math.cos(b / 2), Math.sin(b / 2), 0, Math.sin(a / 2) * Math.cos(b / 2)], o.qadr);
     V.qvel.set([vel[0], vel[1], vel[2], 2 - 4 * Math.random(), 2 - 4 * Math.random(), 0], o.dadr);
-    o.mass = mass; o.live = true; o.thrownAt = this.time; this.d.tree_asleep && this.wake(o); return o;
+    o.mass = mass; o.live = true; o.thrownAt = this.time; return o;   // if it was asleep, its new speed wakes it
   }
-
-  /** Things at rest sleep in groups, each pointing at the next. Waking one means waking its whole group. */
-  wake(o) { const z = this.d.tree_asleep; for (let t = this.m.body_treeid[o.id]; t >= 0 && z[t] >= 0;) { const next = z[t]; z[t] = -11; t = next; } }
 }
 
-/** height of the highest fixed block over a point */
+/** height of the ground at a point: the top of whatever is built there, leaving out anything he can walk under */
 export function topOf(fixed, x, y) {
-  let best = 0;
+  let best = 0; const spans = [];
   for (const b of fixed) {
     const R = b.R || (b.R = matrix(quat(b)));
     // ray straight down through an oriented box, slab method
@@ -94,8 +91,9 @@ export function topOf(fixed, x, y) {
       if (Math.abs(dk) < 1e-9) { if (Math.abs(ok) > b.s[k]) { lo = 1; hi = 0; break; } continue; }
       let a = (-b.s[k] - ok) / dk, c = (b.s[k] - ok) / dk; if (a > c) [a, c] = [c, a]; lo = Math.max(lo, a); hi = Math.min(hi, c);
     }
-    if (lo <= hi) best = Math.max(best, 20 - lo);
+    if (lo <= hi) spans.push([20 - hi, 20 - lo]);
   }
+  for (const [under, top] of spans.sort((a, b) => a[0] - b[0])) if (under < best + 1.5) best = Math.max(best, top);
   return best;
 }
 export function matrix([w, x, y, z]) {

@@ -17,7 +17,7 @@ export class Dummy {
     this.mind = { act: new Float64Array(NA), cmd: [0, 0, 0, 0, 0], load: [0, 0], armBusy: [false, false] };
     this.want = { dir: 0, speed: 0, crouch: 0, bend: 0, grab: false, toss: false, limp: false, look: [0, 0], run: false };
     this.state = 'up'; this.muscle = 1; this.damping = 1; this.tone = 1;      // tone: how hard he is flexing right now
-    this.sub = 0; this.downFor = 0; this.upFor = 0; this.limpFor = 0; this.hurt = 0; this.press = new Float64Array(16);
+    this.sub = 0; this.downFor = 0; this.upFor = 0; this.limpFor = 0; this.hurt = 0; this.stuck = 0; this.squirm = 0; this.twitch = new Float64Array(NA); this.press = new Float64Array(16);
     this.kp = []; this.kd = []; this.fr = [];
     const g = m.actuator_gainprm, b = m.actuator_biasprm, r = m.actuator_forcerange;
     this.ng = g.length / m.nu; this.nb = b.length / m.nu;
@@ -86,8 +86,12 @@ export class Dummy {
       if (this.upFor > 0.2) {
         this.state = 'up'; this.gotUp++; this.events.push({ type: 'up', after: this.downFor });
         for (let i = 0; i < NA; i++) mind.act[i] = clamp((V.ctrl[i] - A.neutral[i]) / A.scale.walk[i], -3, 3);
-      } else if (this.downFor > 7) { this.downFor = 0; this.limpFor = 0.5; }      // stuck in a bad heap: relax, try from a new one
-    }
+      }
+      // wedged: straining but going nowhere. Give up, squirm (random muscles, new each time), go slack, try again from wherever that leaves him
+      this.stuck = this.tone > 0.8 && this.squirm <= 0 && !ok && Math.hypot(...f.comv) < 0.12 ? this.stuck + dt : Math.max(0, this.stuck - 2 * dt);
+      if (this.stuck > 0.9) { this.stuck = 0; this.squirm = 0.45 + 0.3 * Math.random(); for (let i = 0; i < NA; i++) this.twitch[i] = 2 * Math.random() - 1; this.events.push({ type: 'squirm' }); }
+      if (this.squirm > 0 && (this.squirm -= dt) <= 0) this.limpFor = 0.45;
+    } else { this.stuck = 0; this.squirm = 0; }
     this.limpFor = Math.max(0, this.limpFor - dt);
     const toneWant = this.limpFor > 0 ? 0.06 : 1;
     this.tone += clamp(toneWant - this.tone, -0.35, 0.09);
@@ -119,7 +123,7 @@ export class Dummy {
     observe(V, A, this.ground, f, mind, this.obs);
     if (this.state === 'down') this.obs.fill(0, 78, 83);
     const mode = this.state === 'up' ? 'walk' : 'getup', out = this.brains[mode].think(this.obs), sc = A.scale[mode];
-    for (let i = 0; i < NA; i++) mind.act[i] = clamp(out[i], -6, 6);
+    for (let i = 0; i < NA; i++) mind.act[i] = clamp(this.squirm > 0 ? this.twitch[i] * 0.7 / sc[i] : out[i], -6, 6);
     for (let s = 0; s < 2; s++) if (this.arms[s].on) for (let k = 0; k < 4; k++) { const i = 15 + 4 * s + k; mind.act[i] = (this.arms[s].q[k] - A.neutral[i]) / sc[i]; }
     for (let i = 0; i < NA; i++) V.ctrl[i] = clamp(A.neutral[i] + sc[i] * mind.act[i], A.lo[i] - 0.3, A.hi[i] + 0.3);
     // neck: turn the head towards whatever he is looking at

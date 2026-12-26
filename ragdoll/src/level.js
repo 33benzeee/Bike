@@ -73,11 +73,11 @@ export function buildLevel() {
   // pressure plate on a spring; its weight reading drives a gate on a motor
   xml.world.push('<body name="plate" pos="-1.6 8.4 0.05"><joint name="plate" type="slide" axis="0 0 1" range="-0.035 0" stiffness="1400" damping="60" springref="0.004"/><geom type="box" size="0.55 0.55 0.03" mass="2"/></body>');
   machines.push({ body: 'plate', parts: [{ mat: 'mint', s: [0.55, 0.55, 0.03], p: [0, 0, 0] }] });
-  xml.world.push('<body name="gate" pos="-3.6 11.2 1.05"><joint name="gate" type="slide" axis="0 0 1" range="0 2.0" damping="30"/><geom type="box" size="0.07 0.85 1.0" mass="22"/></body>');
-  xml.act.push('<position name="gate" joint="gate" kp="900" kv="160" ctrlrange="0 2" forcerange="-60 520"/>');
-  machines.push({ body: 'gate', parts: [{ mat: 'coral', s: [0.07, 0.85, 1.0], p: [0, 0, 0] }] });
+  xml.world.push('<body name="gate" pos="-3.27 11.2 1.05"><joint name="gate" type="slide" axis="0 0 1" range="0 2.2" damping="30"/><geom type="box" size="0.07 0.95 1.0" mass="22"/></body>');
+  xml.act.push('<position name="gate" joint="gate" kp="4000" kv="500" ctrlrange="0 2.2" forcerange="-60 520"/>');
+  machines.push({ body: 'gate', parts: [{ mat: 'coral', s: [0.07, 0.95, 1.0], p: [0, 0, 0] }] });
   for (const y of [10.15, 12.25]) box('tile', -3.6, y, 1.7, 0.4, 0.36, 3.4);
-  box('tile', -3.6, 11.2, 3.5, 0.5, 2.6, 0.24);
+  box('tile', -3.66, 11.2, 3.5, 0.5, 2.6, 0.24);      // the gate runs up in front of it
   block('tile', -7.4, -7.0, 9.2, 13.2, 2.1); block('tile', -7.0, -3.8, 12.9, 13.2, 2.1); block('tile', -7.0, -3.8, 9.2, 9.5, 2.1);
   block('tile', -3.8, -3.4, 9.2, 9.97, 2.1); block('tile', -3.8, -3.4, 12.43, 13.2, 2.1);
 
