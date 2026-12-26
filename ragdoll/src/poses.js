@@ -46,7 +46,7 @@ export class Limbs {
       }
     }
     const I = this.lean[s]; if (this.who[s] !== 'point') { this.who[s] = 'point'; I.fill(0); }
-    return best.map((q, k) => { const i = 15 + 4 * s + k, v = clamp(q, A.lo[i], A.hi[i]); I[k] = clamp(0.97 * I[k] + 0.06 * stiff * clamp(v - now[k], -0.4, 0.4), -0.5, 0.5); return v + I[k]; });        // leans into whatever holds the arm back, its own weight included
+    return best.map((q, k) => { const i = 15 + 4 * s + k, v = clamp(q, A.lo[i], A.hi[i]); I[k] = stiff ? clamp(0.97 * I[k] + 0.06 * stiff * clamp(v - now[k], -0.4, 0.4), -0.5, 0.5) : 0; return v + I[k]; });        // leans into whatever holds the arm back, its own weight included
   }
 
   /** neck angles that point the face at a spot in the world */

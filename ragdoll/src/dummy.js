@@ -14,7 +14,7 @@ import { Hands, CARRY } from './hands.js';
 import { Balance } from './balance.js';
 import { Touch } from './contacts.js';
 import { Foresight } from './foresee.js';
-import { Reflex } from './reflex.js';
+import { Reflex, REFLEX } from './reflex.js';
 import { Falls, FALL } from './falls.js';
 import { Recovery } from './recovery.js';
 import { Surroundings } from './surroundings.js';
@@ -47,7 +47,7 @@ export class Dummy {
 
   clear() {
     this.state = 'up'; this.steps = 0; this.falls = 0; this.gotUp = 0; this.touching = [false, false]; this.t = 0; this.standing = 0; this.events.length = 0; this.hits = [];
-    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.eyes.threats = []; this.balance.wobble = this.balance.slip = 0; this.balance.was = null; this.air = 0; this.motors.reset(this.V); this.hands.release(); this.around.letGo(this.V); this.touch.clear();
+    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.eyes.threats = []; this.balance.wobble = this.balance.slip = 0; this.balance.was = null; this.air = this.shy = 0; this.motors.reset(this.V); this.hands.release(); this.around.letGo(this.V); this.touch.clear();
   }
 
   get tone() { return this.motors.tone.trunk; }
@@ -83,7 +83,8 @@ export class Dummy {
     const slack = want.limp || (reflex.limp > 0 && reflex.dazed < 0.3) || (this.state === 'down' && recovery.limp > 0);
 
     // --- everyone has their say
-    hands.update(want, up, dt); const busy = hands.busy() || slack;
+    if (reflex.drops && (reflex.drops.wait -= dt) <= 0) { if (hands.held() === reflex.drops.o) { hands.release(); this.shy = 2 + Math.random(); this.events.push({ type: 'dropped', what: reflex.drops.o.name }); } reflex.drops = null; }        // a fright, and it is out of his hands
+    this.shy = Math.max(0, (this.shy || 0) - dt); hands.update(this.shy > 0 ? { ...want, grab: false, toss: false } : want, up, dt); const busy = hands.busy() || slack;
     const urge = reflex.update({ V, f, threats, wobble: balance.wobble, slip: balance.slip, off: balance.off, air: this.air, up, down: this.state === 'down', busy, holding: this.around.hold, still: !(want.speed > 0.05) && want.face == null && !hands.stepUp, held, things: this.things, others: this.others, sights: this.eyes.sights, look: null, dt });
     const lean = this.around.update(V, f, balance.wobble, going || this.state === 'falling', this.loose, !busy && !reflex.handsUp && this.state !== 'down', dt); this.holding = lean;
     if (this.state === 'falling' || going) { if (going) falling.t = 0; falling.done = falling.update(V, f, this.ground, busy || lean, dt) && !going; } else falling.done = false;
@@ -103,6 +104,7 @@ export class Dummy {
     const mode = up ? 'walk' : 'getup', sc = A.scale[mode], out = this.out;
     if (up) balance.orders(want, urge, hands, f, mind, dt); else mind.cmd.fill(0);
     observe(V, A, this.ground, f, mind, this.obs);
+    if (up && reflex.wind > 0) for (const k of [24, 47, 70]) for (let i = 0; i < 8; i++) this.obs[k + i] *= REFLEX.heed;        // legs that listen to whirling arms lose their footing
     if (up) { balance.blur(this.obs, who.wobble, dt); balance.think(this.obs, out); } else { this.obs.fill(0, 78, 83); (this.state === 'down' ? recovery : falling).think(this.obs, out); }
     for (let i = 0; i < NA; i++) motors.base[i] = A.neutral[i] + sc[i] * out[i];
     motors.base[NECK[0]] = up ? clamp(want.look[0], -0.9, 0.9) : 0; motors.base[NECK[1]] = up ? clamp(want.look[1] - f.up[0] * 0.5, -0.5, 0.5) : 0;

@@ -42,7 +42,7 @@ export class Feelings {
     this.nerves = Math.max(0, this.nerves - dt / (S.calm * (0.5 + this.who.fear)));
     const jolt = (k, p) => { const away = -Math.sign(-f.s * (p[0] - f.x) + f.c * (p[1] - f.y)) || 1; if (!scare || k > scare.k) scare = { k, away }; };
     for (const o of things) {                                     // thuds: a sudden stop makes a noise, louder for heavy and near
-      if (o.still || o === held) continue; if (o.shot && !o.live) { this.was.delete(o); continue; }
+      if (o.still) continue; if (o === held) { this.was.delete(o); continue; } if (o.shot && !o.live) { this.was.delete(o); continue; }
       const v = speedOf(V, o), { p } = place(V, o), w = this.was.get(o); this.was.set(o, { v, at: o.thrownAt }); if (!w || w.at !== o.thrownAt || o.driven) continue;
       const stop = Math.hypot(v[0] - w.v[0], v[1] - w.v[1], v[2] - w.v[2] + 9.81 * dt); this.was.get(o).heard = w.heard; if (stop < 0.8) continue;
       const bang = o.mass * stop, d = Math.hypot(p[0] - f.x, p[1] - f.y); if (d < 0.45 || d > 6 || t - (this.struck.get(o) ?? -9) < 0.9) continue;

@@ -9,18 +9,18 @@ export const HOP = { beat: 0.5, up: 0.8, hip: -1.6, knee: 2.1, w: 0.95, over: 0.
 
 export class Antics {
   constructor(A, who, limbs, motors, feelings) { Object.assign(this, { A, who, limbs, motors, feelings }); motors.layer('gag', { rise: 9, fall: 4, speed: 13 }); this.reset(); }
-  reset() { this.now = null; this.scare = 0; }
+  reset() { this.now = null; this.scare = 0; this.whip = false; }
 
   /** @param name one of the methods below. opts: wait (s) before it, o the thing it is about, src where that came from, s which side, D someone else */
   play(name, opts = {}) { if (this.now && this.now.t >= 0 && this.now.rank > (opts.rank || 1)) return; this.now = { name, t: -(opts.wait || 0), rank: 1, s: Math.random() < 0.5 ? 0 : 1, a: Math.random(), b: Math.random(), k: clamp(this.feelings.drama, 0.35, 1.4), late: 0, ...opts }; }
 
   /** @returns {{ see, doing }|null} what he looks at and what it is called; adds to the urges u */
   update(c, u, clear) {
-    const g = this.now; if (!g) return null; if (g.t < 0) { g.t += c.dt; return null; }
+    const g = this.now; this.whip = false; if (!g) return null; if (g.t < 0) { g.t += c.dt; return null; }
     if (!clear || c.busy || c.wobble > (g.name === 'hop' ? 0.85 : 0.6)) { g.late += c.dt; if (g.late > (g.t > 0 ? 0.35 : 1.6)) this.now = null; return null; }      // no time for it just now
     const f = c.f, X = c.V.xpos, C = 3 * this.A.chest, H = 3 * this.A.head; this.c = c; this.g = g; g.t += c.dt;
     const from = (b) => (ahead, left, up) => [X[b] + f.c * ahead - f.s * left, X[b + 1] + f.s * ahead + f.c * left, X[b + 2] + up]; this.chest = from(C); this.head = from(H); this.hip = from(3 * this.A.pelvis);
-    if (g.rank === 3 || g.name === 'peek') this.feelings.hold(c.dt); const r = this[g.name](g, u, c); if (!r) this.now = null; return r;
+    if (g.rank === 3 || g.name === 'peek' || g.name === 'double') this.feelings.hold(c.dt); const r = this[g.name](g, u, c); if (!r) this.now = null; return r;
   }
   hand(s, to, w = 0.9) { if (this.c.holding?.[s]) return; const q = this.limbs.point(this.c.V, s, to); for (let i = 0; i < 4; i++) this.motors.ask('gag', 15 + 4 * s + i, q[i], w); }
   thing(g) { return g.o ? this.feelings.spot(this.c.V, { o: g.o }) : g.D ? this.feelings.spot(this.c.V, { D: g.D }) : g.src || this.chest(3, 0, 0); }
@@ -34,10 +34,14 @@ export class Antics {
     return { see: g.t < a ? this.thing(g) : g.t < b ? this.side(1.1 * way) : g.t < e ? this.side(-1.1 * way) : g.src || this.side(0), doing: g.t < a ? 'looks at it' : 'asks who did that' };
   }
 
-  /** a glance, nothing, then it sinks in */
+  /** a glance. Looks away, hands on his hips, as if nothing had happened. A beat. Then his head whips back and the rest of him jumps */
   double(g, u) {
-    const a = 0.3 + 0.15 * g.a, b = a + 0.35 + 0.35 * g.b; if (g.t > b + 1) return null; if (g.t < a) return { see: this.thing(g), doing: 'glances at it' }; if (g.t < b) return { see: this.side(-0.25 * S1[g.s]), doing: 'thinks nothing of it' };
-    if (!g.done) { g.done = true; this.scare = 0.75 + 0.4 * g.k; this.up = true; } u.vx -= 0.6 * g.k * (g.t < b + 0.4 ? 1 : 0); return { see: this.thing(g), doing: 'does a double take' };
+    const f = this.c.f, a = 0.4 + 0.2 * g.a, b = a + 0.95 + 0.4 * g.b, p = this.thing(g), rel = Math.atan2(-f.s * (p[0] - f.x) + f.c * (p[1] - f.y), f.c * (p[0] - f.x) + f.s * (p[1] - f.y)), off = g.off ??= Math.abs(rel) > 0.15 ? -Math.sign(rel) : S1[g.s], t = g.t - b; if (t > 1.7) return null;
+    if (g.t < a) { u.bend = Math.max(u.bend, 0.12); return { see: p, doing: 'glances at it' }; }
+    if (t < 0) { for (let s = 0; s < 2; s++) this.hand(s, this.hip(0.03, S1[s] * 0.21, 0.1), Math.min(0.9, (g.t - a) * 4)); this.motors.ask('twist', 0, 0.35 * off, 0.8); const q = this.side(clamp(rel + 1.7 * off, -1.25, 1.25)); q[2] += 0.7; return { see: q, doing: 'thinks nothing of it' }; }
+    if (!g.done) { g.done = true; this.scare = 0.85 + 0.4 * g.k; this.up = true; } this.whip = t < 0.35; const k = clamp(g.k, 0.6, 1.2);
+    if (t < 0.35) { u.vx -= 0.9 * k * Math.cos(rel); u.vy -= 0.9 * k * Math.sin(rel); u.hurry = 2.5; u.crouch = Math.max(u.crouch, 0.12 * k); } else { for (let s = 0; s < 2; s++) this.hand(s, this.chest(0.3, S1[s] * 0.3, 0.12), 0.8); } if (t > 0.65) { u.bend = Math.max(u.bend, 0.42 * k); u.crouch = Math.max(u.crouch, 0.05); }      // jumps, then leans in to be sure
+    if (Math.abs(rel) > 0.7) u.wz += clamp(3 * rel, -2.4, 2.4); this.motors.ask('twist', 0, clamp(0.6 * rel, -0.5, 0.5) - (t < 0.25 ? 0.25 * off : 0), 0.9); return { see: p, doing: 'does a double take' };
   }
 
   /** stays behind his arms a while after it is over, then peeps past one of them, and sometimes thinks better of it */
