@@ -37,7 +37,7 @@ export class Dummy {
     this.motors = new Motors(m, d, A); this.limbs = new Limbs(mj, m, d, A); this.touch = new Touch(A);
     this.balance = new Balance(A, brains.walk); this.recovery = new Recovery(A, brains.getup);
     // later layers talk over earlier ones
-    this.reflex = new Reflex(A, this.who, this.limbs, this.motors, this.events); this.falling = new Falls(A, this.limbs, this.motors, this.who);
+    this.motors.layer('idle', { rise: 2.5, fall: 5, speed: 7 }); this.reflex = new Reflex(A, this.who, this.limbs, this.motors, this.events); this.falling = new Falls(A, this.limbs, this.motors, this.who);
     this.fingers = new Fingers(m, A, V, this.who, this.motors, this.limbs);
     this.around = new Surroundings(A, this.limbs, this.motors, this.fingers, this.touch, level.fixed, this.events); this.hands = new Hands(A, V, this.f, level.loose, this.limbs, this.motors, this.fingers, this.touch, this.events);
     this.eyes = new Foresight(A, this.who); this.loose = level.loose; this.things = level.loose.concat(level.movers || []);
@@ -108,6 +108,7 @@ export class Dummy {
     if (up) { balance.blur(this.obs, who.wobble, dt); balance.think(this.obs, out); } else { this.obs.fill(0, 78, 83); (this.state === 'down' ? recovery : falling).think(this.obs, out); }
     for (let i = 0; i < NA; i++) motors.base[i] = A.neutral[i] + sc[i] * out[i];
     motors.base[NECK[0]] = up ? clamp(want.look[0], -0.9, 0.9) : 0; motors.base[NECK[1]] = up ? clamp(want.look[1] - f.up[0] * 0.5, -0.5, 0.5) : 0;
+    this.fingers.fidget(f, up && !busy && !lean && !going && !threats.length && balance.wobble < 0.25 && Math.abs(want.speed) < 0.1 && !want.grab, dt);
     motors.commit(V, dt); this.fingers.update(f, this.state, slack, dt);
 
     // he knows what his muscles were really told, and whether an arm is spoken for

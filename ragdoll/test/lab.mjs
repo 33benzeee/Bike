@@ -40,9 +40,12 @@ const tests = {
     for (const [name, o, most] of [['a bar', bar, 60], ['a ball', ball, 15]]) {
       const t = await handed(o), D = t.D, touching = () => { const on = new Set(), m = t.s.m; for (let i = 0; i < t.s.d.ncon; i++) { const c = t.s.d.contact.get(i), a = m.geom_bodyid[c.geom1], b = m.geom_bodyid[c.geom2]; c.delete(); if (a === t.b || b === t.b) on.add(t.s.mj.mj_id2name(m, t.s.mj.mjtObj.mjOBJ_BODY.value, a === t.b ? b : a)); } return [...on].filter((n) => /index|middle|ring|little|thumb/.test(n)); };
       const round = D.fingers.closed(1), on = touching(); t.turn([0, 0, -1]); t.hold(2.5); const kept = t.away() < 0.1;
-      let pull = 0; t.hold(12, () => { if (t.away() < 0.12) { pull += 0.005 * 25; t.s.d.xfrc_applied[6 * t.b + 2] = -pull; } else t.s.d.xfrc_applied[6 * t.b + 2] = 0; });
-      ok(k, `goes round ${name} with his fingers`, on.length >= 4 && on.some((n) => /thumb/.test(n)), `${on.length} finger bones on it, ${n2(round)} closed`); ok(k, `holds ${name} with the palm down`, kept, kept ? 'still there after 2.5 s' : 'dropped it'); ok(k, `lets go of ${name} when it is pulled hard enough`, pull > most && pull < 295, n2(pull) + ' N');
+      let pull = 0; t.hold(12, () => { if (t.away() < 0.12) { pull += 0.005 * 50; t.s.d.xfrc_applied[6 * t.b + 2] = -pull; } else t.s.d.xfrc_applied[6 * t.b + 2] = 0; });
+      ok(k, `goes round ${name} with his fingers`, on.length >= 4 && on.some((n) => /thumb/.test(n)), `${on.length} finger bones on it, ${n2(round)} closed`); ok(k, `holds ${name} with the palm down`, kept, kept ? 'still there after 2.5 s' : 'dropped it'); ok(k, `lets go of ${name} when it is pulled hard enough`, pull > most && pull < 590, n2(pull) + ' N');
     }
+    const s = await one(), D = s.dummy, V = D.V; let past = 0, jump = 0; run(s, 1);
+    for (let i = 0; i < 60 / 0.005; i++) { if (i % 2000 === 1000) s.throwAt(0, { a: rnd(-3, 3), dist: 5, speed: 8, mass: 4 }); s.step(); for (const n in D.A.bones) for (const h of [0, 1]) for (const b of D.A.bones[n][h]) { past = Math.max(past, V.qpos[b.q] - b.hi, b.lo - V.qpos[b.q]); jump = Math.max(jump, Math.abs(V.qvel[b.v])); } }
+    ok(k, 'a minute of standing and being thrown at: fingers in one piece', past < 0.45 && [0, 1].every((h) => Number.isFinite(D.fingers.closed(h))), `${n2(past)} rad past a stop at worst, fastest ${n2(jump)} rad/s`);
   },
   async motors() {
     const s = await one(), D = s.dummy, V = D.V, M = D.motors; let over = 0, jump = 0, past = 0, push = 0; const was = new Float64Array(N);
