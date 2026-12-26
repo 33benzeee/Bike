@@ -39,7 +39,7 @@ const tests = {
     const [a, b, c] = await Promise.all([0, 2, 6].map(sag)); ok('motors', 'a load on the hand bends the arm down, more for more', a < b && b < c && c - a > 0.1, `${n2(-a * 57.3)}, ${n2(-b * 57.3)}, ${n2(-c * 57.3)} deg up with 0, 2 and 6 kg`);
   },
   async 1() {
-    const s = await scene('stand'), D = s.dummy; let w = 0; run(s, 15, () => { w = Math.max(w, D.balance.wobble); }); ok(1, 'stands on motors alone', D.falls === 0 && w < 0.3, `wobble ${n2(w)} at most`);
+    const s = await make({ level: room() }), D = s.dummy; let w = 0; run(s, 15, () => { w = Math.max(w, D.balance.wobble); }); ok(1, 'stands on motors alone', D.falls === 0 && w < 0.3, `wobble ${n2(w)} at most`);
   },
   async 2() {
     const s = await one(), r = []; for (let i = 0; i < 14; i++) r.push(toss(s, { a: rnd(-0.4, 0.4), dist: 5.5, speed: 7, mass: 5, at: 1.28 }, 2.2)); const hit = r.filter((q) => q.hit);
