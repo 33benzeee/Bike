@@ -159,7 +159,7 @@ static void newCommand(const Sim& S, Env& e) {
   double k = e.pupil ? p[P_STAND] * r.u() * 1.4 : r.u();
   if (k < p[P_STAND]) {                                  // stand, maybe crouch and bend
     if (e.pupil || r.u() < 0.65) { if (r.u() < (e.pupil ? 0.65 : 0.85)) e.cmd[3] = -r.u() * p[P_CROUCH]; if (r.u() < (e.pupil ? 0.75 : 0.6)) e.cmd[4] = r.u() * p[P_BEND]; }
-    if (r.u() < 0.25) e.cmd[2] = r.u(-1, 1) * p[P_WZ];   // turn on the spot
+    if (r.u() < (e.pupil ? 0.15 : 0.5)) e.cmd[2] = r.u(-1, 1) * p[P_WZ];   // turn on the spot
   } else {
     e.cmd[0] = r.u() < 0.8 ? r.u(0.2, p[P_VXMAX]) : r.u(p[P_VXMIN], 0.3);
     if (r.u() < 0.35) e.cmd[1] = r.u(-1, 1) * p[P_VY];
@@ -167,6 +167,8 @@ static void newCommand(const Sim& S, Env& e) {
     if (e.pupil && e.cmd[0] > 1.3) e.cmd[0] *= 0.35;
     if (e.cmd[0] < 1.3 && (e.pupil || r.u() < 0.25)) { e.cmd[3] = -r.u() * p[P_CROUCH] * 0.75; e.cmd[4] = r.u() * p[P_BEND] * 0.4; }
   }
+  if (e.pupil && e.t > 0 && r.u() < 0.3) e.cmd[0] = e.cmd[1] = e.cmd[3] = e.cmd[4] = 0;   // and up again
+  e.low = e.pupil && (e.cmd[3] < -0.04 || e.cmd[4] > 0.1) ? 100 : 0;          // a pupil gets two seconds to get down there
   for (int s = 0; s < 2; s++) {
     e.armOv[s] = r.u() < p[P_ARM];
     double L = r.u() < 0.6 ? r.u() * p[P_LOAD] : 0;
@@ -232,7 +234,7 @@ static void place(const Sim& S, Env& e) {
   for (int k = 0; k < 2; k++) { e.air[k] = e.con[k] = 0; e.touch[k] = true; e.fz[k] = 0.5 * L.weight; }
   e.vf[0] = e.vf[1] = e.vf[2] = 0; e.pushLeft = 0; e.pushIn = (int)r.u(50, 300); e.t = 0; e.upTime = 0; e.lastLand = -1;
   e.armOv[0] = e.armOv[1] = false; memset(e.load, 0, sizeof e.load);
-  newCommand(S, e); e.low = e.pupil ? 100 : 0;          // a pupil gets two seconds to get down there
+  newCommand(S, e);
   if (S.mode == 0 && (e.cmd[3] < -0.04 || e.cmd[4] > 0.1) && r.u() < (e.pupil ? 0.85 : 0.6)) {
     e.low = 1;
     // asked to be low: sometimes start low, balanced over the feet, so he finds out what that is worth
@@ -319,7 +321,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
   if (S.mode == 0) {
     double dx = e.cmd[0] - e.vf[0], dy = e.cmd[1] - e.vf[1], dw = e.cmd[2] - e.vf[2];
     R[0] = exp(-(dx * dx + dy * dy) / (0.12 + 0.06 * sp * sp));
-    R[1] = exp(-dw * dw / 0.2);
+    R[1] = 0.6 * exp(-dw * dw / 0.2) + 0.4 * fmax(0, 1 - fabs(dw) / 2);
     if (sp > 0.12) R[27] = clampd((e.vf[0] * e.cmd[0] + e.vf[1] * e.cmd[1]) / (sp * sp), -1, 1);   // any headway counts
     R[2] = 1;
     double hT = HNOM + e.cmd[3] - 0.05 * clampd(sp - 1.5, 0, 1.5) / 1.5, dh = f.h - hT;
@@ -395,7 +397,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
   if (fall || quit || late) {
     if (S.p[P_TERRAIN] >= 0 && r.u() < 0.3) { int nl = (int)S.lv.size(); int k = (int)(r.u() * nl); (void)k; }
     place(S, e); feel(L, e, f);
-  } else if (--e.cmdIn <= 0) { newCommand(S, e); e.low = e.pupil ? 100 : 0; }
+  } else if (--e.cmdIn <= 0) newCommand(S, e);
   observe(L, e, f, obs + i * NOBS, priv + i * (NOBS + NPRIV), p[P_NOISE] > 0 ? &r : nullptr);
 }
 
@@ -442,7 +444,7 @@ Sim* env_new(int n, int nthr, int mode, const char* const* xml, int nx, const do
     mj_deleteData(d);
   }
   S->e.resize(n);
-  for (int i = 0; i < n; i++) { Env& e = S->e[i]; e.lv = i % nx; e.low = 0; e.pupil = (i / nx) % 10 < 3; e.r.s = (seed + 1) * 0x9E3779B97F4A7C15ull ^ (uint64_t)(i + 1) * 0xBF58476D1CE4E5B9ull; for (int k = 0; k < 8; k++) e.r.next(); e.d = mj_makeData(S->lv[e.lv].m); }
+  for (int i = 0; i < n; i++) { Env& e = S->e[i]; e.lv = i % nx; e.low = 0; e.pupil = (i / nx) % 10 < 2; e.r.s = (seed + 1) * 0x9E3779B97F4A7C15ull ^ (uint64_t)(i + 1) * 0xBF58476D1CE4E5B9ull; for (int k = 0; k < 8; k++) e.r.next(); e.d = mj_makeData(S->lv[e.lv].m); }
   for (int i = 0; i < nthr; i++) S->th.emplace_back(worker, S);
   return S;
 }
