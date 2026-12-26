@@ -27,21 +27,23 @@ npm start                     # from the repo root, then open http://localhost:8
 
 **Senses** shows his centre of mass, where he would fall to, the push of the ground, what he expects
 to be hit by (a ring, grey until he has noticed) and how hard each part is working (blue is easy,
-red is all it has).
+red is all it has). *What he sees* is a small picture of exactly what his two eyes pick up. The line
+next to it says what he is up to, and what the day has cost him in dignity.
 
 ## Test lab
 
-Press **Test lab** on the menu. Nineteen scenes, each a situation and not a clip: the machine or the
-box is real, what he does about it is up to him. *Showreel* plays them all.
+Press **Test lab** on the menu. Each scene is a situation and not a clip: the machine or the box is
+real, what he does about it is up to him. *Showreel* plays them all.
 
 | Scene | What it shows |
 | --- | --- |
-| Standing, Balance, Stumble, Hit while off balance | staying up, recovery steps, a second hit at a bad moment |
-| Incoming box, Hit reactions, From behind, Too heavy, Car | seeing it, covering, ducking, slipping aside, holding what hurts, being overpowered |
-| Ice, Moving ground, Drunk | hardly any grip, a floor that rocks and slides, a bad sense of balance |
-| Falling, High fall, Down the stairs, Over the wall | hands out, chin in, tumbling |
-| Something to hold, Getting up | a rail or a wall for support; from back, belly, side and sitting |
-| No two alike | the same ball thrown at six different characters |
+| Just standing, Rush hour, A nice walk, Bad timing | staying up, recovery steps, a second hit at a bad moment |
+| Incoming box, Where does it hurt?, Behind you!, Forty kilos, Road safety | seeing it, covering, ducking, slipping aside, holding what hurts, being overpowered |
+| Look out, Eyes shut, Catch his eye, It is only foam | what he can and cannot see, and how jumpy it leaves him |
+| Ice, Moving ground, One too many | hardly any grip, a floor that rocks and slides, a bad sense of balance |
+| Falling over, The quick way down, Down the stairs, Low wall | hands out, chin in, tumbling |
+| Something to hold, Ten fingers, Monday morning | a rail or a wall for support; things to grab; from back, belly, side and sitting |
+| Six opinions | the same ball thrown at six different characters |
 
 ## How it works
 
@@ -55,13 +57,13 @@ upper arms, forearms, hands, thighs, shins and feet are separate rigid bodies wi
 Fifty times a second this happens, for every person in the world:
 
 ```
- senses ──► balance ──► foresee ──► reflex ──┐
-   │        (how far     (what will  (guard,  │ wishes: step back, crouch, bend, hurry
-   │         off he is)   hit me,     duck,   ▼
-   │                      when,       slip) brain (stand and walk | get up)    
-   │                      where)        │     │  an angle for every joint
- contacts ──► dazed, hurt ──────────────┤     ▼
- surroundings ──► a hand on the rail ───┴──► motors ──► torque ──► physics
+ senses ──► balance ──► eyes ──► foresee ──► reflex ──┐
+   │        (how far     (what he  (what will  (guard,  │ wishes: step back, crouch, bend, hurry
+   │         off he is)   can see)  hit me,     duck,   ▼
+   │                      ▲         when,       slip) brain (stand and walk | get up)
+   │                      │         where)        │     │  an angle for every joint
+ contacts ──► dazed, hurt └── look there ◄────────┤     ▼
+ surroundings ──► a hand on the rail ─────────────┴──► motors ──► torque ──► physics
 ```
 
 **Motors** (`src/motors.js`). Each of the 25 joint axes has a PD motor. 200 times a second:
@@ -81,8 +83,15 @@ spot where a foot would have to be to stop him. How far that is outside his feet
 0 to 1. The reflexes, the reach for support and the fall all use it, so someone who is already
 stumbling reacts differently from someone who is standing.
 
-**Foresight and reflexes** (`src/foresee.js`, `src/reflex.js`). He only sees what is in front of him
-and sometimes hears the rest. After his reaction time he knows, with an error, when something will
+**Eyes** (`src/eyes.js`). Two of them, in his head. Fifty times a second one of them sends out some 300
+lines of sight, close together where he looks and further apart towards the edges, and gets back what
+each one landed on and how far away that was. A wall, someone else, his own arm or a bucket on his head is really in
+the way. From those hits he works out where things are, how big they look and how fast they go, blurred
+the way two eyes blur distance. He blinks. His neck follows his eyes, unless a reflex needs it. He
+also only knows the height of ground he has looked at or stood on.
+
+**Foresight and reflexes** (`src/foresee.js`, `src/reflex.js`). What comes at him he has from his eyes, and
+he sometimes hears what he can't see. After his reaction time he knows, with an error, when something will
 reach him, how high, from which side and how hard. Then he picks something to do: watch it, shrug it
 off, guard, turn a shoulder, slip his head off its line, duck, hunch, step aside or dodge. The choice
 is random, weighted by the threat and by who he is. Arm angles are worked out on the spot
@@ -92,7 +101,7 @@ out before he runs for it.
 
 **What he makes of it** (`src/feelings.js`, `src/antics.js`). Knocks leave him jumpy for a while, which adds to
 his fear, speeds him up and keeps his hands half raised. He looks where it came from, at the thing, and
-back up. He hears loud thuds and sees other people fall. Then he makes something of it: hops
+back up. He hears loud thuds, and notices other people being hit or falling if he can see them or they land next to him. Then he makes something of it: hops
 on one leg, holds his backside, peeks out from behind his arms, does a double take, looks round for who did that,
 shakes a fist, or brushes himself off. Each of these only says where a hand should go or which leg
 hurts, with fresh dice every time. The muscles still have to do it, and a shove in the middle wins.
@@ -126,7 +135,7 @@ saucepan, party hat, rubber duck and three hats at once. Each is a loose body of
 on when a run starts and never put back. In a scene: `{ start: [0, 0, 0], wear: 'cone' }`, or
 `'random'`, or `'none'`; `new Sim(mj, files, { wear })` sets it for everyone without one. The bucket
 comes down over his eyes, and since his eyes are lines of sight, he really cannot see in it, so
-`'random'` never picks it. Googly eyes (off by default) run in the drawing only.
+`'random'` never picks it. Googly eyes (off by default) are in the drawing only; he sees with the real ones.
 
 **Who he is** (`src/traits.js`, sliders in the Inspector). All 0 to 1. `sim.dummies[0].setTraits('nervous')`
 or `setTraits({ reflexes: 1, fear: 0 })`.
@@ -160,14 +169,29 @@ Ready-made: `normal`, `alert`, `nervous`, `sleepy`, `tough`, `frail`, `drunk`.
 
 The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`, `forcerange`).
 
-**Seeing** (`SIGHT` in `src/foresee.js`)
+**Eyes** (`EYES` in `src/eyes.js`)
+
+| | Default | |
+| --- | --- | --- |
+| `fine`, `coarse` | 1.5, 0.25 | spacing of the lines of sight where he looks (degrees), and how fast it grows towards the edge |
+| `side`, `up`, `down`, `nose` | 95, 50, 68, 58 | how far he sees each way, and past his nose with the far eye (degrees) |
+| `turn`, `speed` | 0.7 and 0.5, 11 | how far his eyes turn in his head (rad), how fast (rad/s) |
+| `depth` | 0.0004 | how finely two eyes tell distance (rad) |
+| `keep` | 4 | how long he remembers a loose thing he no longer sees (s) |
+| `blink`, `shut` | 2.5 to 6, 0.12 | time between blinks, and how long one takes (s) |
+
+**What he expects** (`SIGHT` in `src/foresee.js`)
 
 | | Default | |
 | --- | --- | --- |
 | `ahead` | 1.7 | how many seconds ahead he looks |
-| `view`, `sharp` | 1.75, 0.9 | half his field of view, and its sharp part (rad) |
-| `hear` | 0.35 | chance that he hears something from behind |
+| `hear`, `near` | 0.35, 0.55 | chance that he hears something he can't see, and how late (s before it lands) |
 | `min` | 0.7 | slowest thing worth a look (m/s) |
+| `nerves` | 0.05 | part of his reaction time that is spent looking (s) |
+| `edge` | 0.65 | how much slower it sinks in from the corner of his eye |
+
+A person with `alert: false` in a scene has no reflexes and doesn't look. `blind: true` leaves the
+reflexes and shuts his eyes.
 
 **Reflexes** (`REFLEX` in `src/reflex.js`)
 
@@ -228,13 +252,13 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | File | What it does |
 | --- | --- |
 | `src/sim.js` | The world: fixed steps, people, thrown things. No drawing, so tests run it too |
-| `src/level.js`, `src/scenes.js` | The playground and the lab, as data; colliders and pictures both come from it |
+| `src/level.js`, `src/scenes.js`, `src/silly.js`, `src/lab.js` | The playground and the lab, as data; colliders and pictures both come from it. `lab.js` puts them in order |
 | `src/dummy.js` | One person: joins up everything below |
 | `src/senses.js`, `src/brain.js` | What he feels, and the networks |
 | `src/motors.js` | PD motors, layers, activation, limits |
 | `src/balance.js` | Capture point, wobble, orders for the walking brain |
 | `src/contacts.js` | What touched him, where and how hard |
-| `src/foresee.js`, `src/things.js` | What is coming, and where things are |
+| `src/eyes.js`, `src/foresee.js`, `src/things.js` | What he sees, what is coming, and where things really are |
 | `src/reflex.js`, `src/poses.js` | What he does about it, and the arm and neck maths |
 | `src/feelings.js`, `src/antics.js` | How rattled and curious it leaves him, and the fuss he makes afterwards |
 | `src/falls.js`, `src/recovery.js` | Going down, getting up |
@@ -242,6 +266,7 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | `src/traits.js` | Who he is |
 | `src/wardrobe.js` | Hats, and the googly eyes |
 | `src/view.js`, `src/main.js`, `src/input.js` | Drawing, loop and camera, controls |
+| `src/sightview.js`, `src/words.js` | The picture of what he sees; everything the page says about him |
 | `src/sound.js`, `src/voice.js` | Knocks, steps and squeaks out of the physics; his made-up voice |
 | `train/env.cpp`, `train/gym.py`, `train/ppo.py`, `train/school.py` | The gym, its lessons, and the learning |
 | `test/stages.mjs`, `test/lab.mjs`, `test/parity.mjs` | Measured checks per build stage and per situation; game senses equal training senses |
@@ -271,8 +296,8 @@ The gym also has `fall` lessons. The brain they made landed harder than the refl
 - He is made of boxes with flat hands: no fingers, no soft skin. A grip is a joint that can slip.
 - His arms cannot stop much. About 5 kg at 7 m/s is what a good guard handles; past that he has to
   get out of the way or go down.
-- He sees positions and speeds of things from the simulation, with a delay, errors and a field of
-  view. There is no camera image behind it.
+- His eyes are lines of sight and not a camera image: he sees shapes, sizes and speeds, and no colours or
+  light. His ears are simpler still: near enough, and he may hear it.
 - Which reaction he picks is a rule with chance in it. How his legs and body carry it out is learned.
 - Every person costs about as much as the first one. Six at once is fine on a laptop and heavy on an
   old phone.

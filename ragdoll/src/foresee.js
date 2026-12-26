@@ -26,7 +26,7 @@ export class Foresight {
       const w = extent(V, o, [f.c, f.s, 0]), t = this.reckon(f, head, me, o, [p[0], p[1], p[2]], v, w, extent(V, o, [0, 0, 1]), w, o.mass); if (!t || t.eta > SIGHT.near) continue;
       const k = this.notice(id, time); if (!k.hears) continue; k.guess ??= [0.15 * gauss(), 0.15 * gauss(), 0.2 * gauss()]; k.seen += dt * 0.8; t.z += k.guess[2]; t.seen = k.seen >= k.need; t.heard = true; t.know = k; t.id = id; out.push(t);
     }
-    for (const [id, k] of this.known) if (time - k.at > 1.5) this.known.delete(id);
+    for (const [id, k] of this.known) { if (k.at < time) k.seen = Math.max(0, k.seen - 2 * dt); if (time - k.at > 1.5) this.known.delete(id); }      // it was nothing after all: flickers must not add up to a fright
     return (this.threats = out.sort((a, b) => a.eta - b.eta));
   }
 
