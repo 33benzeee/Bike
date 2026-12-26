@@ -172,7 +172,11 @@ The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`
 | `gone` | | below these he counts as down: chest upright 0.35, pelvis upright 0.2, height 0.38 m |
 | `tip`, `drop` | 0.62, 0.75 | leaning this far and dropping: stop trying to stand |
 | `reach` | 0.75 | how far out his hands go (m) |
-| `soft` | 0.55 | activation while tumbling |
+| `soft`, `brace` | 0.55, 0.9 | activation while tumbling, and in his arms |
+| `right` | 1 | how strongly his head and shoulders pull away from the ground |
+| `side`, `back`, `front` | 0.5, 0.9, 0.4 | how far his waist bends for that when his side, back or front is down (rad) |
+| `sit`, `knee` | 0.7, 0.9 | hips and knees on the way down (rad) |
+| `early` | 0.8 | hips lower than this (m) and dropping counts as falling |
 
 **Holding on** (`GRAB` in `src/surroundings.js`): `reach` 0.85 m, `from` 0.45 (the wobble that sets it
 off), `slip` 0.09 m, `thin` 0.09 m (things thinner than this can be gripped, others only leaned on).

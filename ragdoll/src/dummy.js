@@ -92,7 +92,7 @@ export class Dummy {
     if (slack) motors.flex('all', 0.06);
     else {
       motors.flex('all', this.state === 'falling' ? FALL.soft : 1);
-      if (this.state === 'falling') { motors.flex('armL', 0.9); motors.flex('armR', 0.9); motors.flex('neck', 1.3); }
+      if (this.state === 'falling') { motors.flex('armL', FALL.brace); motors.flex('armR', FALL.brace); motors.flex('trunk', Math.max(FALL.soft, FALL.right)); motors.flex('neck', 1.3); }
       else if (reflex.tense > 1) { const t = reflex.tense; for (const p of ['trunk', 'armL', 'armR', 'neck']) motors.flex(p, t); motors.flex('legL', 1 + 0.3 * (t - 1)); motors.flex('legR', 1 + 0.3 * (t - 1)); }
       if (reflex.limp > 0) motors.loosen('all', reflex.dazed);
       for (const p in reflex.give) motors.loosen(p, 1 - reflex.give[p]);

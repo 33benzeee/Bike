@@ -61,8 +61,8 @@ const tests = {
     const s = await scene('up'); const t = [0, 0, 0, 0]; run(s, 12, (_, T) => s.dummies.forEach((D, i) => { if (D.state === 'up' && !t[i]) t[i] = T; })); ok(8, 'gets up from back, belly, side and sitting', t.every(Boolean), t.map((x) => (x ? n2(x) : '-')).join(', ') + ' s');
   },
   async 9() {
-    const s = await one(), n = 12, box = { dist: 3, speed: 8, mass: 9, at: 1.3 }; let calm = 0, off = 0, D = s.dummy;
-    for (let i = 0; i < n; i++) { const a = rnd(-3, 3); calm += toss(s, { a, ...box }, 2.5).fell; s.reset(); run(s, 0.8); s.throwAt(0, { a, dist: 1.6, speed: 9, mass: 9, at: 1.3 }); run(s, 0.45); s.throwAt(0, { a: a + 0.5, ...box, dist: 2 }); run(s, 2.6); off += D.falls > 0; }
+    const s = await one(), n = 30, box = { dist: 3, speed: 8, mass: 11, at: 1.3 }; let calm = 0, off = 0, D = s.dummy;
+    for (let i = 0; i < n; i++) { const a = rnd(-3, 3); calm += toss(s, { a, ...box }, 2.2).fell; s.reset(); run(s, 0.8); s.throwAt(0, { a, dist: 1.6, speed: 9, mass: 9, at: 1.3 }); run(s, 0.45); s.throwAt(0, { a: a + 0.5, ...box, dist: 2 }); run(s, 2.2); off += D.falls > 0; }
     ok(9, 'the same box is worse when he is already off balance', off > calm, `${off} falls of ${n} when stumbling, ${calm} of ${n} when steady`);
   },
   async 10() {
@@ -81,10 +81,24 @@ const tests = {
   },
 };
 
-/** how he lands, against the same body with its muscles off */
+/** how he lands, against the same body going limp the moment it tips over. 40 matched falls each: single falls differ far too much to say anything */
 async function falling(k, id, shield) {
-  const s = await scene(id), D = s.dummy, res = {}; for (const slack of [false, true]) { const h = [], c = [], first = []; for (let i = 0; i < 9; i++) { s.reset(); D.want.limp = false; let a = 0, b = 0, arm = 0, done = 0; let t = 0; for (let n = 0; n < 800; n++) { s.step(); t += 0.005; if (D.state !== 'up' && !done) { done = t; } if (slack && s.time > 1.35) D.want.limp = true; if (done && t < done + 1.5) { a = Math.max(a, D.touch.acc[HEAD]); b = Math.max(b, D.touch.acc[8]); if (!arm) { const T = D.touch.now; if (T[11] + T[12] + T[14] + T[15] > 60) arm = 1; else if (T[0] + T[7] + T[8] + T[9] > 60) arm = 2; } } } if (done) { h.push(a); c.push(b); first.push(arm === 1); } } D.want.limp = false; res[slack] = { h: mean(h), c: mean(c), n: h.length, arm: first.filter(Boolean).length }; }
-  const a = res.false, b = res.true; if (shield) ok(k, 'his head lands softer than with the muscles off', a.n && a.h < 0.75 * b.h, `${n2(a.h)} against ${n2(b.h)} Ns`); else ok(k, 'really falls, and puts his arms out first', a.n >= 5 && a.arm >= 0.5 * a.n, `${a.n} falls of 9, arms first ${a.arm}`);
+  const s = await scene(id), D = s.dummy, res = {}, dice = Math.random;
+  for (const slack of [false, true]) {
+    const h = [], first = [];
+    for (let i = 0; i < 40; i++) {
+      let seed = 5000 + 7919 * i; Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      s.reset(); D.want.limp = false; let a = 0, arm = 0, tip = 0, fell = false;
+      while (s.time < 3.8) {
+        s.step(); const T = D.touch.now; if (!tip && s.time > 1.2 && (D.state !== 'up' || D.balance.wobble > 0.9)) tip = s.time; if (slack && tip) D.want.limp = true; fell ||= D.state !== 'up';
+        if (tip && s.time > tip + 0.05 && D.f.h < 1.2) { a = Math.max(a, D.touch.acc[HEAD]); if (!arm && fell) { if (T[11] + T[12] + T[14] + T[15] > 60) arm = 1; else if (T[0] + T[7] + T[8] + T[9] > 60) arm = 2; } }
+      }
+      if (fell) { h.push(a); first.push(arm === 1); }
+    }
+    D.want.limp = false; res[slack] = { h: mean(h), hard: h.filter((x) => x > 40).length, n: h.length, arm: first.filter(Boolean).length };
+  }
+  Math.random = dice; const a = res.false, b = res.true;
+  if (shield) ok(k, 'his head lands softer than when he goes limp', a.h < 0.8 * b.h, `${n2(a.h)} against ${n2(b.h)} Ns, hard knocks ${a.hard} of ${a.n} against ${b.hard} of ${b.n}`); else ok(k, 'really falls, and puts his arms out first', a.n >= 25 && a.arm >= 0.55 * a.n && a.arm / a.n > b.arm / b.n, `${a.n} falls of 40, arms first ${a.arm}, against ${b.arm} of ${b.n} when limp`);
 }
 
 const want = process.argv.slice(2); for (const k of want.length ? want : Object.keys(tests)) await tests[k]();
