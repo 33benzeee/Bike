@@ -119,7 +119,7 @@ function frame(now) {
   snd.hear(sim, view.cam, mode === 'play' ? tune.time * (tune.slow ? 0.2 : 1) : 0);
   for (const q of sim.dummies) if (q !== D) q.events.length = 0;
   if (mode === 'play') tally.rest(real);
-  for (const e of D.events.splice(0)) if (mode === 'play') { tally.note(e, sim.time); if (e.type === 'fall' && !scene) toast(pick(TOASTS.fall)); else if (e.type === 'hat' || e.type === 'slip') toast(pick(TOASTS[e.type])); }
+  for (const e of D.events.splice(0)) if (mode === 'play') { tally.note(e, sim.time); if (e.type === 'fall' && !scene) toast(pick(TOASTS.fall)); else if (e.type === 'hat' || e.type === 'slip' || e.type === 'dropped') toast(pick(TOASTS[e.type])); }
   if (mode === 'play' && !scene) checkGoals(real);
   if (mode === 'play' && scene) { const T = scene.again || (tune.reel ? scene.reel || 9 : 0); if (T && sim.time > T && (sim.time > T + 5 || sim.dummies.every((q) => q.state === 'up' && q.balance.wobble < 0.2))) { if (tune.reel) step(1); else again(); } }
 

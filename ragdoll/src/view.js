@@ -66,7 +66,7 @@ export class View {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
     const s = this.scene = new THREE.Scene(); s.fog = new THREE.Fog(0xd9c3da, 26, 95);
-    this.cam = new THREE.PerspectiveCamera(50, 1, 0.05, 400);
+    this.cam = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
     this.hemi = new THREE.HemisphereLight(0xe6e4ff, 0xe0b6cc, 2.35); s.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight(0xffe3c6, 2.9); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
     const k = sun.shadow.camera; k.left = k.bottom = -9; k.right = k.top = 9; k.near = 1; k.far = 60; s.add(sun, sun.target);
@@ -118,7 +118,7 @@ export class View {
 
   level() {
     const L = this.sim.level; this.bodies = []; this.solid = []; this.plate = null;
-    const floor = this.add(new THREE.Mesh(new THREE.PlaneGeometry(400, 400), L.slick ? this.mat.iceFloor : this.studio ? this.mat.white : this.mat.floor), false); this.floor = floor;
+    const floor = this.add(new THREE.Mesh(new THREE.PlaneGeometry(400, 400, 50, 50), L.slick ? this.mat.iceFloor : this.studio ? this.mat.white : this.mat.floor), false); this.floor = floor;
     for (const b of L.fixed) {
       const [w, x, y, z] = quat(b), g = new THREE.Group(); g.position.set(...b.p); g.quaternion.set(x, y, z, w); this.w.add(g);
       const put = (mat, s, p = [0, 0, 0], c = 0.02) => { const m = new THREE.Mesh(chamferBox(...s, c), this.mat[mat]); m.position.set(...p); m.castShadow = m.receiveShadow = true; g.add(m); this.solid.push(m); };
@@ -137,7 +137,8 @@ export class View {
       this.bodies.push({ mesh: m, id: o.id, o });
     }
     for (const o of L.hats || []) { const m = drawHat(THREE, o, this.mat); this.w.add(m); this.bodies.push({ mesh: m, id: o.id }); }
-    for (const q of L.paint || []) { const m = new THREE.Mesh(new THREE.PlaneGeometry(q.w, q.h), this.mat[q.mat]); m.position.set(...q.p); m.receiveShadow = true; this.w.add(m); }
+    // paint lies millimetres above the floor. Small triangles keep both exact, and each coat is pulled a little further towards the camera, or the road sinks into the floor now and then
+    for (const q of L.paint || []) { const mat = this.mat[q.mat], m = new THREE.Mesh(new THREE.PlaneGeometry(q.w, q.h, Math.ceil(q.w / 4), 1), mat); mat.polygonOffset = true; mat.polygonOffsetFactor = -q.p[2] / 0.006; mat.polygonOffsetUnits = -8 * q.p[2] / 0.006; m.position.set(...q.p); m.receiveShadow = true; this.w.add(m); }
     for (const k of L.machines) { const g = new THREE.Group(); this.w.add(g); for (const p of k.parts) { const m = new THREE.Mesh(p.wheel ? new THREE.CylinderGeometry(p.wheel, p.wheel, p.w, 24) : p.ball ? new THREE.SphereGeometry(p.ball, 28, 18) : chamferBox(...p.s, 0.02), this.mat[p.mat]); m.position.set(...p.p); m.rotation.set(p.roll || 0, p.pitch || 0, p.yaw || 0, 'ZYX'); m.castShadow = m.receiveShadow = true; g.add(m); } this.bodies.push({ mesh: g, id: k.id }); if (k.body === 'plate') this.plate = g.children[0]; }
   }
 

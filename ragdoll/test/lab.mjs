@@ -128,12 +128,12 @@ const tests = {
   },
 };
 
-/** how he lands, against the same body going limp the moment it tips over. 40 matched falls each: single falls differ far too much to say anything */
+/** how he lands, against the same body going limp the moment it tips over. Matched falls, and a lot of them for his head: single falls differ far too much, and even forty can be unlucky */
 async function falling(k, id, shield) {
-  const s = await scene(id), D = s.dummy, res = {}, dice = Math.random;
+  const s = await scene(id), D = s.dummy, res = {}, dice = Math.random, times = shield ? 200 : 40;
   for (const slack of [false, true]) {
     const h = [], first = [];
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < times; i++) {
       let seed = 5000 + 7919 * i; Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       s.reset(); D.want.limp = false; let a = 0, arm = 0, tip = 0, fell = false;
       while (s.time < 3.8) {

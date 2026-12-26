@@ -104,7 +104,7 @@ export const SCENES = [
     make: () => { const L = room(); L.drive = (sim) => { ready(L, sim, { near: 1 }); every(L, sim, 3.3, () => { const p = pick([['shoulder', 1.38, 0.17], ['shoulder', 1.38, -0.17], ['thigh', 0.72, 0.09], ['thigh', 0.72, -0.09], ['belly', 1.08, 0], ['chest', 1.28, 0]]); sim.throwAt(0, { a: rnd(-0.6, 0.6), dist: 3.5, speed: 15, mass: 2.4, ball: 0.07, at: p[1], side: p[2] }); }); }; return L; } },
   { id: 'back', title: 'Behind you!', say: 'He cannot see it. Sometimes he hears it. Sometimes.', cam: { yaw: 0.9, dist: 3.8 },
     make: () => { const L = room(); L.drive = (sim) => every(L, sim, 3.8, () => sim.throwAt(0, { a: Math.PI + rnd(-0.4, 0.4), dist: 5, speed: 7.5, mass: 6, at: rnd(1.2, 1.5), facing: true })); return L; } },
-  { id: 'car', title: 'Road safety', say: '1200 kilos at 25 km/h. He did not look both ways.', cam: { yaw: 3.7, dist: 6.6 }, again: 12,
+  { id: 'car', title: 'Road safety', say: '1200 kilos at 25 km/h. He did not look both ways.', cam: { yaw: 0.45, dist: 6.6 }, again: 12,
     make: () => {
       const L = addCar(room({ people: [{ start: [0, -2.8, Math.PI / 2], traits: { reflexes: 0.2, fear: 0.8 } }] })); L.paint.push({ mat: 'road', w: 60, h: 4.4, p: [0, 0, 0.006] }); for (let i = -3; i <= 3; i++) L.paint.push({ mat: 'stripe', w: 2.4, h: 0.32, p: [0, i * 0.62, 0.012] });
       L.begin = (sim, V) => { L.v = rnd(6.4, 7.6); L.hit = 0; V.qpos[sim.joint('car')] = -2.2 - 3.05 * L.v; V.qvel[sim.dof('car')] = L.v; }; L.drive = (sim, V) => { const D = sim.dummy, x = V.qpos[sim.joint('car')]; if (!sim.steer) { D.want.dir = Math.PI / 2; D.want.speed = sim.time > 0.3 && D.f.y < 2.4 ? 1.35 : 0; } if (!L.hit && x > D.f.x - 2.3) L.hit = sim.time; V.ctrl[sim.motor('car')] = L.hit ? 0 : L.v; }; return L;
