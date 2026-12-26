@@ -51,6 +51,9 @@ export const NOISES = {
   puff: () => [['a', 0.03, 0, 0, 0.45], ['a', 0.07, 0, 0.04, 0.6], ['U', 0.07, 0, 0, 0.1]],
 };
 
+/** some noises carry further than others. This much makes them about equally loud to the ear */
+const LEVEL = { oof: 1.18, ow: 0.83, ngh: 1.10, bah: 1.21, eep: 1.81, whoa: 0.73, wobble: 0.85, waah: 0.54, yow: 0.70, wheee: 0.52, uhoh: 1.16, worry: 0.89, dazed: 1.11, strain: 0.73, hup: 3.79, proud: 1.01, giggle: 1.66, hmm: 1.90, groan: 1.24, bored: 1.54, gasp: 3.28, sigh: 1.67, phew: 1.47, puff: 3.28 };
+
 /** loose copies of a noise, so that no two come out alike: longer, higher, the mouth not quite where it was */
 function roll(rows, who) {
   const key = rnd(-1.6, 1.6) + who.sloppy * rnd(-3, 2), long = rnd(0.85, 1.2) * who.slow * (1 - who.short * 0.5), mouth = [rnd(0.92, 1.1), rnd(0.93, 1.08)];
@@ -64,7 +67,7 @@ function roll(rows, who) {
 export function utter(c, out, { name, k = 0.5, who, loud = 0.3, t = c.currentTime + 0.004, slow = 1, noise, buzz }) {
   const rows = roll(NOISES[name](clamp(k, 0, 1)), who), stretch = slow ** -0.6, low = slow ** 0.4, base = who.pitch * low, T = who.tract * low ** 0.5; let end = t; for (const r of rows) end += r.d * stretch; end += 0.05;
   const cords = c.createOscillator(), air = c.createBufferSource(), voiced = c.createGain(), breath = c.createGain(), hiss = c.createGain(), hp = c.createBiquadFilter(), cut = c.createGain(), nodes = [];
-  cords.setPeriodicWave(buzz); air.buffer = noise; air.loop = true; hp.type = 'highpass'; hp.frequency.value = 2600; cut.gain.value = loud; cords.connect(voiced); air.connect(breath); air.connect(hp).connect(hiss).connect(cut); cut.connect(out);
+  cords.setPeriodicWave(buzz); air.buffer = noise; air.loop = true; hp.type = 'highpass'; hp.frequency.value = 2600; cut.gain.value = loud * (LEVEL[name] || 1) * (172 / who.pitch) ** 0.6; cords.connect(voiced); air.connect(breath); air.connect(hp).connect(hiss).connect(cut); cut.connect(out);
   const F = [0, 1, 2].map((i) => { const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.Q.value = [6.5, 9, 14][i]; voiced.connect(f); breath.connect(f); f.connect(g).connect(cut); nodes.push(f, g); return [f, g]; });
   for (const g of [voiced, breath, hiss]) g.gain.setValueAtTime(0, t);
   // shaking with fear, a natural waver, and for the sloppy a slow slide up and down

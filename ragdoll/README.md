@@ -252,8 +252,11 @@ off), `slip` 0.09 m, `thin` 0.09 m (things thinner than this can be gripped, oth
 
 **Sound** (`SOUND` in `src/sound.js`): made in code, from what the physics just did. `loud` 0.8, `most` 10
 sounds at once, `voices` 2 people heard at once, `voice`, `body`, `things`, `feet` for how loud each kind
-is, `tire` 0.3 (the same sound over and over gets quieter), `whistle` 25 s between slide whistles. His
-noises are the `NOISES` in `src/voice.js`, his kind of voice comes from his traits. M mutes.
+is, `tire` 0.3 (the same sound over and over gets quieter), `whistle` 4 s between slide whistles. His
+voice is about as loud as the knocks: everything else drops to `duck` 0.62 while he speaks, and what he
+has to say about a knock comes `wince` 0.11 to 0.19 s after it. Of the noises that fit, he picks the one
+he has not made for the longest time. They are the `NOISES` in `src/voice.js` (`LEVEL` makes them equally
+loud), his kind of voice comes from his traits. M mutes.
 
 **A scene of your own** (`src/scenes.js`) is an object with `id`, `title`, `say`, `cam` and a `make`
 that returns a room. `room({ people: [{ start: [x, y, yaw], traits: 'nervous', lie: 'back' }], slick: 0.05 })`
