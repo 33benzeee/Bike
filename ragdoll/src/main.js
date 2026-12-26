@@ -37,7 +37,7 @@ const goals = [
   { id: 'boxes', text: 'Take five boxes without falling', test: () => hits >= 5 },
 ];
 let run2 = 0, carried = 0, lastPos = null, hits = 0; const saved = new Set(); try { for (const k of JSON.parse(localStorage.getItem('justphysics.done') || '[]')) saved.add(k); } catch { /* private window */ }
-function drawGoals() { const o = $('todo'); o.replaceChildren(...goals.map((g) => { const li = document.createElement('li'); li.textContent = g.text; if (saved.has(g.id)) li.className = 'done'; return li; })); }
+function drawGoals() { let open = 0; $('todo').replaceChildren(...goals.map((g) => { const li = document.createElement('li'), done = saved.has(g.id); li.textContent = g.text; li.className = done ? 'done later' : ++open > 3 ? 'later' : ''; return li; })); }
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2200); }
 function checkGoals(dt) {
   const D = sim.dummy, f = D.f, o = D.held();
@@ -57,9 +57,9 @@ function ui() {
   addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(true); });
 }
 function begin() { snd.start(); mode = 'play'; $('menu').hidden = true; $('hud').hidden = false; $('touch').hidden = !inp.touch; cam.goYaw = cam.goYaw ?? sim.dummy.f.yaw; cam.goT = 1; play.textContent = 'Carry on'; inp.once.clear(); inp.taps.length = 0; }
-function pause() { if (mode !== 'play') return; mode = 'menu'; $('menu').hidden = false; $('hud').hidden = true; $('touch').hidden = true; $('inspector').hidden = true; $('b-insp').setAttribute('aria-pressed', 'false'); }
+function pause() { if (mode !== 'play') return; mode = 'menu'; $('menu').hidden = false; $('hud').hidden = true; $('touch').hidden = true; $('inspector').hidden = true; $('b-insp').setAttribute('aria-pressed', 'false'); document.body.classList.remove('inspecting'); }
 function senses() { const on = !view.x.visible; view.showSenses(on); $('b-senses').setAttribute('aria-pressed', on); }
-function insp() { const p = $('inspector'); p.hidden = !p.hidden; $('b-insp').setAttribute('aria-pressed', !p.hidden); }
+function insp() { const p = $('inspector'); p.hidden = !p.hidden; $('b-insp').setAttribute('aria-pressed', !p.hidden); document.body.classList.toggle('inspecting', !p.hidden && innerWidth < 900); }
 
 // ---------------------------------------------------------------- throwing
 function throwAt(target, from) {

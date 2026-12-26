@@ -7,7 +7,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 
 #menu{position:fixed;inset:0;display:flex;align-items:flex-end;padding:max(20px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));pointer-events:none}
-.card{pointer-events:auto;max-width:430px;max-height:100%;overflow:auto}
+.card{pointer-events:auto;max-width:430px;max-height:100%;overflow:auto;padding-bottom:6px}
 h1{margin:0;font:800 clamp(52px,9vw,92px)/.9 "Arial Rounded MT Bold","Nunito",ui-rounded,system-ui,sans-serif;letter-spacing:-.035em;color:var(--paper);text-shadow:0 3px 0 rgba(45,33,64,.28)}
 h1 em{font-style:normal;display:block;color:var(--sun);-webkit-text-stroke:2px var(--ink);paint-order:stroke fill}
 #pitch{margin:14px 0 18px;font-size:18px;color:var(--ink);background:rgba(255,248,242,.86);padding:10px 14px;border-radius:10px}
@@ -47,6 +47,7 @@ h1 em{font-style:normal;display:block;color:var(--sun);-webkit-text-stroke:2px v
 #pads button{pointer-events:auto;touch-action:none;height:56px;border-radius:14px;background:rgba(45,33,64,.62);color:#fff;font-weight:700;font-size:14px;direction:ltr}
 #pads button[data-act=grab]{grid-column:1/-1;height:64px;background:rgba(226,103,111,.9);font-size:17px}
 #pads button.on{background:var(--sun);color:var(--ink)}
-@media (max-width:640px){#todo{font-size:13px;max-width:190px}#corner button{padding:0 10px;font-size:13px}h1{font-size:64px}}
+@media (max-width:640px){#state b{font-size:21px;line-height:44px}#state span{display:none}#todo{font-size:14px;max-width:210px;top:calc(max(14px,env(safe-area-inset-top)) + 52px)}#todo li.later{display:none}#corner button{padding:0 10px;font-size:13px}h1{font-size:64px}}
+.inspecting #pads,.inspecting #stick{visibility:hidden}
 @media (max-height:480px){#todo{display:none}#keys{display:none}}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
