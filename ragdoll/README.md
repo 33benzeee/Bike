@@ -101,7 +101,8 @@ heavy within reach and puts a hand on it. Round a rail his fingers hook, then cl
 **Hands** (`src/fingers.js`). Four fingers and a thumb, two bones each, all solid, one muscle per
 finger pulling a tendon over both its joints. The game only says how far to close and how hard to
 pull; the fingers stop where something stops them. What he holds, a crate between his palms or a rail
-in his fist, stays there by squeeze and friction alone, and can be knocked or pulled out. The rest
+in his fist, stays there by squeeze and friction alone, and can be knocked or pulled out. When it
+slips he squeezes harder, and he keeps his elbows out so that his forearms do not push it down. The rest
 follows from what his arms are up to: spread when he guards, a slow fist when it hurt, jazz hands
 when he loses his balance, and now and then a wave or a thumbs up when nothing happens.
 
