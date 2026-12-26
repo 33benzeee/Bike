@@ -78,6 +78,10 @@ export const MOODS = {
   'Holds his backside': ['Right in the dignity', 'Ow, his backside', 'That was personal'],
   'Brushes himself off': ['Nothing happened here', 'Good as new', 'Dust. Only dust'],
   'Shakes a fist': ['A strongly worded fist', 'Why, you', 'Shaking a fist at physics'],
+  'Seeing stars': ['Seeing stars', 'Counting birds', 'Which way is up?'],
+  'Double take': ['Wait, WHAT', 'Hang on', 'Was that a box?'],
+  'Hypnotised by a ball': ['Ball', 'So round', 'He likes the ball'],
+  'Watching someone fall over': ['Glad that was not him', 'Eight out of ten', 'Taking notes'],
   'Phew': ['Phew', 'He had it under control', 'Never in doubt'],
   'Holds his head in horror': ['Oh no', 'Cannot watch. Is watching', 'Somebody call somebody'],
 };

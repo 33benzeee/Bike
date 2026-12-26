@@ -117,11 +117,11 @@ export class View {
   add(mesh, cast = true) { mesh.castShadow = cast; mesh.receiveShadow = true; this.w.add(mesh); return mesh; }
 
   level() {
-    const L = this.sim.level; this.bodies = []; this.solid = []; this.plate = null;
+    const L = this.sim.level; this.bodies = []; this.solid = []; this.walls = []; this.plate = null;
     const floor = this.add(new THREE.Mesh(new THREE.PlaneGeometry(400, 400, 50, 50), L.slick ? this.mat.iceFloor : this.studio ? this.mat.white : this.mat.floor), false); this.floor = floor;
     for (const b of L.fixed) {
       const [w, x, y, z] = quat(b), g = new THREE.Group(); g.position.set(...b.p); g.quaternion.set(x, y, z, w); this.w.add(g);
-      const put = (mat, s, p = [0, 0, 0], c = 0.02) => { const m = new THREE.Mesh(chamferBox(...s, c), this.mat[mat]); m.position.set(...p); m.castShadow = m.receiveShadow = true; g.add(m); this.solid.push(m); };
+      const put = (mat, s, p = [0, 0, 0], c = 0.02) => { const m = new THREE.Mesh(chamferBox(...s, c), this.mat[mat]); m.position.set(...p); m.castShadow = m.receiveShadow = true; g.add(m); this.solid.push(m); if (!this.studio || s[2] > 0.3) this.walls.push(m); };      // in the lab a kerb or a beam does not push the camera into his neck
       if (b.cap) {                                             // tiled wall, coral lip, mint floor
         const [a, c, h] = b.s; put('tile', [a, c, h - 0.05], [0, 0, -0.05]); put('coral', [a + 0.03, c + 0.03, 0.045], [0, 0, h - 0.055]); put('mint', [a - 0.12, c - 0.12, 0.01], [0, 0, h - 0.0099], 0.002);
       } else if (b.ring) { const [a, l, t] = b.s, e = (++this.seg || (this.seg = 1)) % 2 ? 0 : 0.002; put('tile', [a - e, l, t * 0.62], [0, 0, -t * 0.38], 0.01); put('ringIn', [a * 0.86 - e, l * 0.9, t * 0.4], [0, 0, t * 0.6], 0.004); }
@@ -218,7 +218,7 @@ export class View {
 
   /** camera distance that is not inside a wall */
   clear(at, dir, want) {
-    const o = new THREE.Vector3(at[0], at[2], -at[1]), v = new THREE.Vector3(dir[0], dir[2], -dir[1]); this.ray.set(o, v); this.ray.far = want + 0.3; const h = this.ray.intersectObjects(this.solid, false)[0]; return h ? Math.max(0.9, h.distance - 0.3) : want;
+    const o = new THREE.Vector3(at[0], at[2], -at[1]), v = new THREE.Vector3(dir[0], dir[2], -dir[1]); this.ray.set(o, v); this.ray.far = want + 0.3; const h = this.ray.intersectObjects(this.walls, false)[0]; return h ? Math.max(0.9, h.distance - 0.3) : want;
   }
 
   /** screen point (-1..1) -> ray in physics coordinates, and what it hits */

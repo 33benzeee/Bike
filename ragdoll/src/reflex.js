@@ -179,7 +179,7 @@ export class Reflex {
     if (this.jolt) { if (c.held && c.up && !this.drops && Math.random() < clamp(REFLEX.drop * (F.drama - 0.55) * this.jolt, 0, 0.85)) { this.drops = { o: c.held, wait: rnd(0, 0.1) }; F.look({ o: c.held }, 'what he dropped', rnd(1.7, 2.4) * REFLEX.curious, { wait: rnd(0.45, 0.7), rank: 3.5 }); this.antics.play(draw({ ohno: 1, ask: 0.5, double: 0.3 }), { o: c.held, wait: rnd(1.3, 1.8), rank: 2 }); } this.jolt = 0; }
     // neck, and where his eyes want to go
     this.gaze = see; if (see && (c.up || c.down)) look = this.limbs.look(V, f, see.at);
-    this.motors.layers.head.speed = this.antics.whip ? 24 : 9; if (look && (c.up || this.hiding > 0)) { this.motors.ask('head', NECK[0], look[0]); this.motors.ask('head', NECK[1], look[1]); }
+    const neck = this.motors.layers.head; neck.speed = this.antics.whip ? 24 : 9; neck.fall = c.steady ? 6 : 25; if (look && (c.up ? c.steady && !(c.dizzy > 0.3 && !main) : this.hiding > 0)) { this.motors.ask('head', NECK[0], look[0]); this.motors.ask('head', NECK[1], look[1]); }
     for (const k in this.give) if ((this.give[k] -= dt * 1.6) <= 0) delete this.give[k];
     return u;
   }

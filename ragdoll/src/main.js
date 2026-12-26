@@ -35,7 +35,7 @@ boot().catch((e) => { console.error(e); play.textContent = 'Could not start'; $(
 function open(id) {
   const next = id ? LAB.find((s) => s.id === id) : null, old = sim; sim = new Sim(mj, files, next ? { level: next.make(), wear: tune.hat } : { wear: tune.hat === 'random' ? 'none' : tune.hat }); scene = next; view.load(sim); old.free(); acc = 0; settle();
   document.body.classList.toggle('lab', !!scene); $('scene').hidden = $('reel').hidden = !scene; $('scenes').hidden = true; $('l-swp').hidden = !!scene;
-  if (scene) { $('s-no').textContent = scene.no; $('s-title').textContent = scene.title; $('s-say').textContent = scene.say; cam.yaw = scene.cam.yaw + Math.PI; cam.pitch = scene.cam.pitch ?? 0.14; cam.dist = scene.cam.dist; cam.goT = 0; const f = focus(); cam.at = [f[0], f[1], f[2]]; view.pose(1); for (const b of $('l-items').querySelectorAll('[data-id]')) b.firstChild.setAttribute('aria-current', b.dataset.id === id); }
+  if (scene) { $('s-no').textContent = scene.no; $('s-title').textContent = scene.title; $('s-say').textContent = scene.say; cam.yaw = ((innerWidth < innerHeight && scene.cam.phone?.yaw) || scene.cam.yaw) + Math.PI; cam.pitch = scene.cam.pitch ?? 0.14; cam.dist = scene.cam.dist; cam.goT = 0; const f = focus(); cam.at = [f[0], f[1], f[2]]; view.pose(1); for (const b of $('l-items').querySelectorAll('[data-id]')) b.firstChild.setAttribute('aria-current', b.dataset.id === id); }
   else { cam.goYaw = undefined; cam.yaw = Math.PI * 0.86; cam.dist = 4.1; cam.at = [0, 0, 1]; }
 }
 const step = (d) => open(LAB[(LAB.indexOf(scene) + d + LAB.length) % LAB.length].id);
@@ -127,7 +127,7 @@ function frame(now) {
   const portrait = innerWidth < innerHeight, k = 1 - Math.exp(-real * 9), up = mode === 'menu' ? 0.02 : 0.2; for (let i = 0; i < 3; i++) cam.at[i] += (p[i] + (i === 2 ? up : 0) - cam.at[i]) * k;
   const cp = Math.cos(cam.pitch), dir = [-Math.cos(cam.yaw) * cp, -Math.sin(cam.yaw) * cp, Math.sin(cam.pitch)]; let at = cam.at;
   if (mode === 'menu') { cam.yaw += Math.sin(now / 5000) * 0.0004; if (!portrait) at = [cam.at[0] + Math.sin(cam.yaw) * -0.75, cam.at[1] + Math.cos(cam.yaw) * 0.75, cam.at[2] + 0.05]; else at = [cam.at[0], cam.at[1], cam.at[2] - 0.45]; }
-  const dist = view.clear(at, dir, cam.dist * (portrait ? (sim.dummies.length > 1 ? 1.9 : 1.25) : 1)), eye = at.map((v, i) => v + dir[i] * dist); eye[2] = Math.max(eye[2], sim.ground.at(eye[0], eye[1]) + 0.18); view.look(eye, at);
+  const dist = view.clear(at, dir, cam.dist * (portrait ? (scene?.cam.phone?.wide ?? (sim.dummies.length > 1 ? 1.9 : 1.25)) : 1)), eye = at.map((v, i) => v + dir[i] * dist); eye[2] = Math.max(eye[2], sim.ground.at(eye[0], eye[1]) + 0.18); view.look(eye, at);
   if (mode === 'play') { hud(real); eyes.update(D.sight, view.x.visible, real); } view.draw();
 }
 let hudT = 0;
