@@ -186,7 +186,7 @@ static void newCommand(const Sim& S, Env& e) {
 
 static void ladderStart(Sim& S, Env& e, double gz, double yaw) {
   const Level& L = S.lv[e.lv]; mjData* d = e.d; Rng& r = e.r; int k = 0;
-  { std::lock_guard<std::mutex> g(S.lm); double best = 9; for (int i = 0; i < 4; i++) { int c = (int)(r.u() * 2 * RUNGS) % (2 * RUNGS); double w = fabs(S.ladder[c].ok - 0.5) + 0.1 * r.u(); if (w < best) { best = w; k = c; } } }
+  { std::lock_guard<std::mutex> g(S.lm); double best = 9; for (int i = 0; i < 14; i++) { int c = (int)(r.u() * 2 * RUNGS) % (2 * RUNGS); double w = fabs(S.ladder[c].ok - 0.4) + 0.25 * r.u(); if (w < best) { best = w; k = c; } } }
   e.rung = k; bool front = k >= RUNGS; double u = 2.0 * (k % RUNGS + r.u()) / RUNGS, side = r.u() < 0.5 ? 1 : -1, split = front ? r.u(0, 0.8) : r.u(0, 0.25);
   //                 lean  hip   knee  ankle waist sh.p  elbow
   static const double G[2][3][7] = {{{0.3, -1.8, 2.2, -0.7, 0.1, -0.6, -0.4}, {-0.2, -2.1, 2.1, 0.2, 0.3, -0.5, -0.4}, {-1.5, -0.3, 0.5, 0.2, 0, 0, -0.3}},
