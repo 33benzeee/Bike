@@ -420,7 +420,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
       R[5] = 1; R[6] = exp(-z / 1.2); R[7] = exp(-2 * (f.comv[0] * f.comv[0] + f.comv[1] * f.comv[1]) - 0.02 * qv2);
       double gap = f.foot[0][1] - f.foot[1][1], sx = f.foot[0][0] - f.foot[1][0]; R[8] = exp(-(gap - 0.2) * (gap - 0.2) / 0.02 - sx * sx / 0.03);
       e.upTime += CDT;
-    } else e.upTime = 0;
+    } else e.upTime = fmax(0, e.upTime - 3 * CDT);                  // a wobble is not a fall
     if (S.p[P_LADDER] > 0) {                                       // up within five seconds: on to something harder
       if (e.upTime > 0.4) { score(S, e, true); if (e.upTime > 1.2 && r.u() < 0.05) late = true; }
       else if (e.t > 250 && e.upTime == 0) { if (!e.scored) { score(S, e, false); late = e.rung >= 0; } }
