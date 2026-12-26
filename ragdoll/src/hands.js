@@ -5,7 +5,7 @@
 import { place, extent, gap } from './things.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const CARRY = 14;                                       // the most he will try to lift (kg)
-export const HOLD = { squeeze: 10, least: 40, most: 150, touch: 6, near: 0.05, slip: 0.13, firm: 0.25, speed: 0.4, lead: 0.12, steady: 0.7, out: 0.04, up: -0.18 };   // how hard each palm presses: N per kg, at least, at most; what counts as touching (N, and m from palm to thing); how far it may slide in his hands before he has lost it (m); how long he squeezes before he lifts (s); how fast he moves it (m/s), and how far ahead of his hands he aims (m)
+export const HOLD = { squeeze: 10, least: 40, most: 150, touch: 6, near: 0.05, slip: 0.13, firm: 0.25, speed: 0.4, lead: 0.12, steady: 0.7, out: 0.11, up: -0.05 };   // how hard each palm presses: N per kg, at least, at most; what counts as touching (N, and m from palm to thing); how far it may slide in his hands before he has lost it (m); how long he squeezes before he lifts (s); how fast he moves it (m/s), and how far ahead of his hands he aims (m)
 
 export class Hands {
   constructor(A, V, f, loose, limbs, motors, fingers, touch, events) {
@@ -49,8 +49,9 @@ export class Hands {
 
     let mid, half, X = L, squeeze = false, low = 0; this.stepUp = null;
     if (held) {                                                  // hold it against the front of the body
-      const dep = extent(V, o, F), up = this.tossing ? 0.55 : HOLD.up, crouched = clamp((0.88 - f.h) / 0.25, 0, 1), out = this.tossing ? 0.95 : HOLD.out + dep + crouched * Math.max(0, 0.45 - dep * 0.8), { p } = place(V, o);          // knees in the way: up first, then in
-      const k = this.k = this.tossing ? 1 : clamp(((this.since += dt) - HOLD.firm) / 0.5, 0, 1), at = this.at;      // squeeze first, then lift, no faster than the grip can take
+      const dep = extent(V, o, F), up = this.tossing ? 0.55 : HOLD.up, crouched = clamp((0.88 - f.h) / 0.25, 0, 1), was = this.was, out = this.tossing ? 0.95 : HOLD.out + dep + crouched * Math.max(0, 0.45 - dep * 0.8), { p } = place(V, o);          // knees in the way: up first, then in
+      const k = this.k = this.tossing ? 1 : clamp(((this.since += dt) - HOLD.firm) / 0.5, 0, 1), at = this.at;
+      if (was) { const c = Math.cos(f.yaw - was[2]), s = Math.sin(f.yaw - was[2]), x = at[0] - was[0], y = at[1] - was[1]; at[0] = f.x + c * x - s * y; at[1] = f.y + s * x + c * y; } this.was = [f.x, f.y, f.yaw];      // it comes along when he walks and turns; squeeze first, then lift, no faster than the grip can take
       X = this.across(o, L, 0.08); half = extent(V, o, X); mid = [f.x + F[0] * out, f.y + F[1] * out, f.z + 0.2 + up]; if (!this.tossing) { const d = mid.map((v, i) => v - at[i]), l = Math.hypot(...d), step = Math.min(1, (HOLD.speed * k * dt) / (l || 1)), P = this.middle(), r = at.map((v, i) => v + d[i] * step), b = r.map((v, i) => v - P[i]), e = Math.hypot(...b); mid = this.at = e > HOLD.lead ? b.map((v, i) => P[i] + (v * HOLD.lead) / e) : r; } low = clamp((f.gnd + 0.62 - p[2]) / 0.5, 0, 1); low = this.lowAt += clamp((low - this.lowAt) * k, -0.75 * dt, 0.75 * dt);
     } else if (o) {
       const side = this.across(o, L), { p } = place(V, o), wide = extent(V, o, side), dep = extent(V, o, F), tall = extent(V, o, [0, 0, 1]);
@@ -86,7 +87,7 @@ export class Hands {
       this.fingers.ask(s, !side ? 'flat' : o.kind === 'ball' ? 'round' : 'hold', side ? [-X[0] * sg, -X[1] * sg, 0] : F, 1, held && a.dir ? [X[1] * a.dir[0], -X[0] * a.dir[0], a.dir[1]] : null);      // the hand keeps its angle on it while the forearm swings up
     }
     // got it: both palms on it, and it stays put in them
-    if (!held) { this.both = squeeze && on === 2 && this.arms[0].sq > 0.7 * press && this.arms[1].sq > 0.7 * press && !this.rested && this.close | (want.speed > 0.05) ? this.both + dt : 0; if (this.both > 0.2) { this.since = 0; this.k = 0; this.lowAt = this.stoop / 0.5; this.at = this.middle(); } if (this.both > 0.2) for (let s = 0; s < 2; s++) { this.arms[s].grip = o; this.arms[s].spot = this.inHand(s, o); { const P = 3 * A.palms[s], r = [0, 1, 2].map((k) => V.site_xpos[P + k] - this.at[k]); this.arms[s].off = [r[0] * X[1] - r[1] * X[0], r[2]]; this.arms[s].dir = this.pointing(s, X); } this.events.push({ type: 'grab', side: s }); } } else if (!this.tossing || this.arms.some((a) => a.gap > 0.12)) {
+    if (!held) { this.both = squeeze && on === 2 && this.arms[0].sq > 0.7 * press && this.arms[1].sq > 0.7 * press && !this.rested && this.close | (want.speed > 0.05) ? this.both + dt : 0; if (this.both > 0.2) { this.since = 0; this.k = 0; this.lowAt = this.stoop / 0.5; this.at = this.middle(); this.was = null; } if (this.both > 0.2) for (let s = 0; s < 2; s++) { this.arms[s].grip = o; this.arms[s].spot = this.inHand(s, o); { const P = 3 * A.palms[s], r = [0, 1, 2].map((k) => V.site_xpos[P + k] - this.at[k]); this.arms[s].off = [r[0] * X[1] - r[1] * X[0], r[2]]; this.arms[s].dir = this.pointing(s, X); } this.events.push({ type: 'grab', side: s }); } } else if (!this.tossing || this.arms.some((a) => a.gap > 0.12)) {
       for (let s = 0; s < 2; s++) { const a = this.arms[s], n = this.inHand(s, o), d = Math.hypot(n[0] - a.spot[0], n[1] - a.spot[1], n[2] - a.spot[2]); if (a.gap > 0.09 || d > HOLD.slip) { this.events.push({ type: 'slip' }); for (const b of this.arms) b.grip = null; this.target = null; this.both = 0; break; } }
     }
   }
