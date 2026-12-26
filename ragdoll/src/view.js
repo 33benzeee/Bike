@@ -6,6 +6,7 @@ import { quat } from './level.js';
 
 const C = {
   skin: 0xd3b0a3, floor: 0xb3a2cf, floorLine: 0x9484b3, tile: 0xb4a9cc, tileLine: 0x9a8fb8, coral: 0xe8727a, coralLight: 0xf5aaa5, mint: 0xa7d6c2,
+  white: 0xf7f8fa, grey: 0xc3c9d2, dark: 0x30343c, yellow: 0xffc531, orange: 0xff6a2b, blue: 0x3f7be0, glass: 0x9ec4dc, ice: 0xcfe6f5, stripe: 0xffffff, road: 0x595f69,
   crate: 0xf0a32f, crateLight: 0xf7bd5a, crateDark: 0xd9772c, ball: 0xf6ead9, ballDark: 0x5b4a86, ballLight: 0x7fb5dd, metal: 0x8d84a6, ringIn: 0xdb5f6b,
 };
 
@@ -56,17 +57,30 @@ function label(text) {
 
 export class View {
   constructor(canvas, sim, { low = false } = {}) {
-    this.sim = sim; this.low = low;
+    this.low = low;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
     const s = this.scene = new THREE.Scene(); s.fog = new THREE.Fog(0xd9c3da, 26, 95);
     this.cam = new THREE.PerspectiveCamera(50, 1, 0.05, 400);
-    this.w = new THREE.Group(); this.w.rotation.x = -Math.PI / 2; s.add(this.w);          // physics is z-up, three.js is y-up
-    s.add(new THREE.HemisphereLight(0xe6e4ff, 0xe0b6cc, 2.35));
+    this.hemi = new THREE.HemisphereLight(0xe6e4ff, 0xe0b6cc, 2.35); s.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight(0xffe3c6, 2.9); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
     const k = sun.shadow.camera; k.left = k.bottom = -9; k.right = k.top = 9; k.near = 1; k.far = 60; s.add(sun, sun.target);
-    this.sky(); this.mats(); this.level(); this.body(); this.overlay();
-    this.ray = new THREE.Raycaster(); this.prev = new Float64Array(7 * sim.m.nbody); this.cur = new Float64Array(7 * sim.m.nbody); this.snap(); this.snap();
+    this.sky(); this.mats(); this.ray = new THREE.Raycaster(); this.load(sim);
+  }
+
+  /** draw another world */
+  load(sim) {
+    const seen = this.x?.visible; this.sim = sim; if (this.w) { this.scene.remove(this.w); this.w.traverse((o) => o.geometry?.dispose()); }
+    this.w = new THREE.Group(); this.w.rotation.x = -Math.PI / 2; this.scene.add(this.w);          // physics is z-up, three.js is y-up
+    this.theme(sim.level.theme || 'park'); this.level(); this.people(); this.overlay();
+    this.prev = new Float64Array(7 * sim.m.nbody); this.cur = new Float64Array(7 * sim.m.nbody); this.snap(); this.snap(); if (seen) this.showSenses(true);
+  }
+
+  theme(name) {
+    const studio = this.studio = name === 'studio'; this.skyMesh.visible = !studio; this.scene.background = studio ? new THREE.Color(0xeceef1) : null;
+    this.scene.fog.color.setHex(studio ? 0xeceef1 : 0xd9c3da); this.scene.fog.near = studio ? 14 : 26; this.scene.fog.far = studio ? 42 : 95;
+    this.hemi.color.setHex(studio ? 0xffffff : 0xe6e4ff); this.hemi.groundColor.setHex(studio ? 0xd9dee6 : 0xe0b6cc); this.hemi.intensity = studio ? 2.5 : 2.35;
+    this.sun.color.setHex(studio ? 0xffffff : 0xffe3c6); this.sun.intensity = studio ? 2.2 : 2.9;
   }
 
   sky() {
@@ -92,13 +106,14 @@ export class View {
     this.mat.tile = M(0xffffff, { map: tile }); this.mat.crate.roughness = this.mat.crateLight.roughness = this.mat.crateDark.roughness = 0.6;
     this.mat.skin = M(C.skin, { flatShading: true, roughness: 0.78 }); this.tex = tile;
     const fl = tileTexture(C.floor, C.floorLine, 2, 1024); fl.repeat.set(100, 100); this.mat.floor = M(0xffffff, { map: fl, roughness: 0.7 });
+    const wh = tileTexture(0xf1f2f4, 0xd3d7de, 2, 1024); wh.repeat.set(200, 200); this.mat.white = M(0xffffff, { map: wh, roughness: 0.75 }); const ic = tileTexture(0xcfe6f5, 0xb4d6ec, 2, 1024); ic.repeat.set(100, 100); this.mat.iceFloor = M(0xffffff, { map: ic, roughness: 0.12, metalness: 0.05 });
   }
 
   add(mesh, cast = true) { mesh.castShadow = cast; mesh.receiveShadow = true; this.w.add(mesh); return mesh; }
 
   level() {
-    const L = this.sim.level; this.bodies = []; this.solid = [];
-    const floor = this.add(new THREE.Mesh(new THREE.PlaneGeometry(400, 400), this.mat.floor), false); this.floor = floor;
+    const L = this.sim.level; this.bodies = []; this.solid = []; this.plate = null;
+    const floor = this.add(new THREE.Mesh(new THREE.PlaneGeometry(400, 400), L.slick ? this.mat.iceFloor : this.studio ? this.mat.white : this.mat.floor), false); this.floor = floor;
     for (const b of L.fixed) {
       const [w, x, y, z] = quat(b), g = new THREE.Group(); g.position.set(...b.p); g.quaternion.set(x, y, z, w); this.w.add(g);
       const put = (mat, s, p = [0, 0, 0], c = 0.02) => { const m = new THREE.Mesh(chamferBox(...s, c), this.mat[mat]); m.position.set(...p); m.castShadow = m.receiveShadow = true; g.add(m); this.solid.push(m); };
@@ -116,11 +131,12 @@ export class View {
       }
       this.bodies.push({ mesh: m, id: o.id, o });
     }
-    for (const k of L.machines) { const g = new THREE.Group(); this.w.add(g); for (const p of k.parts) { const m = new THREE.Mesh(chamferBox(...p.s, 0.02), this.mat[p.mat]); m.position.set(...p.p); m.castShadow = m.receiveShadow = true; g.add(m); } this.bodies.push({ mesh: g, id: k.id }); if (k.body === 'plate') this.plate = g.children[0]; }
+    for (const q of L.paint || []) { const m = new THREE.Mesh(new THREE.PlaneGeometry(q.w, q.h), this.mat[q.mat]); m.position.set(...q.p); m.receiveShadow = true; this.w.add(m); }
+    for (const k of L.machines) { const g = new THREE.Group(); this.w.add(g); for (const p of k.parts) { const m = new THREE.Mesh(p.wheel ? new THREE.CylinderGeometry(p.wheel, p.wheel, p.w, 24) : chamferBox(...p.s, 0.02), this.mat[p.mat]); m.position.set(...p.p); if (p.pitch) m.rotation.y = p.pitch; m.castShadow = m.receiveShadow = true; g.add(m); } this.bodies.push({ mesh: g, id: k.id }); if (k.body === 'plate') this.plate = g.children[0]; }
   }
 
   /** the dummy: one block per rigid body, tapered like the one in the video */
-  body() {
+  people() {
     const G = {
       pelvis: taper(0.086, 0.152, 0.074, 0.122, -0.068, 0.082), belly: taper(0.074, 0.12, 0.068, 0.106, -0.004, 0.14), chest: taper(0.072, 0.118, 0.1, 0.188, 0.012, 0.292),
       head: hexa([-0.062, 0.078, -0.066, 0.066, 0.045, 0.035], [-0.08, 0.1, -0.08, 0.08, 0.262]),
@@ -128,7 +144,11 @@ export class View {
       foot: () => hexa([-0.073, 0.183, -0.05, 0.05, -0.075], [-0.06, 0.18, -0.044, 0.044, 0.008, -0.048]),
       uparm: () => taper(0.037, 0.034, 0.05, 0.045, -0.272, 0.018), forearm: () => taper(0.029, 0.027, 0.041, 0.037, -0.242, -0.004), hand: () => taper(0.026, 0.02, 0.034, 0.026, -0.1, 0.008),
     };
-    this.parts = this.sim.A.parts.map((n, i) => { const [b, s] = n.split('_'), g = G[b], m = this.add(new THREE.Mesh(typeof g === 'function' ? g(s === 'R' ? -1 : 1) : g, this.mat.skin)); const e = { mesh: m, id: this.sim.A.partIds[i], name: n }; this.bodies.push(e); return e; });
+    this.parts = []; this.skins = this.sim.dummies.map((D, k) => {
+      const skin = this.mat.skin.clone(); skin.color.setHex(this.sim.people[k].skin ?? (this.studio ? 0x3f7be0 : C.skin));
+      D.A.parts.forEach((n, i) => { const [b, s] = n.split('_'), g = G[b], m = this.add(new THREE.Mesh(typeof g === 'function' ? g(s === 'R' ? -1 : 1) : g, skin)), e = { mesh: m, id: D.A.partIds[i], name: n }; this.bodies.push(e); this.parts.push(e); });
+      return skin;
+    });
   }
 
   /** what he is sensing: centre of mass, where he would fall to, his support area, foot forces */
@@ -142,11 +162,11 @@ export class View {
     this.aim = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.115, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false })); this.aim.visible = false; this.aim.renderOrder = 9; this.w.add(this.aim);
   }
 
-  showSenses(on) { this.x.visible = on; this.mat.skin.transparent = on; this.mat.skin.opacity = on ? 0.45 : 1; this.mat.skin.needsUpdate = true; }
+  showSenses(on) { this.x.visible = on; for (const k of this.skins) { k.transparent = on; k.opacity = on ? 0.45 : 1; k.needsUpdate = true; } }
 
   /** remember where every body is after a physics step */
   snap() {
-    [this.prev, this.cur] = [this.cur, this.prev]; const V = this.sim.dummy.V, c = this.cur, n = this.sim.m.nbody, X = V.xpos, Q = V.xquat;
+    [this.prev, this.cur] = [this.cur, this.prev]; const V = this.sim.V, c = this.cur, n = this.sim.m.nbody, X = V.xpos, Q = V.xquat;
     for (let b = 0; b < n; b++) { const k = 7 * b; for (let i = 0; i < 3; i++) c[k + i] = X[3 * b + i]; for (let i = 0; i < 4; i++) c[k + 3 + i] = Q[4 * b + i]; }
   }
 
@@ -158,7 +178,7 @@ export class View {
       q1.set(p[k + 4], p[k + 5], p[k + 6], p[k + 3]); q2.set(c[k + 4], c[k + 5], c[k + 6], c[k + 3]); mesh.quaternion.copy(q1.slerp(q2, t));
       if (o) { if (!o.unit) mesh.scale.set(...o.s); if (o.shot) mesh.visible = !!o.live; }
     }
-    const k = 7 * this.sim.A.pelvis; return [p[k] + (c[k] - p[k]) * a, p[k + 1] + (c[k + 1] - p[k + 1]) * a, p[k + 2] + (c[k + 2] - p[k + 2]) * a];
+    const o = [0, 0, 0], N = this.sim.dummies; for (const D of N) { const k = 7 * D.A.pelvis; for (let i = 0; i < 3; i++) o[i] += (p[k + i] + (c[k + i] - p[k + i]) * a) / N.length; } return o;
   }
 
   senses() {

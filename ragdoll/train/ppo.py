@@ -19,6 +19,9 @@ WALK_P = dict(VXMAX=1.6, VXMIN=-0.6, VY=0.4, WZ=1.0, PUSH=0, CROUCH=0, BEND=0, A
 UP_W = dict(head_h=1.0, head_h3=2.0, chest_up=0.4, pelvis_up=0.4, feet_under=1.5, hips_h=1.5, up=1.5, up_pose=1.5, up_still=1.0, up_feet=0.5, crossed=-1.0,
             act_rate=-0.012, act_jerk=-0.004, torque=-0.06, acc=-0.0008, limits=-0.3, hip_dev=-0.1, power=-0.15, impact=-0.3, speed=-1.0, spin=-0.15, airborne=-2.0, feet_up=-0.3, joint_speed=-0.1)
 UP_P = dict(EPLEN=350, NOISE=1, FALLH=1.1, SPARE=0.35, LADDER=0.6)
+FALL_W = dict(calm=1.0, head=-8.0, trunk=-6.0, hands=5.0, shock=-2.5, rest=0.8, head_low=-1.5, whirl=-0.05, act_rate=-0.01, act_jerk=-0.003, torque=-0.05, acc=-0.0004, limits=-0.3, power=-0.05, joint_speed=-0.03)
+FALL_P = dict(EPLEN=110, NOISE=1, FALLH=2.2)
+LESSONS = dict(walk=(WALK_W, WALK_P), getup=(UP_W, UP_P), fall=(FALL_W, FALL_P))
 
 
 def init(key, sizes, last):
@@ -73,8 +76,7 @@ def main():
     ap.add_argument('--gentle', default='', help='from:to:start:end scale on the effort/style penalties, so he learns to stand before he learns to be tidy')
     ap.add_argument('--minstd', type=float, default=0.12)
     A = ap.parse_args(); os.makedirs(A.out, exist_ok=True)
-    mode = 0 if A.mode == 'walk' else 1
-    w = dict(WALK_W if mode == 0 else UP_W); prm = dict(WALK_P if mode == 0 else UP_P)
+    mode = list(LESSONS).index(A.mode); w, prm = map(dict, LESSONS[A.mode])
     for s in A.w: k, v = s.split('='); w[k] = float(v)
     for s in A.set: k, v = s.split('='); prm[k] = float(v)
     ramps = {s.split('=')[0]: tuple(map(float, s.split('=')[1].split(':'))) for s in A.ramp}
@@ -134,7 +136,7 @@ def main():
 
     m = jax.tree.map(jnp.zeros_like, params); v = jax.tree.map(jnp.zeros_like, params); lr = A.lr; t = 0
     T, N = A.T, A.n; B = {k: np.zeros((T, N) + s, np.float32) for k, s in dict(o=(NO,), q=(NPO,), a=(NA,), lp=(), mu=(NA,), v=(), r=(), d=(), z=()).items()}
-    env.reset(True); names = {v: k for k, v in (G.W0 if mode == 0 else G.W1).items()}; t0 = time.time(); rng = np.random.default_rng(A.seed); best = -1e9
+    env.reset(True); names = {v: k for k, v in (G.W0, G.W1, G.W2)[mode].items()}; t0 = time.time(); rng = np.random.default_rng(A.seed); best = -1e9
     log = open(A.out + '/log.txt', 'a')
     for it in range(1, A.iters + 1):
         if gentle:

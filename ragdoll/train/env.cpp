@@ -49,7 +49,10 @@ struct Level {
   double neutral[NA], scale[NA], lo[NA], hi[NA], tmax[NA + 2];
   int qadr[NA], dadr[NA];
   int bPelvis, bChest, bHead, bFoot[2], bHand[2], gFoot[2], sSole[2], sPalm[2], gHead, gChest;
-  double weight;
+  double weight, slick;            // slick: how grippy the floor is when it is an icy one, else 1
+  std::vector<int> part;                 // what each body is to a fall: 1 head, 2 trunk, 3 arm, 4 leg, 0 not him
+  int bDeck = -1, deckQ = 0, deckV = 0; double deckS[3];
+  bool ground(int b) const { return b == 0 || b == bDeck; }
 };
 
 // The ladder for getting up: two roads from a squat to the floor, over sitting to lying on the
@@ -66,6 +69,7 @@ struct Env {
   double vf[3];                  // smoothed vx, vy, wz (heading frame)
   double push[3]; int pushBody, pushLeft, pushIn;
   bool armOv[2]; double armT[8], armG[8], load[2][3], drag;
+  double dkA[4], dkW[4], dkF[4]; bool quick;       // the moving deck: how far, how fast, where in the swing. quick: arms jerked about by reflexes
   int t, cmdIn, lastLand; double qdPrev[NA]; double upTime; bool pupil; int low;    // pupil: this one is in the crouching class
 };
 
@@ -89,6 +93,20 @@ static void yawOf(const double* q, double& c, double& s) {
 static const double SCANX[8] = {-0.3, -0.1, 0.1, 0.25, 0.4, 0.55, 0.7, 0.9};
 static const double SCANY[3] = {0.2, 0.0, -0.2};
 
+// The deck he sometimes stands on: slides and tilts like a raft. Its motion is given, and heavy enough not to notice him.
+static void moveDeck(const Level& L, Env& e, double t) {
+  mjData* d = e.d; double g = t < 1.5 ? t / 1.5 : 1, gd = t < 1.5 ? 1 / 1.5 : 0; g = g * g * (3 - 2 * g); gd = t < 1.5 ? 6 * (t / 1.5) * (1 - t / 1.5) * gd : 0;
+  for (int k = 0; k < 4; k++) { double s = sin(e.dkW[k] * t + e.dkF[k]), c = cos(e.dkW[k] * t + e.dkF[k]); d->qpos[L.deckQ + k] = g * e.dkA[k] * s; d->qvel[L.deckV + k] = e.dkA[k] * (g * e.dkW[k] * c + gd * s); }
+}
+static double groundAt(const Level& L, const mjData* d, double x, double y) {
+  double z = L.g.at(x, y); if (L.bDeck < 0) return z;
+  const double* p = d->xpos + 3 * L.bDeck; const double* R = d->xmat + 9 * L.bDeck; double nz = R[8]; if (nz < 0.3) return z;
+  double t[3]; for (int i = 0; i < 3; i++) t[i] = p[i] + R[3 * i + 2] * L.deckS[2];
+  double q = t[2] - (R[2] * (x - t[0]) + R[5] * (y - t[1])) / nz, v[3] = {x - t[0], y - t[1], q - t[2]};
+  double a = R[0] * v[0] + R[3] * v[1] + R[6] * v[2], b = R[1] * v[0] + R[4] * v[1] + R[7] * v[2];
+  return fabs(a) < L.deckS[0] && fabs(b) < L.deckS[1] ? fmax(z, q) : z;
+}
+
 struct Feel {                    // what he can sense about himself, all measured
   double c, s, grav[3], w[3], v[3], comv[3], foot[2][3], cap[2][2], up[3], pup[3], h, gnd, com[3];
 };
@@ -109,7 +127,7 @@ static void feel(const Level& L, const Env& e, Feel& f) {
   for (int k = 0; k < 2; k++) {
     const double* s = d->site_xpos + 3 * L.sSole[k];
     double a[3] = {s[0] - com[0], s[1] - com[1], s[2] - com[2]}; H(a, f.foot[k]);
-    f.gnd += 0.5 * L.g.at(s[0], s[1]);
+    f.gnd += 0.5 * groundAt(L, d, s[0], s[1]);
     double w0 = sqrt(9.81 / 0.95);
     f.cap[k][0] = f.comv[0] / w0 - f.foot[k][0]; f.cap[k][1] = f.comv[1] / w0 - f.foot[k][1];
   }
@@ -139,7 +157,7 @@ static void observe(const Level& L, const Env& e, const Feel& f, float* o, float
   double px = d->qpos[0], py = d->qpos[1];
   for (int a = 0; a < 8; a++) for (int b = 0; b < 3; b++) {
     double x = px + f.c * SCANX[a] - f.s * SCANY[b], y = py + f.s * SCANX[a] + f.c * SCANY[b];
-    o[k++] = clampd((L.g.at(x, y) - f.gnd) * 3, -2, 2);
+    o[k++] = clampd((groundAt(L, d, x, y) - f.gnd) * 3, -2, 2);
   }
   if (noise) {
     for (int i = 0; i < 3; i++) { o[i] += 0.02 * noise->n(); o[3 + i] += 0.03 * noise->n(); o[6 + i] += 0.04 * noise->n(); }
@@ -161,7 +179,7 @@ static void newCommand(const Sim& S, Env& e) {
   Rng& r = e.r; const float* p = S.p;
   e.cmdIn = (int)r.u(120, 400);
   e.cmd[0] = e.cmd[1] = e.cmd[2] = e.cmd[3] = e.cmd[4] = 0;
-  if (S.mode == 1) return;
+  if (S.mode >= 1) return;
   double k = e.pupil ? p[P_STAND] * r.u() * 1.4 : r.u();
   if (k < p[P_STAND]) {                                  // stand, maybe crouch and bend
     if (e.pupil || r.u() < 0.65) { if (r.u() < (e.pupil ? 0.65 : 0.85)) e.cmd[3] = -r.u() * p[P_CROUCH]; if (r.u() < (e.pupil ? 0.75 : 0.6)) e.cmd[4] = r.u() * p[P_BEND]; }
@@ -174,7 +192,9 @@ static void newCommand(const Sim& S, Env& e) {
     if (e.cmd[0] < 1.3 && (e.pupil || r.u() < 0.25)) { e.cmd[3] = -r.u() * p[P_CROUCH] * 0.75; e.cmd[4] = r.u() * p[P_BEND] * 0.4; }
   }
   if (e.pupil && e.t > 0 && r.u() < 0.3) e.cmd[0] = e.cmd[1] = e.cmd[3] = e.cmd[4] = 0;   // and up again
+  { const Level& L = S.lv[e.lv]; double k = L.bDeck >= 0 ? 0.35 : L.slick < 0.12 ? 0.35 : L.slick < 0.4 ? 0.6 : 1; e.cmd[0] *= k; e.cmd[1] *= k; if (L.bDeck >= 0 && r.u() < 0.5) e.cmd[0] = e.cmd[1] = 0; if (k < 1 && fabs(e.cmd[0]) < 0.12) e.cmd[0] = 0; }
   e.low = e.pupil && (e.cmd[3] < -0.04 || e.cmd[4] > 0.1) ? 100 : 0;          // a pupil gets two seconds to get down there
+  e.quick = r.u() < 0.5;
   for (int s = 0; s < 2; s++) {
     e.armOv[s] = r.u() < p[P_ARM];
     double L = r.u() < 0.6 ? r.u() * p[P_LOAD] : 0;
@@ -184,6 +204,14 @@ static void newCommand(const Sim& S, Env& e) {
   e.drag = 0;
   if (e.cmd[0] > 0.2 && r.u() < 0.15 && p[P_DRAG] > 0) { e.armOv[0] = e.armOv[1] = true; e.drag = r.u() * p[P_DRAG]; mju_zero(e.load[0], 3); mju_zero(e.load[1], 3); }   // pushing something that pushes back
   else if (e.armOv[0] && r.u() < 0.7) { e.armOv[1] = true; for (int i = 0; i < 3; i++) e.load[1][i] = e.load[0][i]; }  // both hands on one thing
+}
+
+/** height of his lowest corner */
+static double lowest(const Level& L, mjData* d) {
+  mj_kinematics(L.m, d); double low = 1e9;
+  for (int g = 0; g < L.m->ngeom; g++) { if (!L.part[L.m->geom_bodyid[g]] || L.m->geom_type[g] != mjGEOM_BOX) continue; const double* R = d->geom_xmat + 9 * g; const double* z = L.m->geom_size + 3 * g;
+    low = fmin(low, d->geom_xpos[3 * g + 2] - fabs(R[6]) * z[0] - fabs(R[7]) * z[1] - fabs(R[8]) * z[2]); }
+  return low;
 }
 
 static void ladderStart(Sim& S, Env& e, double gz, double yaw) {
@@ -205,9 +233,7 @@ static void ladderStart(Sim& S, Env& e, double gz, double yaw) {
     if (arm >= 0) { int a = (i - 15) % 4; if (a == 0) q = at(u, 5) + r.n() * 0.3; if (a == 3) q = at(u, 6); }
     d->qpos[L.qadr[i]] = clampd(q + r.n() * sd, L.lo[i], L.hi[i]);
   }
-  mj_kinematics(L.m, d); double low = 9;                 // set him down so that his lowest corner touches the ground
-  for (int g = 0; g < L.m->ngeom; g++) { if (!L.m->geom_bodyid[g] || L.m->geom_type[g] != mjGEOM_BOX) continue; const double* R = d->geom_xmat + 9 * g; const double* z = L.m->geom_size + 3 * g;
-    low = fmin(low, d->geom_xpos[3 * g + 2] - fabs(R[6]) * z[0] - fabs(R[7]) * z[1] - fabs(R[8]) * z[2]); }
+  double low = lowest(L, d);                             // set him down so that his lowest corner touches the ground
   d->qpos[2] += gz + 0.01 - low;
   for (int i = 0; i < 6; i++) d->qvel[i] = r.n() * 0.25;
 }
@@ -223,7 +249,12 @@ static void place(Sim& S, Env& e) {
   mj_resetData(L.m, d);
   double x = r.u(-8, 8), y = r.u(-8, 8), yaw = r.u(-M_PI, M_PI);
   double gz = 0;
-  for (double a = -0.2; a <= 0.21; a += 0.1) for (double b = -0.2; b <= 0.21; b += 0.1) gz = fmax(gz, L.g.at(x + a, y + b));
+  if (L.bDeck >= 0) {
+    x = r.u(-1.2, 1.2); y = r.u(-1.2, 1.2); double hard = r.u();
+    for (int k = 0; k < 4; k++) { e.dkW[k] = 6.2832 * r.u(0.15, 0.7); e.dkF[k] = r.u(-M_PI, M_PI); e.dkA[k] = (k < 2 ? fmin(0.5, 1.6 / (e.dkW[k] * e.dkW[k])) : 0.2) * hard * r.u(); }
+    moveDeck(L, e, 0); mj_kinematics(L.m, d); gz = d->xpos[3 * L.bDeck + 2] + L.deckS[2];
+  }
+  double rim = S.mode == 2 ? 0.9 : 0.2; for (double a = -rim; a <= rim + 0.01; a += 0.1) for (double b = -rim; b <= rim + 0.01; b += 0.1) gz = fmax(gz, L.g.at(x + a, y + b));
   d->qpos[0] = x; d->qpos[1] = y;
   for (int i = 0; i < NA; i++) d->qpos[L.qadr[i]] = L.neutral[i];
   if (S.mode == 0) {
@@ -238,6 +269,15 @@ static void place(Sim& S, Env& e) {
     double sp = r.u() < 0.4 ? r.u(0, 1.2) : 0;
     d->qvel[0] = sp * cos(yaw) + r.n() * 0.15; d->qvel[1] = sp * sin(yaw) + r.n() * 0.15;
     for (int i = 3; i < 6; i++) d->qvel[i] = r.n() * 0.2;
+  } else if (S.mode == 2) {                               // on his way down: tipping over, knocked flying, or stepping into nothing
+    double k = r.u(), dir = r.u(-M_PI, M_PI), tilt = k < 0.5 ? r.u(0.25, 1.2) : r.u(0, 1.6), q[4];     // dir: which way he is going, seen from himself
+    double qy[4] = {cos(yaw / 2), 0, 0, sin(yaw / 2)}, qt[4] = {cos(tilt / 2), -sin(tilt / 2) * sin(dir), sin(tilt / 2) * cos(dir), 0}; mju_mulQuat(q, qy, qt); mju_copy4(d->qpos + 3, q);
+    d->qpos[2] = gz + (k < 0.5 ? 0.95 * cos(tilt * 0.9) + 0.12 : k < 0.8 ? r.u(0.8, 1.5) : r.u(1.4, 1.2 + S.p[P_FALLH]));
+    double v = k < 0.5 ? r.u(0.3, 2.8) : r.u(0, 4.5), wd = dir + yaw + (k < 0.5 ? r.n() * 0.3 : 0), spin = k < 0.5 ? r.u(0.5, 3.5) : r.u(-3, 5);
+    d->qvel[0] = v * cos(wd); d->qvel[1] = v * sin(wd); d->qvel[2] = k < 0.5 ? -r.u(0, 1.8) : r.u(-2, 1.5);
+    d->qvel[3] = -spin * sin(dir) + r.n() * 0.7; d->qvel[4] = spin * cos(dir) + r.n() * 0.7; d->qvel[5] = r.n() * 1.2;
+    double sd = r.u(0.1, 0.5); for (int i = 0; i < NA; i++) { d->qpos[L.qadr[i]] = clampd(L.neutral[i] + r.n() * sd * (i >= 15 ? 1.6 : 1), L.lo[i], L.hi[i]); d->qvel[L.dadr[i]] = r.n(); }
+    d->qpos[2] += fmax(0, gz + 0.004 - lowest(L, d));
   } else {                                                // a random heap: dropped, tumbling or part-way up
     double k = r.u(), q[4]; e.scored = false; e.rung = -1;
     if (r.u() < S.p[P_LADDER]) { ladderStart(S, e, gz, yaw); goto placed; }
@@ -288,7 +328,7 @@ static void place(Sim& S, Env& e) {
     for (int i = 0; i < NA; i++) { double t = L.neutral[i]; if (i == 5 || i == 11) t = -T - pl; if (i == 6 || i == 12) t = A + T; if (i == 7 || i == 13) t = -A; if (i == 2) t = wp;
       d->qpos[L.qadr[i]] = clampd(t + r.n() * 0.05, L.lo[i], L.hi[i]); d->ctrl[i] = d->qpos[L.qadr[i]]; e.act[i] = e.act1[i] = e.act2[i] = (d->qpos[L.qadr[i]] - L.neutral[i]) / L.scale[i]; }
   }
-  if (S.mode == 1) { e.fz[0] = e.fz[1] = 0; e.touch[0] = e.touch[1] = false; }
+  if (S.mode >= 1) { e.fz[0] = e.fz[1] = 0; e.touch[0] = e.touch[1] = false; }
   mj_kinematics(L.m, d); mj_comPos(L.m, d); mj_comVel(L.m, d); mj_subtreeVel(L.m, d);
 }
 
@@ -299,8 +339,9 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
   // arms sometimes belong to someone else (reaching, carrying): the legs must cope
   for (int s = 0; s < 2; s++) if (e.armOv[s]) for (int k = 0; k < 4; k++) {
     int j = s * 4 + k, q = 15 + j;
-    if (r.u() < 0.02) e.armG[j] = clampd(k == 0 ? r.u(-2.0, 0.3) : k == 1 ? r.u(-0.1, 0.9) : k == 2 ? r.u(-0.7, 0.7) : r.u(-1.9, 0), L.lo[q], L.hi[q]);
-    e.armT[j] += clampd(e.armG[j] - e.armT[j], -0.08, 0.08);
+    if (e.quick) { if (r.u() < 0.012) e.armG[j] = clampd(k == 0 ? r.u(-2.8, 0.8) : k == 1 ? r.u(-0.25, 2.2) : k == 2 ? r.u(-1.4, 1.4) : r.u(-2.4, 0), L.lo[q], L.hi[q]); }
+    else if (r.u() < 0.02) e.armG[j] = clampd(k == 0 ? r.u(-2.0, 0.3) : k == 1 ? r.u(-0.1, 0.9) : k == 2 ? r.u(-0.7, 0.7) : r.u(-1.9, 0), L.lo[q], L.hi[q]);
+    { double q = e.quick ? 0.22 : 0.08; e.armT[j] += clampd(e.armG[j] - e.armT[j], -q, q); }
     e.act[q] = (e.armT[j] - L.neutral[q]) / L.scale[q];
   }
   for (int k = 0; k < NA; k++) d->ctrl[k] = clampd(L.neutral[k] + L.scale[k] * e.act[k], L.lo[k] - 0.3, L.hi[k] + 0.3);
@@ -308,7 +349,7 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
 
   if (--e.pushIn <= 0 && p[P_PUSH] > 0) {
     static const int NB = 4; int bs[NB] = {L.bChest, L.bPelvis, L.bChest, L.bHead};
-    e.pushBody = bs[(int)(r.u() * NB) % NB]; e.pushLeft = (int)r.u(3, 12);
+    e.pushBody = bs[(int)(r.u() * NB) % NB]; e.pushLeft = r.u() < 0.65 ? (int)r.u(3, 12) : (int)r.u(12, 40);
     double J = r.u(0.15, 1) * p[P_PUSH] * (e.pushBody == L.bHead ? 0.4 : 1), an = r.u(-M_PI, M_PI), F = J / (e.pushLeft * CDT);
     e.push[0] = F * cos(an); e.push[1] = F * sin(an); e.push[2] = F * r.u(-0.2, 0.2);
     e.pushIn = (int)r.u(100, 350);
@@ -320,16 +361,18 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
     if (e.drag > 0) { const double* H = d->xmat + 9 * L.bPelvis; double k = -0.5 * e.drag * tanh(e.vf[0] / 0.2) / fmax(0.3, hypot(H[0], H[3])); d->xfrc_applied[6 * L.bHand[s]] += k * H[0]; d->xfrc_applied[6 * L.bHand[s] + 1] += k * H[3]; }
   }
 
-  double tq2 = 0, pw = 0, fpk[2] = {0, 0}; bool bodyHit = false;
+  double tq2 = 0, pw = 0, fpk[2] = {0, 0}, J[5] = {0, 0, 0, 0, 0}; bool bodyHit = false;
   for (int k = 0; k < SUB; k++) {
+    if (L.bDeck >= 0) moveDeck(L, e, (e.t * SUB + k) * 0.005);
     mj_step(m, d);
     double f[2] = {0, 0};
     for (int c = 0; c < d->ncon; c++) {
       const mjContact& C = d->contact[c]; if (C.efc_address < 0) continue;
       int g1 = C.geom[0], g2 = C.geom[1]; double fr[6];
       int foot = g2 == L.gFoot[0] || g1 == L.gFoot[0] ? 0 : g2 == L.gFoot[1] || g1 == L.gFoot[1] ? 1 : -1;
-      bool world = m->geom_bodyid[g1] == 0 || m->geom_bodyid[g2] == 0;
-      if (foot >= 0 && world) { mj_contactForce(m, d, c, fr); f[foot] += fr[0]; }
+      bool world = L.ground(m->geom_bodyid[g1]) || L.ground(m->geom_bodyid[g2]);
+      if (S.mode == 2) { int o1 = L.part[m->geom_bodyid[g1]], o2 = L.part[m->geom_bodyid[g2]]; if (!o1 != !o2) { mj_contactForce(m, d, c, fr); J[o1 + o2] += fr[0] * 0.005; if (foot >= 0) f[foot] += fr[0]; else bodyHit = true; } }
+      else if (foot >= 0 && world) { mj_contactForce(m, d, c, fr); f[foot] += fr[0]; }
       else if (world) bodyHit = true;
     }
     for (int s = 0; s < 2; s++) { fpk[s] = fmax(fpk[s], f[s]); e.fz[s] = f[s]; }
@@ -361,7 +404,12 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
   }
   for (int k = 0; k < NA; k++) e.qdPrev[k] = d->qvel[L.dadr[k]];
 
-  if (S.mode == 0) {
+  if (S.mode == 2) {                                      // fall well: spend the speed on arms and legs, not on the head
+    double v = mju_norm3(f.comv), down = f.comv[2]; R[0] = 1; R[1] = J[1] / 3 + (J[1] / 8) * (J[1] / 8); R[2] = pow(fmax(0, J[2] - 12) / 14, 1.5); R[4] = pow(fmax(0, J[1] + J[2] + J[3] + J[4] - 24) / 40, 1.5);
+    if (J[2] > 12 || J[1] > 2) e.upTime = 1;              // the trunk has landed
+    R[3] = !e.upTime && J[3] > 0.6 && down < -0.2; R[5] = exp(-2 * v * v - 0.01 * qv2); double hh = d->xpos[3 * L.bHead + 2] - groundAt(L, d, d->xpos[3 * L.bHead], d->xpos[3 * L.bHead + 1]); R[6] = v > 0.6 ? exp(-fmax(0, hh - 0.05) / 0.12) : 0;      // head down near the floor while he is still moving
+    double w = mju_norm3(f.w); R[7] = fmax(0, w - 6);
+  } else if (S.mode == 0) {
     double dx = e.cmd[0] - e.vf[0], dy = e.cmd[1] - e.vf[1], dw = e.cmd[2] - e.vf[2];
     R[0] = exp(-(dx * dx + dy * dy) / (0.12 + 0.06 * sp * sp));
     R[1] = 0.5 * exp(-dw * dw / 0.2) + 0.5 * fmax(0, 1 - fabs(dw) / 2);
@@ -384,21 +432,22 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
     for (int s = 0; s < 2; s++) {
       double vel[6]; mj_objectVelocity(m, d, mjOBJ_SITE, L.sSole[s], vel, 0);
       double v2 = vel[3] * vel[3] + vel[4] * vel[4]; const double* sp0 = d->site_xpos + 3 * L.sSole[s]; const double* M = d->xmat + 9 * L.bFoot[s];
-      double clr = sp0[2] - L.g.at(sp0[0], sp0[1]);
+      double clr = sp0[2] - groundAt(L, d, sp0[0], sp0[1]);
       if (e.touch[s]) R[7] += fmin(v2, 4); else R[8] += pow(fmin(0, clr - (0.075 + 0.02 * sp)), 2) * fmin(sqrt(v2), 3) * 100;
       double fx = f.c * M[0] + f.s * M[3], fy = -f.s * M[0] + f.c * M[3]; double toe = atan2(fy, fx) * (s ? -1 : 1) - 0.08;
       R[10] += toe * toe + (e.touch[s] ? 1 - M[8] : 0.3 * (1 - M[8]));
       R[20] += pow(clampd(fpk[s] / L.weight - (1.7 + 0.35 * sp), 0, 3), 2);
     }
+    double wob = hypot(0.5 * (f.cap[0][0] + f.cap[1][0]) - e.cmd[0] / 3.2, 0.5 * (f.cap[0][1] + f.cap[1][1]) - e.cmd[1] / 3.2); wob = clampd((wob - 0.12) / 0.2, 0, 1);
     double gap = f.foot[0][1] - f.foot[1][1];
     R[9] = pow(fmax(0, 0.17 - gap), 2) * 40 + pow(fmax(0, gap - 0.32), 2) * 10;
     if (!moving) { double sx = f.foot[0][0] - f.foot[1][0]; R[9] += sx * sx * 2; }
     auto dev = [&](int k) { double z = d->qpos[L.qadr[k]] - L.neutral[k]; return z * z; };
     R[16] = dev(3) + dev(4) + dev(9) + dev(10);
     double still = moving ? 1 : 2.5;
-    for (int s = 0; s < 2; s++) if (!e.armOv[s]) { int b = 15 + 4 * s; R[17] += still * (0.25 * dev(b) + 1.5 * dev(b + 1) + dev(b + 2) + 0.4 * dev(b + 3)); }
-    R[18] = 0.5 * dev(0) + 1.5 * dev(1) + (e.cmd[4] > 0.05 ? 0.1 : 1) * dev(2);
-    const double* am = d->subtree_angmom + 3 * L.bPelvis; R[21] = (am[0] * am[0] + am[1] * am[1] + 3 * am[2] * am[2]) / 100;
+    for (int s = 0; s < 2; s++) if (!e.armOv[s]) { int b = 15 + 4 * s; R[17] += still * (1 - 0.9 * wob) * (0.25 * dev(b) + 1.5 * dev(b + 1) + dev(b + 2) + 0.4 * dev(b + 3)); }
+    R[18] = (1 - 0.7 * wob) * (0.5 * dev(0) + 1.5 * dev(1) + (e.cmd[4] > 0.05 ? 0.1 : 1) * dev(2));
+    const double* am = d->subtree_angmom + 3 * L.bPelvis; R[21] = (1 - 0.8 * wob) * (am[0] * am[0] + am[1] * am[1] + 3 * am[2] * am[2]) / 100;
     R[22] = f.v[2] * f.v[2] + 0.1 * (f.w[0] * f.w[0] + f.w[1] * f.w[1]);
     const double* H = d->xmat + 9 * L.bPelvis; R[24] = 1 - H[8];
     if (!moving) R[25] = qv2 * 0.05 + f.comv[0] * f.comv[0] + f.comv[1] * f.comv[1];
@@ -438,9 +487,9 @@ static void stepOne(Sim& S, int i, const float* a, float* obs, float* priv, floa
   R[11] = ar; R[12] = ar2; R[13] = tq2; R[14] = acc * 1e-4; R[15] = lim; R[19] = pw * 1e-3; R[26] = qv2 * 0.01; R[23] = fall;
   late = late || e.t >= (int)p[P_EPLEN];
   double sum = 0; for (int k = 0; k < NW; k++) { double x = W[k] * R[k]; if (k != 23) sum += x * CDT; st[k] += R[k]; }
-  sum = fmax(sum, 0) + W[23] * R[23];                    // never so miserable that falling over is a way out
+  if (S.mode != 2) sum = fmax(sum, 0) + W[23] * R[23];                    // never so miserable that falling over is a way out
   rew[i] = (float)sum; done[i] = fall || quit; tout[i] = late && !fall && !quit;
-  st[NW - 1] += fall; st[NW - 2] += late; st[NW - 3] += (S.mode == 1 && e.upTime > 0.5); st[NW - 4] += moving; if (late) st[NW - 5] += e.upTime > 0.5; if (S.mode == 0) { st[NW - 3] += quit; st[NW - 5] += e.low == 1; }
+  st[NW - 1] += fall; st[NW - 2] += late; st[NW - 3] += (S.mode >= 1 && e.upTime > 0.5); st[NW - 4] += moving; if (late) st[NW - 5] += e.upTime > 0.5; if (S.mode == 0) { st[NW - 3] += quit; st[NW - 5] += e.low == 1; }
   if (moving) { st[NW - 6] += fabs(e.cmd[0] - e.vf[0]); }
   if (fall || quit || late) {
     if (S.p[P_TERRAIN] >= 0 && r.u() < 0.3) { int nl = (int)S.lv.size(); int k = (int)(r.u() * nl); (void)k; }
@@ -483,6 +532,9 @@ Sim* env_new(int n, int nthr, int mode, const char* const* xml, int nx, const do
       L.lo[i] = m->jnt_range[2 * j]; L.hi[i] = m->jnt_range[2 * j + 1]; L.tmax[i] = m->actuator_forcerange[2 * i + 1]; L.neutral[i] = neutral[i]; L.scale[i] = scale[i];
     }
     L.weight = m->body_subtreemass[L.bPelvis] * 9.81;
+    L.bDeck = mj_name2id(m, mjOBJ_BODY, "deck"); if (L.bDeck >= 0) { int j = m->body_jntadr[L.bDeck]; L.deckQ = m->jnt_qposadr[j]; L.deckV = m->jnt_dofadr[j]; mju_copy3(L.deckS, m->geom_size + 3 * m->body_geomadr[L.bDeck]); }
+    L.part.assign(m->nbody, 0); { const char* N[] = {"head", "chest", "belly", "pelvis", "uparm", "forearm", "hand", "thigh", "shin", "foot"}; const int K[] = {1, 2, 2, 2, 3, 3, 3, 4, 4, 4}; for (int b = 1; b < m->nbody; b++) for (int k = 0; k < 10; k++) if (!strncmp(mj_id2name(m, mjOBJ_BODY, b), N[k], strlen(N[k]))) L.part[b] = K[k]; }
+    { int g = mj_name2id(m, mjOBJ_GEOM, "floor"); L.slick = g >= 0 && m->geom_priority[g] > 0 ? m->geom_friction[3 * g] : 1; }
     mjData* d = mj_makeData(m); d->qpos[2] = 50; mj_forward(m, d);
     L.g.h.assign(Grid::N * Grid::N, 0);
     if (m->body_geomnum[0] > 1) for (int i = 0; i < Grid::N; i++) for (int j = 0; j < Grid::N; j++) {

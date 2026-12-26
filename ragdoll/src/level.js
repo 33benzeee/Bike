@@ -105,18 +105,27 @@ export function quat({ yaw = 0, pitch = 0, roll = 0 }) {
   return [cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy, cr * cp * sy - sr * sp * cy];
 }
 
+export function matrix([w, x, y, z]) {
+  return [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)];
+}
+
 /** Put the level into the dummy's XML. Two surfaces meet at the grippier one's friction: wood on tile 0.5, his soles on anything 1.0. */
-export function assemble(humanoid, level, parts) {
+export function assemble(humanoid, level, parts, tags = ['']) {
   const f = (a) => a.map((v) => v.toFixed(4)).join(' ');
-  const world = ['<geom name="floor" type="plane" size="0 0 1" group="1" friction="0.5 0.01 0.001"/>'];
-  level.fixed.forEach((b) => world.push(`<geom type="box" pos="${f(b.p)}" size="${f(b.s)}" quat="${f(quat(b))}" group="1" friction="0.5 0.01 0.001"/>`));
+  const world = [level.slick ? `<geom name="floor" type="plane" size="0 0 1" group="1" priority="1" friction="${level.slick} 0.005 0.0005"/>` : '<geom name="floor" type="plane" size="0 0 1" group="1" friction="0.5 0.01 0.001"/>'];
+  level.fixed.forEach((b) => world.push(`<geom type="box" pos="${f(b.p)}" size="${f(b.s)}" quat="${f(quat(b))}" group="1" ${b.slick ? `priority="1" friction="${b.slick} 0.005 0.0005"` : 'friction="0.5 0.01 0.001"'}/>`));
   level.loose.forEach((o) => world.push(`<body name="${o.name}" pos="${f(o.p)}" quat="${f(quat(o))}"><freejoint name="${o.name}"/>`
     + `<geom name="${o.name}" type="${o.kind === 'ball' ? 'sphere' : 'box'}" size="${o.kind === 'ball' ? o.r : f(o.s)}" mass="${o.mass}" friction="${o.kind === 'ball' ? '0.6 0.01 0.004' : '0.5 0.01 0.001'}" ${o.kind === 'ball' ? 'condim="6"' : ''}/></body>`));
   world.push(...level.xml.world);
   // hands can hold anything loose: one joint per hand and thing, switched on by touch
-  const eq = []; for (const o of level.loose) for (const s of ['L', 'R']) eq.push(`<connect name="grip_${s}_${o.name}" body1="hand_${s}" body2="${o.name}" anchor="0 0 -0.07" active="false" solref="0.012 1" solimp="0.8 0.95 0.01"/>`);
-  const sensors = parts.map((p) => `<contact name="press_${p}" body1="${p}" num="1" data="force" reduce="netforce"/>`);
-  return humanoid.replace('<!--LEVEL-->', world.join('\n')).replace('<!--EQUALITY-->', eq.join('\n'))
+  const eq = [], sensors = [], bodies = [], muscles = [], skip = [], soft = 'active="false" solref="0.012 1" solimp="0.8 0.95 0.01"';
+  const part = (a, b) => humanoid.slice(humanoid.indexOf(a) + a.length, humanoid.indexOf(b)), own = [part('<!--LEVEL-->', '</worldbody>'), part('<contact>', '</contact>'), part('<actuator>', '</actuator>')];
+  for (const t of tags) {                                        // everyone gets a body of his own; names are told apart by a prefix
+    const mine = own.map((x) => (t ? x.replace(/\b(name|joint|body1|body2)="/g, `$1="${t}`) : x)); bodies.push(mine[0]); skip.push(mine[1]); muscles.push(mine[2]);
+    for (const p of parts) sensors.push(`<contact name="${t}press_${p}" body1="${t}${p}" num="1" data="force" reduce="netforce"/>`);
+    for (const s of ['L', 'R']) { eq.push(`<connect name="hold_${t}${s}" body1="${t}hand_${s}" body2="world" anchor="0 0 -0.07" ${soft}/>`); for (const o of level.loose) eq.push(`<connect name="grip_${t}${s}_${o.name}" body1="${t}hand_${s}" body2="${o.name}" anchor="0 0 -0.07" ${soft}/>`); }
+  }
+  return humanoid.replace(own[0], () => '\n' + bodies.join('\n')).replace(own[1], () => skip.join('\n')).replace(own[2], () => muscles.join('\n')).replace('<!--LEVEL-->', world.join('\n')).replace('<!--EQUALITY-->', eq.join('\n') + (level.xml.eq || []).join('\n'))
     .replace('</actuator>', level.xml.act.join('\n') + '\n</actuator>\n<sensor>\n' + sensors.join('\n') + '\n</sensor>')
     .replace('memory="2M"', 'memory="24M"').replace('ls_iterations="12"/>', 'ls_iterations="12"><flag sleep="enable"/></option>');
 }

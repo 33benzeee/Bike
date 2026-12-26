@@ -34,18 +34,19 @@ export class GroundMap {
 }
 
 /** Ids and constants of the body inside a model, found once by name. */
-export function anatomy(mj, m) {
-  const O = mj.mjtObj, id = (t, s) => mj.mj_name2id(m, t.value ?? t, s);
+export function anatomy(mj, m, tag = '') {
+  const O = mj.mjtObj, id = (t, s) => mj.mj_name2id(m, t.value ?? t, tag + s);
   const A = { names: [], qadr: [], dadr: [], lo: [], hi: [], tmax: [], neutral: [], scale: { walk: [], getup: [] } };
   const trn = m.actuator_trnid, qa = m.jnt_qposadr, da = m.jnt_dofadr, rg = m.jnt_range, fr = m.actuator_forcerange;
+  A.act0 = id(O.mjOBJ_ACTUATOR, 'waist_yaw'); { const s = id(O.mjOBJ_SENSOR, 'press_pelvis'); A.press0 = s < 0 ? 0 : m.sensor_adr[s]; }
   for (let i = 0; i < NA + 2; i++) {
-    const name = mj.mj_id2name(m, O.mjOBJ_ACTUATOR.value, i), base = name.replace(/_[LR]$/, ''), j = trn[2 * i];
-    A.names.push(name); A.qadr.push(qa[j]); A.dadr.push(da[j]); A.lo.push(rg[2 * j]); A.hi.push(rg[2 * j + 1]); A.tmax.push(fr[2 * i + 1]);
+    const a = A.act0 + i, name = mj.mj_id2name(m, O.mjOBJ_ACTUATOR.value, a).slice(tag.length), base = name.replace(/_[LR]$/, ''), j = trn[2 * a];
+    A.names.push(name); A.qadr.push(qa[j]); A.dadr.push(da[j]); A.lo.push(rg[2 * j]); A.hi.push(rg[2 * j + 1]); A.tmax.push(fr[2 * a + 1]);
     A.neutral.push(NEUTRAL[base] ?? 0); A.scale.walk.push(SCALE.walk[base] ?? 0); A.scale.getup.push(SCALE.getup[base] ?? 0);
   }
   const body = (n) => id(O.mjOBJ_BODY, n), site = (n) => id(O.mjOBJ_SITE, n);
   Object.assign(A, {
-    pelvis: body('pelvis'), chest: body('chest'), head: body('head'), feet: [body('foot_L'), body('foot_R')], hands: [body('hand_L'), body('hand_R')],
+    pelvis: body('pelvis'), chest: body('chest'), head: body('head'), feet: [body('foot_L'), body('foot_R')], hands: [body('hand_L'), body('hand_R')], shoulders: [body('uparm_L'), body('uparm_R')],
     soles: [site('sole_L'), site('sole_R')], palms: [site('palm_L'), site('palm_R')],
     parts: ['pelvis', 'thigh_L', 'shin_L', 'foot_L', 'thigh_R', 'shin_R', 'foot_R', 'belly', 'chest', 'head', 'uparm_L', 'forearm_L', 'hand_L', 'uparm_R', 'forearm_R', 'hand_R'],
     root: qa[id(O.mjOBJ_JOINT, 'root')], rootV: da[id(O.mjOBJ_JOINT, 'root')],

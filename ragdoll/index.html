@@ -20,20 +20,30 @@
     <button id="b-pause">Pause</button>
   </div>
   <ol id="todo" aria-label="Things to try"></ol>
+  <header id="scene" hidden><span id="s-no"></span><h2 id="s-title"></h2><p id="s-say"></p></header>
+  <nav id="reel" hidden aria-label="Scenes">
+    <button id="s-prev" aria-label="Previous scene">Back</button><button id="s-again">Again</button><button id="s-next">Next</button>
+    <button id="s-auto" aria-pressed="false">Showreel</button><button id="s-slow" aria-pressed="false">Slow</button><button id="s-list">All scenes</button>
+  </nav>
   <div id="toast" role="status"></div>
 </div>
 
 <section id="inspector" hidden aria-label="Inspector">
   <header><b>Dummy</b><button id="i-close" aria-label="Close inspector">Close</button></header>
-  <h3>Active Ragdoll</h3>
+  <h3>Who he is</h3>
+  <label class="pick">Character <select id="c-who"></select></label>
+  <div id="traits"></div>
+  <h3>Joint motors</h3>
   <label>Muscle strength <output id="o-mus"></output><input id="r-mus" type="range" min="0" max="160" value="100"></label>
+  <label>Joint stiffness <output id="o-stf"></output><input id="r-stf" type="range" min="40" max="180" value="100"></label>
   <label>Muscle damping <output id="o-dmp"></output><input id="r-dmp" type="range" min="30" max="200" value="100"></label>
   <h3>Box Thrower</h3>
   <label>Box mass <output id="o-mass"></output><input id="r-mass" type="range" min="1" max="40" value="3"></label>
   <label>Throw speed <output id="o-spd"></output><input id="r-spd" type="range" min="3" max="16" value="8"></label>
   <label class="row"><input id="c-auto" type="checkbox"> Keep throwing</label>
+  <label class="row"><input id="c-alert" type="checkbox" checked> Reflexes on</label>
   <h3>World</h3>
-  <label>Sweeper speed <output id="o-swp"></output><input id="r-swp" type="range" min="0" max="20" value="9"></label>
+  <label id="l-swp">Sweeper speed <output id="o-swp"></output><input id="r-swp" type="range" min="0" max="20" value="9"></label>
   <label>Time <output id="o-time"></output><input id="r-time" type="range" min="10" max="100" value="100"></label>
   <button id="b-reset">Put him back at the start</button>
 </section>
@@ -50,7 +60,7 @@
   <div class="card">
     <h1>Just <em>Physics</em></h1>
     <p id="pitch">He has no animations. None. Just 16 boxes, 25 muscles, and a very strong wish not to fall over.</p>
-    <button id="play" disabled>Loading physics…</button>
+    <div id="go"><button id="play" disabled>Loading physics…</button><button id="lab" disabled>Test lab</button></div>
     <dl id="keys">
       <div><dt>W A S D</dt><dd>walk</dd></div><div><dt>Shift</dt><dd>run</dd></div><div><dt>C</dt><dd>crouch</dd></div><div><dt>B</dt><dd>bend</dd></div>
       <div><dt>E</dt><dd>hold to grab or push</dd></div><div><dt>Q</dt><dd>toss what he holds</dd></div><div><dt>Click</dt><dd>throw a box there</dd></div><div><dt>F</dt><dd>throw a box at him</dd></div>
@@ -58,6 +68,8 @@
     </dl>
   </div>
 </main>
+
+<section id="scenes" hidden aria-label="All scenes"><header><b>Test lab</b><button id="l-close">Close</button></header><ol id="l-items"></ol><button id="l-park">Go to the playground</button></section>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

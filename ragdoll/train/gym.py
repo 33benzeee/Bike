@@ -1,5 +1,5 @@
 """ctypes wrapper round env.cpp, plus the levels he trains on."""
-import ctypes as C, os, subprocess, sys, tempfile
+import hashlib, ctypes as C, os, subprocess, sys, tempfile
 import numpy as np, mujoco
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -19,6 +19,7 @@ SCALE_UP = by_name({'waist_yaw': .35, 'waist_roll': .3, 'waist_pitch': .6, 'hip_
                     'knee': 1.0, 'ankle_pitch': .5, 'ankle_roll': .3, 'shoulder_pitch': 1.2, 'shoulder_roll': .9,
                     'shoulder_yaw': .7, 'elbow': 1.0}, .5)
 
+W2 = dict(calm=0, head=1, trunk=2, hands=3, shock=4, rest=5, head_low=6, whirl=7, act_rate=11, act_jerk=12, torque=13, acc=14, limits=15, power=19, joint_speed=26)      # falling
 P = {k: i for i, k in enumerate('VXMAX VXMIN VY WZ PUSH CROUCH BEND ARM LOAD STAND TERRAIN EPLEN NOISE STRIDE FALLH STRONG ACC SPARE LADDER DRAG'.split())}
 W0 = {k: i for i, k in enumerate(
     'track_lin track_yaw alive height torso stride both_feet slide clearance gap toes act_rate act_jerk torque acc limits '
@@ -29,8 +30,8 @@ W1 = {k: i for i, k in enumerate(
 
 
 def build():
-    so = os.path.join(HERE, 'env.so'); src = os.path.join(HERE, 'env.cpp')
-    if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(src):
+    src = os.path.join(HERE, 'env.cpp'); so = os.path.join(HERE, 'env_' + hashlib.md5(open(src, 'rb').read()).hexdigest()[:8] + '.so')      # a new name per version: older lessons may still be running
+    if not os.path.exists(so):
         mj = os.path.dirname(mujoco.__file__)
         lib = [f for f in os.listdir(mj) if f.startswith('libmujoco.so')][0]
         subprocess.check_call(['g++', '-O3', '-march=native', '-ffast-math', '-fno-finite-math-only', '-std=c++17', '-shared', '-fPIC', '-pthread',
@@ -64,7 +65,11 @@ def level_xml(kind, rng, friction=1.0, hard=1.0):
         for _ in range(110):
             h = rng.uniform(.01, .07) * hard
             box(*rng.uniform(-8.5, 8.5, 2), h - .02, rng.uniform(.12, .7), rng.uniform(.12, .7), h, rng.uniform(-3, 3))
-    x = XML.replace('<!--LEVEL-->', '\n'.join(g)).replace('friction="0.9 ', f'friction="{.9 * friction:.3f} ').replace('friction="1.0 ', f'friction="{1.0 * friction:.3f} ')
+    if kind == 'ice':
+        mu = float(np.exp(rng.uniform(np.log(.05), np.log(.45)))); g[0] = f'<geom name="floor" type="plane" size="0 0 1" priority="1" friction="{mu:.3f} 0.005 0.0005"/>'
+    deck = '' if kind != 'deck' else ('<body name="deck" pos="0 0 0.7"><joint name="deck_x" type="slide" axis="1 0 0" damping="0" armature="0"/><joint name="deck_y" type="slide" axis="0 1 0" damping="0" armature="0"/>'
+        '<joint name="deck_r" axis="1 0 0" damping="0" armature="0"/><joint name="deck_p" axis="0 1 0" damping="0" armature="0"/><geom type="box" size="2.6 2.6 0.12" mass="200000"/></body>\n')
+    x = XML.replace('</worldbody>', deck + '</worldbody>').replace('<!--LEVEL-->', '\n'.join(g)).replace('friction="0.9 ', f'friction="{.9 * friction:.3f} ').replace('friction="1.0 ', f'friction="{1.0 * friction:.3f} ')
     return x
 
 
@@ -80,7 +85,7 @@ class Gym:
                 p = os.path.join(self.dir, f'{v}_{len(paths)}.xml')
                 m = mujoco.MjModel.from_xml_string(level_xml(k, rng, rng.uniform(.6, 1.2) if variants * len(kinds) > 1 else 1.0, (v + 1) / variants))
                 if variants * len(kinds) > 1:
-                    s = rng.uniform(.88, 1.12); m.actuator_gainprm[:, 0] *= s; m.actuator_biasprm[:, 1] *= s; m.actuator_biasprm[:, 2] *= rng.uniform(.85, 1.2)
+                    s = rng.uniform(.88, 1.12) if v % 2 == 0 else rng.uniform(.62, 1.35); m.actuator_forcerange[:] *= min(1.2, max(s, .7)); m.actuator_gainprm[:, 0] *= s; m.actuator_biasprm[:, 1] *= s; m.actuator_biasprm[:, 2] *= rng.uniform(.85, 1.2)
                     f = rng.uniform(.92, 1.08, m.nbody); m.body_mass[:] *= f; m.body_inertia[:] *= f[:, None]
                 p = p[:-3] + 'mjb'; mujoco.mj_saveModel(m, p, None); paths.append(p); self.kinds.append(k)
         self.scale = SCALE_WALK if mode == 0 else SCALE_UP
@@ -94,7 +99,7 @@ class Gym:
         self.nq = L.env_nq(self.h)
 
     def params(self, w, p):
-        names = W0 if self.mode == 0 else W1
+        names = (W0, W1, W2)[self.mode]
         a = np.zeros(NW, np.float32); b = np.zeros(NP, np.float32)
         for k, v in w.items(): a[names[k]] = v
         for k, v in p.items(): b[P[k]] = v
