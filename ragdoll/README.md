@@ -23,7 +23,16 @@ npm start                     # from the repo root, then open http://localhost:8
 | See what he senses | `V` | Senses |
 | Who he is, motors, boxes, time | `I` | Inspector |
 | Next lab scene, slow motion | `N`, `T` | Next, Slow |
-| Back to the start, pause, mute | `R`, `P`, `M` | |
+| Back to the start | `R` | Inspector |
+| Pause, mute | `P` or `Esc`, `M` | Pause, the speaker |
+
+**Pause** stops the world, and *Carry on* goes on from that very moment, in the playground or in a scene.
+Going to another scene starts clean: nothing left on (Crouch, Grab), no hits, all his dignity. The game
+remembers whether the sound was on.
+
+**The Inspector** changes how he looks, his muscles, who he is and the world, while he is doing things. On
+a phone it is a low sheet and he stays in the picture above it. *Back to normal* undoes all of it. People who
+come to a scene with traits of their own keep them.
 
 **Senses** shows his centre of mass, where he would fall to, the push of the ground, what he expects
 to be hit by (a ring, grey until he has noticed) and how hard each part is working (blue is easy,
@@ -138,7 +147,8 @@ peak. It loosens his motors for a moment. Bad ones let go completely.
 **Hats** (`src/wardrobe.js`, `Hat` in the Inspector). Traffic cone, top hat, bucket, chef's hat,
 saucepan, party hat, rubber duck and three hats at once. Each is a loose body of blocks, 0.07 to
 0.55 kg, that stays on because it fits over his head and falls off when physics says so. It is put
-on when a run starts and never put back. In a scene: `{ start: [0, 0, 0], wear: 'cone' }`, or
+on when a run starts and never put back. Another hat is another world with him in the same place
+(`carryOver`), but a lab scene starts again. In a scene: `{ start: [0, 0, 0], wear: 'cone' }`, or
 `'random'`, or `'none'`; `new Sim(mj, files, { wear })` sets it for everyone without one. The bucket
 comes down over his eyes, and since his eyes are lines of sight, he really cannot see in it, so
 `'random'` never picks it. Googly eyes (off by default) are in the drawing only; he sees with the real ones.
@@ -260,8 +270,9 @@ loud), his kind of voice comes from his traits. M mutes.
 
 **A scene of your own** (`src/scenes.js`) is an object with `id`, `title`, `say`, `cam` and a `make`
 that returns a room. `room({ people: [{ start: [x, y, yaw], traits: 'nervous', lie: 'back' }], slick: 0.05 })`
-sets who is there and how slippery it is. `cam` is `{ yaw, dist, pitch }`, and `phone: { yaw, wide }` in it is for an
-upright screen: another side to look from, and how many times further away. In `drive`, `sim.throwAt(0, { a, dist, speed, mass, at, ball })`
+sets who is there and how slippery it is. `cam` is `{ yaw, dist, pitch }`, and `phone: { yaw, pitch, wide }` in it is for an
+upright screen: another side to look from, and how many times further away it may go. With several people the
+camera goes back only as far as it takes to fit them all. In `drive`, `sim.throwAt(0, { a, dist, speed, mass, at, ball })`
 throws things and `addRod`, `addDeck` and `addCar` add machines.
 
 ## Code map

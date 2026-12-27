@@ -73,7 +73,7 @@ h1 em{font-style:normal;display:block;color:var(--sun)}
 #l-items{list-style:none;margin:4px 0 12px;padding:0}#l-items button{display:grid;grid-template-columns:34px 1fr;width:100%;text-align:left;min-height:46px;align-items:center;padding:4px 8px;border-radius:8px;background:none;font-weight:600}
 #l-items button span{color:#d9480f;font-size:14px;font-variant-numeric:tabular-nums}#l-items button[aria-current=true]{background:#eef1f5}#l-items button:hover{background:#f4f6f8}
 #l-park{width:100%;min-height:46px;border-radius:10px;background:#20242c;color:#fff;font-weight:600}
-#inspector .pick select{font:inherit;min-height:36px;background:#2b2b2b;color:#fff;border:1px solid #555;border-radius:4px}
+#inspector .pick{align-items:center}#inspector .pick select{font:inherit;min-height:36px;background:#2b2b2b;color:#fff;border:1px solid #555;border-radius:4px}
 .lab #touch{display:none}
 @media (max-width:640px){#scene{top:calc(max(14px,env(safe-area-inset-top)) + 54px);max-width:calc(100vw - 48px)}#scene h2{font-size:44px}#s-say{font-size:16px}#reel{display:grid;grid-template-columns:repeat(3,1fr);right:max(24px,env(safe-area-inset-right))}#reel button{padding:0 6px;font-size:14px}.lab #state b{font-size:19px;line-height:1.2}.lab #state{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 112px)}}
 @media (max-height:480px){#scene h2{font-size:34px}#s-say{display:none}}
@@ -89,9 +89,9 @@ h1 em{font-style:normal;display:block;color:var(--sun)}
 
 /* a phone held upright: the Inspector is a low sheet and he stays in the picture above it */
 @media (max-width:640px){#inspector{left:0;right:0;top:auto;bottom:0;width:auto;max-height:47%;border-width:1px 0 0;border-radius:14px 14px 0 0;padding-bottom:max(14px,env(safe-area-inset-bottom))}
-#inspector #traits,#inspector .sliders,#inspector .picks{display:grid;grid-template-columns:1fr 1fr}#inspector .pick{align-items:center;gap:8px}#inspector .picks .row{justify-content:flex-end}
+#inspector #traits,#inspector .sliders,#inspector .picks{display:grid;grid-template-columns:1fr 1fr}#inspector .pick{gap:8px}#inspector .picks .row{justify-content:flex-end}
 .lab.inspecting #state,.inspecting #reel,.inspecting #s-say{display:none}.inspecting #scene h2{font-size:24px}#corner{gap:6px}}
 /* and on its side: he is moved out from behind it, what he is up to goes under the buttons, and short lines go to the bottom */
 @media (max-height:480px){#inspector{max-height:calc(100% - 78px)}.lab #state{top:calc(max(14px,env(safe-area-inset-top)) + 62px);bottom:auto;left:auto;right:max(24px,env(safe-area-inset-right));text-align:right}.lab #state #info{display:none}.lab #state b{font-size:18px}.lab.inspecting #state{display:none}
 #toast,.lab #toast{top:auto;bottom:max(24px,env(safe-area-inset-bottom));max-width:min(420px,50vw);font-size:22px}.lab #toast{bottom:78px}.beside #toast{left:calc(50% - 158px)}}
-@media (min-width:641px) and (min-height:481px){.lab #toast{top:32%}.beside #toast{left:calc(50% - 158px)}}
+@media (min-width:641px) and (min-height:481px){.lab #toast{top:26%}.beside #toast{left:calc(50% - 158px)}}

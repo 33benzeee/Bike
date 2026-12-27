@@ -89,7 +89,7 @@ function ui() {
   $('c-alert').onchange = (e) => { tune.alert = e.target.checked; settle(); };
   for (const k in TRAITS) { const l = document.createElement('label'), o = document.createElement('output'), r = document.createElement('input'); Object.assign(r, { type: 'range', min: 0, max: 100 }); l.title = TRAITS[k].say; l.append(TRAITS[k].label + ' ', o, r); $('traits').append(l); r.oninput = () => { tune.who = { ...(tune.who || traits()), [k]: r.value / 100 }; tune.as = 'mix'; settle(); showWho(); }; rows[k] = [r, o]; }
   $('c-who').append(...Object.keys(PEOPLE).map((k) => new Option(k[0].toUpperCase() + k.slice(1), k)), new Option('His own mix', 'mix')); $('c-who').lastChild.hidden = true; $('c-who').onchange = (e) => { tune.as = e.target.value; tune.who = traits(tune.as); settle(); showWho(); }; showWho();
-  $('c-hat').append(new Option('Surprise me', 'random'), new Option('None', 'none'), ...Object.keys(HATS).map((k) => new Option(HATS[k].label, k))); $('c-hat').onchange = (e) => { tune.hat = e.target.value; newHat(); }; $('c-goo').onchange = (e) => view.setGoogly(e.target.checked);
+  $('c-hat').append(new Option('Surprise me', 'random'), new Option('None', 'none'), ...Object.keys(HATS).map((k) => new Option(HATS[k].label, k))); $('c-hat').onchange = (e) => { tune.hat = e.target.value; newHat(); }; $('c-goo').onchange = (e) => { view.setGoogly(e.target.checked); if (e.target.checked) face(); };
   $('l-items').append(...LAB.flatMap((q, i) => { const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'); li.dataset.id = q.id; n.textContent = q.no; b.append(n, q.title); b.onclick = () => open(q.id); li.append(b); if (q.group === LAB[i - 1]?.group || !LAB.some((s) => s.group === 'silly')) return [li]; const h = document.createElement('li'); h.className = 'group'; h.textContent = GROUPS[q.group]; return [h, li]; }));
   $('lab').onclick = () => { open(scene ? null : LAB[0].id); begin(); }; $('s-prev').onclick = () => step(-1); $('s-next').onclick = () => step(1); $('s-again').onclick = again; $('s-list').onclick = () => { $('scenes').hidden = !$('scenes').hidden; }; $('l-close').onclick = () => { $('scenes').hidden = true; }; $('l-park').onclick = () => { open(null); begin(); };
   $('s-auto').onclick = () => reel(); $('s-slow').onclick = () => slowly();
@@ -124,7 +124,9 @@ function begin() { snd.start(); const back = mode === 'paused'; mode = 'play'; d
 function pause() { if (mode !== 'play') return; mode = 'paused'; document.body.classList.add('paused'); inp.rest(false); $('menu').hidden = false; $('hud').hidden = $('touch').hidden = $('scenes').hidden = true; play.textContent = 'Carry on'; $('lab').textContent = scene ? 'Playground' : 'Test lab'; $('pitch').textContent = pick(PAUSED); }
 const PAUSED = ['Paused. He is holding his breath.', 'Paused. Whatever was about to hit him is waiting too.', 'Paused. Gravity is having a coffee.'];
 function senses() { const on = !view.x.visible; view.showSenses(on); $('b-senses').setAttribute('aria-pressed', on); }
-function insp() { const p = $('inspector'); p.hidden = !p.hidden; $('b-insp').setAttribute('aria-pressed', !p.hidden); layout(); if (document.body.classList.contains('inspecting')) inp.rest(false); }
+function insp() { const p = $('inspector'); p.hidden = !p.hidden; $('b-insp').setAttribute('aria-pressed', !p.hidden); layout(); if (document.body.classList.contains('inspecting')) inp.rest(false); if (!p.hidden) { p.scrollTop = 0; face(); } }
+/** in the playground you look at his back: go round to the front when it is about how he looks */
+function face() { if (scene || mode !== 'play' || inp.read().speed) return; cam.goYaw = sim.dummy.f.yaw + Math.PI; cam.goT = 1.6; }
 
 // ---------------------------------------------------------------- throwing
 function throwAt(target, from) {

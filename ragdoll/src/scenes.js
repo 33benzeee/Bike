@@ -154,7 +154,7 @@ export const SCENES = [
       [['toy_ball', 'ball', 0.25, [0.05, 0.05, 0.05], 0, 'coral'], ['toy_bar', 'box', 0.5, [0.022, 0.022, 0.13], 0.15, 'dark'], ['toy_box', 'box', 0.4, [0.045, 0.045, 0.045], -0.15, 'yellow']].forEach(([name, kind, mass, q, y, mat]) => L.loose.push({ name, kind, mass, s: q, r: q[0], p: [1.0, y, 0.892 + q[2]], yaw: 0, mat }));
       L.drive = (sim, V) => { ready(L, sim, { near: 0.35 }); every(L, sim, 3.6, (n) => L.poke(sim, 0, [1.35, -1.35, 0.2, Math.PI][n % 4] + rnd(-0.25, 0.25), rnd(230, 330), 0.2)); L.moveRod(sim, V); }; return L;
     } },
-  { id: 'up', title: 'Monday morning', say: 'Back, belly, side, sitting. Four ways to get up, none of them graceful.', cam: { yaw: 0.7, dist: 6, pitch: 0.24, phone: { yaw: 0.8, pitch: 0.46 } }, again: 10,
+  { id: 'up', title: 'Monday morning', say: 'Back, belly, side, sitting. Four ways to get up, none of them graceful.', cam: { yaw: 0.35, dist: 6, pitch: 0.24, phone: { yaw: 1.0, pitch: 0.48 } }, again: 10,
     make: () => room({ people: [[0, -2.4, 'back'], [0, -0.8, 'belly'], [0, 0.8, 'side'], [0, 2.4, 'sit']].map(([x, y, lie], i) => ({ start: [x, y, 0], lie, skin: [BLUE, 0xe8727a, 0x35a37c, 0xf0a32f][i], alert: false })) }) },
   { id: 'drunk', title: 'One too many', say: 'Same body, worse sense of balance. He says he is fine.', cam: { yaw: -1.35, dist: 4.4, pitch: 0.24 },
     make: () => {
