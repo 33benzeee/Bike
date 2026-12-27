@@ -24,6 +24,7 @@ def uparm(y): return [rod((0, -.006 * y, 0), (0, 0, -.28), .058, .054)]
 
 
 FINGERS = {'index': (.0485, -.11), 'middle': (.0165, -.03), 'ring': (-.0155, .05), 'little': (-.047, .15)}      # where along the palm, and how far it fans out (rad)
+RUBBER = '4'                        # friction of his hands: he holds things further out than the box man, near their top edge, and they crept out of his hands
 PALM, FAT, FAT_THUMB, BIG = (.063, .026), .0178, .0195, 1.2      # half sizes; radius of his fingers; how much longer than the box man's
 
 ROUND = {
@@ -51,17 +52,23 @@ def make(box_xml):
     m = mujoco.MjModel.from_xml_string(box_xml); root.set('model', 'round'); root.find('size').set('nuser_geom', '3')
     for b in root.iter('body'):
         name = b.get('name'); part, _, side = name.partition('_'); old = b.findall('geom'); i = m.body(name).id; at = list(b).index(old[0])
+        for g in old: g.attrib.pop('mass')                       # his weight, and where it sits, stay the box man's
         b.insert(at, ET.Element('inertial', pos=text(tuple(m.body_ipos[i])), quat=text(tuple(m.body_iquat[i])), mass=text(float(m.body_mass[i])), diaginertia=text(tuple(m.body_inertia[i]))))
-        for g in old: g.attrib.pop('mass')
-        if part == 'foot': old[0].set('user', '-1'); at += 1; old = []      # his sole stays as it was: he learned to walk on it
-        if part in ROUND or name in ROUND:
+        shapes = ROUND.get(part) or ROUND.get(name)
+        if part == 'foot': old[0].set('user', '-1'); add(b, at + 2, shapes, part, side, 2)      # his sole stays as it was: he learned to walk on it
+        elif shapes:
             for g in old: b.remove(g)
-            for k, s in enumerate(ROUND.get(part) or ROUND[name]): b.insert(at + 1 + k, ET.Element('geom', name=name if not k and old else f'{part}{k + 1 + (not old)}{"_" + side if side else ""}', **{a: text(v) if a != 'type' else v for a, v in s.items()}))
-        elif part == 'hand': grow(old[0], BIG); old[0].set('size', text((*PALM, float(old[0].get('size').split()[2]) * BIG))); old[0].set('user', '0.022 0 0'); spot = b.find('site'); x, y, z = map(float, spot.get('pos').split()); spot.set('pos', text((x, y + math.copysign(PALM[1] - m.geom_size[m.body_geomadr[i]][1], y), z)))      # the spot he reaches with: as far under the skin of his palm as the box man's
-        else: finger(b, old[0], part.rstrip('2'), part.endswith('2'))
+            add(b, at + 1, shapes, part, side, 1)
+        else:
+            old[0].set('friction', RUBBER)
+            if part == 'hand': palm(b, old[0])
+            else: finger(b, old[0], part.rstrip('2'), part.endswith('2'))
     flab(root, m)
-    xml = ET.tostring(root, encoding='unicode').replace(' />', '/>') + '\n'
-    return xml
+    return ET.tostring(root, encoding='unicode').replace(' />', '/>') + '\n'
+
+
+def add(b, at, shapes, part, side, first):
+    for k, s in enumerate(shapes): n = first + k; b.insert(at + k, ET.Element('geom', name=part + (str(n) if n > 1 else '') + ('_' + side if side else ''), **{a: v if a == 'type' else text(v) for a, v in s.items()}))
 
 
 def flab(root, m):
@@ -83,6 +90,12 @@ def flab(root, m):
 def grow(e, k, x=1):
     """make a hand longer: everything lies further down it"""
     a, b, c = map(float, e.get('pos').split()); e.set('pos', text((a * x, b, c * k)))
+
+
+def palm(b, g):
+    """bigger and thicker; the spot he reaches with stays as far under his skin as the box man's"""
+    x, y, z = map(float, g.get('size').split()); grow(g, BIG); g.set('size', text((*PALM, z * BIG))); g.set('user', '0.022 0 0')
+    spot = b.find('site'); u, v, w = map(float, spot.get('pos').split()); spot.set('pos', text((u, v + math.copysign(PALM[1] - y, v), w)))
 
 
 def finger(b, g, name, tip):
