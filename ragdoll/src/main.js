@@ -154,8 +154,8 @@ function frame(now) {
   else { w.speed = 0; w.grab = w.limp = false; w.crouch = w.bend = 0; cam.goYaw = undefined; const lk = wrap(cam.yaw + Math.PI - f.yaw); w.look = [clamp(lk, -0.9, 0.9), 0]; if (!inp.touch) inp.once.clear(); }
   inp.look[0] = inp.look[1] = 0; inp.zoom = 0; inp.taps.length = 0;
 
-  acc += real * (mode === 'paused' ? 0 : mode === 'play' ? tune.time * (tune.slow ? 0.2 : 1) : 1); let n = 0;
-  while (acc >= DT && n < 14) { sim.step(); view.snap(); acc -= DT; n++; } if (acc > DT) acc = 0;      // too slow a machine: time stretches, physics stays true
+  acc += real * (mode === 'paused' ? 0 : mode === 'play' ? tune.time * (tune.slow ? 0.2 : 1) : 1); let n = 0; const t0 = performance.now(), most = Math.max(24, 500 * real);
+  while (acc >= DT && n < 20 && (!n || performance.now() - t0 < most)) { sim.step(); view.snap(); acc -= DT; n++; } if (acc > DT) acc = 0;      // too slow a machine: time stretches, physics stays true. After 24 ms of it (or half of what the last picture took) he gets drawn first, so slow motion stays smooth
   const p = view.pose(clamp(acc / DT, 0, 1));
   snd.hear(sim, view.cam, mode === 'play' ? tune.time * (tune.slow ? 0.2 : 1) : 0);
   for (const q of sim.dummies) if (q !== D) q.events.length = 0;
