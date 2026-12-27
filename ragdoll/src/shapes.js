@@ -16,8 +16,8 @@ function skin(at, rows, round) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
 }
 
-/** a ball stretched three ways; up: wider at the top (or, below 0, at the bottom); full: fuller cheeks */
-const egg = ([a, b, c], up = 0, full = 0, k = 1) => skin((s, t) => { const h = -Math.cos(s * Math.PI), w = Math.sin(s * Math.PI) ** (1 - full) * (1 + up * h); return [a * w * Math.cos(t), b * w * Math.sin(t), c * h]; }, Math.round(16 * k), Math.round(28 * k));
+/** a ball stretched three ways */
+const egg = ([a, b, c], k = 1) => skin((s, t) => { const h = -Math.cos(s * Math.PI), w = Math.sin(s * Math.PI); return [a * w * Math.cos(t), b * w * Math.sin(t), c * h]; }, Math.round(16 * k), Math.round(28 * k));
 
 /** two balls and the cone that just touches both: radius r0 at z = -half, r1 at z = +half */
 function rod(r0, r1, half, k = 1) {
@@ -47,7 +47,7 @@ export function solid(m, b, k = 1) {
   const all = [], T = m.geom_type, S = m.geom_size, U = m.geom_user, nu = m.nuser_geom;
   for (let g = m.body_geomadr[b], end = g + m.body_geomnum[b]; g < end; g++) {
     const s = [S[3 * g], S[3 * g + 1], S[3 * g + 2]], u = [0, 1, 2].map((i) => (i < nu ? U[nu * g + i] : 0)), fine = k * Math.min(1, Math.max(0.5, 0.35 + 9 * s[0])); if (u[0] < 0 && T[g] === BOX) continue;
-    const shape = T[g] === CAPSULE ? rod(u[1] || s[0], u[0] || s[0], s[1], fine) : T[g] === BOX ? pillow(s, u[0] || 0.004, u[1], u[2]) : egg(T[g] === ELLIPSOID ? s : [s[0], s[0], s[0]], u[0], u[1], fine);
+    const shape = T[g] === CAPSULE ? rod(u[1] || s[0], u[0] || s[0], s[1], fine) : T[g] === BOX ? pillow(s, u[0] || 0.004, u[1], u[2]) : egg(T[g] === ELLIPSOID ? s : [s[0], s[0], s[0]], fine);
     const q = 4 * g, p = 3 * g, Q = m.geom_quat, P = m.geom_pos; shape.applyQuaternion(new THREE.Quaternion(Q[q + 1], Q[q + 2], Q[q + 3], Q[q])); shape.translate(P[p], P[p + 1], P[p + 2]); all.push(shape);
   }
   const out = new THREE.BufferGeometry(), pos = [], nor = [], idx = []; let n = 0;

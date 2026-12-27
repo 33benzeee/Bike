@@ -3,9 +3,8 @@ the man of boxes in make_model.py, so the same brains move him, but other solid 
 
 He is made from the finished XML of the box man: every collider is taken off and replaced by the ones
 in ROUND below. The game draws him from these very shapes (src/view.js), so what you see is what bumps
-into things. `user` holds the only thing the engine does not know about a shape, how it tapers:
+into things. `user` holds the only thing the engine does not know about a shape, how it tapers or how round its edges are:
   capsule   radius at its first and at its last end (the engine uses the mean of the two)
-  ellipsoid how much wider it is at the bottom (-) or the top (+), and how full its sides are
   box       how round its edges are, how much lower its front is than its back (a wedge), and how far
             its round edge hangs below it: the sole of a foot is a box of its own there, not drawn (-1)
 """
@@ -16,7 +15,7 @@ import mujoco
 
 
 def ball(p, r, **k): return dict(type='sphere', pos=p, size=(r,), **k)
-def egg(p, s, up=0, full=0): return dict(type='ellipsoid', pos=p, size=s, user=(up, full, 0))
+def egg(p, s): return dict(type='ellipsoid', pos=p, size=s)
 def rod(a, b, r0, r1): return dict(type='capsule', fromto=(*a, *b), size=((r0 + r1) / 2,), user=(r0, r1, 0))
 def button(p): return ball(p, .025, contype=0, conaffinity=0)      # an eye: too small to bump into anything
 def shoulder(y): return ball((0, .194 * y, .212), .085)      # sits on his chest, a bit in and down from the joint, so chest and arm make one soft line
@@ -24,14 +23,14 @@ def uparm(y): return [rod((0, -.006 * y, 0), (0, 0, -.28), .058, .054)]
 
 
 FINGERS = {'index': (.0485, -.11), 'middle': (.0165, -.03), 'ring': (-.0155, .05), 'little': (-.047, .15)}      # where along the palm, and how far it fans out (rad)
-RUBBER = '4'                        # friction of his hands: he holds things further out than the box man, near their top edge, and they crept out of his hands
+RUBBER = '4'                        # friction of his palms: he holds things further out than the box man, and they crept out of his hands. Not the fingers: that much friction makes a contact soft, and they sank into his thigh
 PALM, FAT, FAT_THUMB, BIG = (.063, .026), .0178, .0195, 1.2      # half sizes; radius of his fingers; how much longer than the box man's
 
 ROUND = {
     'pelvis': [egg((0, 0, -.05), (.12, .172, .115))],
     'belly': [egg((0, 0, -.05), (.119, .168, .1)), egg((0, 0, .045), (.121, .168, .1)), egg((0, 0, .15), (.123, .17, .11))],      # three rolls, all in one soft lump, see flab()
     'chest': [rod((0, -.09, .185), (0, .09, .185), .12, .12), egg((-.008, 0, .222), (.08, .23, .106)), shoulder(1), shoulder(-1)],
-    'head': [rod((.004, 0, .01), (.008, 0, .06), .072, .06), egg((.01, 0, .124), (.107, .102, .137), .05, .1), button((.098, .039, .142)), button((.098, -.039, .142))],
+    'head': [rod((.004, 0, .01), (.008, 0, .06), .072, .06), rod((.012, 0, .084), (.01, 0, .157), .099, .103), button((.099, .039, .134)), button((.099, -.039, .134))],
     'uparm_L': uparm(1), 'uparm_R': uparm(-1),
     'forearm': [rod((0, 0, 0), (0, 0, -.243), .05, .043)],
     'thigh': [rod((0, 0, 0), (0, 0, -.43), .096, .084)],
@@ -60,7 +59,6 @@ def make(box_xml):
             for g in old: b.remove(g)
             add(b, at + 1, shapes, part, side, 1)
         else:
-            old[0].set('friction', RUBBER)
             if part == 'hand': palm(b, old[0])
             else: finger(b, old[0], part.rstrip('2'), part.endswith('2'))
     flab(root, m)
@@ -94,7 +92,7 @@ def grow(e, k, x=1):
 
 def palm(b, g):
     """bigger and thicker; the spot he reaches with stays as far under his skin as the box man's"""
-    x, y, z = map(float, g.get('size').split()); grow(g, BIG); g.set('size', text((*PALM, z * BIG))); g.set('user', '0.022 0 0')
+    x, y, z = map(float, g.get('size').split()); grow(g, BIG); g.set('friction', RUBBER); g.set('size', text((*PALM, z * BIG))); g.set('user', '0.022 0 0')
     spot = b.find('site'); u, v, w = map(float, spot.get('pos').split()); spot.set('pos', text((u, v + math.copysign(PALM[1] - y, v), w)))
 
 
