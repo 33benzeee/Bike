@@ -187,7 +187,7 @@ The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`
 | `sit`, `knee` | 0.8, 1.4 | hips and knees on the way down (rad) |
 | `early` | 0.92 | hips lower than this (m) and dropping counts as falling |
 
-**Holding on** (`GRAB` in `src/surroundings.js`): `reach` 0.85 m, `from` 0.45 (the wobble that sets it
+**Holding on** (`GRAB` in `src/surroundings.js`): `reach` 0.95 m, `from` 0.45 (the wobble that sets it
 off), `slip` 0.11 m, `thin` 0.05 m (half as thick as this can be gripped, others only leaned on).
 **Carrying** (`CARRY` and `HOLD` in `src/hands.js`): 14 kg; `squeeze` 10 N per kg.
 **Hands** (`GRIPS` and `FINGERS` in `src/fingers.js`): one line per hand shape; `strength` of his grip,

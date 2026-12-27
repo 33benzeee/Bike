@@ -4,7 +4,7 @@
 import { nearest, place } from './things.js';
 import { quat, matrix } from './level.js';
 
-export const GRAB = { reach: 0.85, from: 0.45, slip: 0.11, shut: 0.04, after: 0.8, thin: 0.05, calm: 0.8 };   // arm's length from the shoulder (m); wobble that sets it off; how far his palm may slide off a rail before he has lost it (m); how near the palm is when the fingers start to close (m); how long he keeps trying once he is steady (s); half thickness of what a hand goes round (m); how long he holds on once steady (s)
+export const GRAB = { reach: 0.95, from: 0.45, slip: 0.11, shut: 0.055, after: 0.8, thin: 0.05, calm: 0.8 };   // arm's length from the shoulder (m); wobble that sets it off; how far his palm may slide off a rail before he has lost it (m); how near the palm is when the fingers start to close (m); how long he keeps trying once he is steady (s); half thickness of what a hand goes round (m); how long he holds on once steady (s)
 
 export class Surroundings {
   constructor(A, limbs, motors, fingers, touch, fixed, events) {
