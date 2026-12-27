@@ -27,7 +27,7 @@ export class Sim {
     const tags = this.people.map((_, i) => (i ? `p${i}_` : ''));
     const m = this.m = mj.MjModel.from_xml_string(assemble(files.humanoid, L, PARTS, tags)); this.d = new mj.MjData(m);
     const id = this.id = (t, n) => mj.mj_name2id(m, mj.mjtObj[t].value, n); this.V = {}; this.views();
-    this.ground = new GroundMap(...(L.map || [])).build((x, y) => topOf(L.fixed, x, y));
+    let row, near; this.ground = new GroundMap(...(L.map || [])).build((x, y) => { if (x !== row) { row = x; near = L.fixed.filter((b) => Math.abs(x - b.p[0]) <= spread(b)[0]); } return near.length ? topOf(near, x, y) : 0; });      // row by row, with only the blocks that lie across that row
     for (const o of L.loose) { o.id = id('mjOBJ_BODY', o.name); const j = id('mjOBJ_JOINT', o.name); o.qadr = m.jnt_qposadr[j]; o.dadr = m.jnt_dofadr[j]; o.massAt = o.id; }
     wardrobe.tag(this.hats, id, m);
     for (const k of L.machines) k.id = id('mjOBJ_BODY', k.body);
@@ -141,11 +141,14 @@ export class Sim {
   }
 }
 
+/** how far a block reaches from its middle along x and along y, however it is turned */
+const spread = (b) => (b.out ||= ((R) => [0, 3].map((r) => Math.abs(R[r]) * b.s[0] + Math.abs(R[r + 1]) * b.s[1] + Math.abs(R[r + 2]) * b.s[2] + 1e-6))(b.R || (b.R = matrix(quat(b)))));
+
 /** height of the ground at a point: the top of whatever is built there, leaving out anything he can walk under */
 export function topOf(fixed, x, y) {
   let best = 0; const spans = [];
   for (const b of fixed) {
-    const R = b.R || (b.R = matrix(quat(b)));
+    const far = spread(b); if (Math.abs(x - b.p[0]) > far[0] || Math.abs(y - b.p[1]) > far[1]) continue; const R = b.R;
     // ray straight down through an oriented box, slab method
     let lo = -1e9, hi = 1e9; const o = [x - b.p[0], y - b.p[1], 20 - b.p[2]];
     for (let k = 0; k < 3; k++) {
