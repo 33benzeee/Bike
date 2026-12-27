@@ -19,6 +19,7 @@ import { Falls, FALL } from './falls.js';
 import { Recovery } from './recovery.js';
 import { Surroundings } from './surroundings.js';
 import { Fingers } from './fingers.js';
+import { Belief } from './belief.js';
 import { traits, character } from './traits.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -39,7 +40,7 @@ export class Dummy {
     // later layers talk over earlier ones
     this.motors.layer('idle', { rise: 2.5, fall: 5, speed: 7 }); this.reflex = new Reflex(A, this.who, this.limbs, this.motors, this.events); this.falling = new Falls(A, this.limbs, this.motors, this.who);
     this.fingers = new Fingers(m, A, V, this.who, this.motors, this.limbs);
-    this.around = new Surroundings(A, this.limbs, this.motors, this.fingers, this.touch, level.fixed, this.events); this.hands = new Hands(A, V, this.f, level.loose, this.limbs, this.motors, this.fingers, this.touch, this.events);
+    this.belief = new Belief(A, V, this.touch); this.around = new Surroundings(A, this.limbs, this.motors, this.fingers, this.touch, this.belief, level.fixed, this.events); this.hands = new Hands(A, V, this.f, level.loose, this.limbs, this.motors, this.fingers, this.touch, this.belief, this.events);
     this.eyes = new Foresight(A, this.who); this.loose = level.loose; this.things = level.loose.concat(level.movers || []);
     this.muscle = 1; this.damping = 1; this.stiff = 1; this.setTraits(); this.clear();
   }

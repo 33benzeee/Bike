@@ -214,6 +214,7 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | `src/falls.js`, `src/recovery.js` | Going down, getting up |
 | `src/fingers.js` | Hand shapes, wrists, grip, and the jokes |
 | `src/surroundings.js`, `src/hands.js` | Support from walls and rails; grabbing, carrying, tossing |
+| `src/belief.js` | What he may reach for, and where he believes it is. His eyes plug in here |
 | `src/traits.js` | Who he is |
 | `src/view.js`, `src/main.js`, `src/input.js`, `src/sound.js` | Drawing, loop and camera, controls, thuds |
 | `train/env.cpp`, `train/gym.py`, `train/ppo.py`, `train/school.py` | The gym, its lessons, and the learning |

@@ -1,15 +1,15 @@
 // What is around him that could hold him: walls, rails, tables, heavy crates. When he is losing his
 // balance and something solid is within reach on the side he is going, a hand goes there. A palm
 // on a wall only pushes. Round a rail the fingers close and hold: as hard as they can, no harder.
-import { nearest, place } from './things.js';
+import { nearest } from './things.js';
 import { quat, matrix } from './level.js';
 
 export const GRAB = { reach: 0.95, from: 0.45, slip: 0.11, shut: 0.055, after: 0.8, thin: 0.05, calm: 0.8 };   // arm's length from the shoulder (m); wobble that sets it off; how far his palm may slide off a rail before he has lost it (m); how near the palm is when the fingers start to close (m); how long he keeps trying once he is steady (s); half thickness of what a hand goes round (m); how long he holds on once steady (s)
 
 export class Surroundings {
-  constructor(A, limbs, motors, fingers, touch, fixed, events) {
-    Object.assign(this, { A, limbs, motors, fingers, touch, events }); motors.layer('support', { rise: 10, fall: 4, speed: 16 });
-    this.solid = fixed.map((b) => ({ p: b.p, s: b.s, R: b.R || (b.R = matrix(quat(b))), rail: b.rail || [0, 1, 2].filter((k) => b.s[k] < GRAB.thin).length >= 2 }));
+  constructor(A, limbs, motors, fingers, touch, belief, fixed, events) {
+    Object.assign(this, { A, limbs, motors, fingers, touch, belief, events }); motors.layer('support', { rise: 10, fall: 4, speed: 16 });
+    this.solid = fixed.map((b, i) => ({ i, p: b.p, s: b.s, R: b.R || (b.R = matrix(quat(b))), rail: b.rail || [0, 1, 2].filter((k) => b.s[k] < GRAB.thin).length >= 2 }));
     this.hold = [null, null]; this.calm = 0; this.shut = [0, 0]; this.miss = [0, 0];
   }
   letGo() { this.hold = [null, null]; this.shut = [0, 0]; }
@@ -29,7 +29,7 @@ export class Surroundings {
       if (h) { any = this.keep(V, s, h, palm, sh) || any; continue; }
       if (!go) { this.shut[s] = 0; continue; }
       const ax = f.c * f.comv[0] - f.s * f.comv[1] + f.c * f.up[0] - f.s * f.up[1], ay = f.s * f.comv[0] + f.c * f.comv[1] + f.s * f.up[0] + f.c * f.up[1]; let best = null, bd = GRAB.reach;
-      const list = this.solid.concat(loose.filter((o) => o.mass > 30 && o.kind === 'box').map((o) => ({ ...place(V, o), s: o.s, o })));
+      const list = this.solid.filter((q) => this.belief.fixed(q.i)); for (const o of loose) { const it = o.mass > 30 && o.kind === 'box' && this.belief.thing(o); if (it) list.push({ ...it.at, s: o.s, o }); }
       for (const q of list) {
         const n = nearest(q.p, q.R, q.s, [sh[0], sh[1], sh[2] - 0.15]), d = Math.hypot(n[0] - sh[0], n[1] - sh[1], n[2] - sh[2]), to = (n[0] - sh[0]) * ax + (n[1] - sh[1]) * ay; if (n[2] - f.gnd < 0.45) continue;
         const side = -f.s * (n[0] - f.x) + f.c * (n[1] - f.y), cost = d + (to < 0 ? 0.25 : 0) + (side * (s ? -1 : 1) < -0.25 ? 0.3 : 0) - (q.rail ? 0.15 : 0); if (cost < bd) { bd = cost; best = { q, n }; }
