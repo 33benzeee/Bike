@@ -4,7 +4,7 @@
 import { nearest } from './things.js';
 import { quat, matrix } from './level.js';
 
-export const GRAB = { reach: 0.95, from: 0.45, slip: 0.11, shut: 0.04, after: 0.8, thin: 0.05, calm: 0.8, hook: 0.08 };   // arm's length from the shoulder (m); wobble that sets it off; how far his palm may slide off a rail before he has lost it (m); how near the palm is when the fingers start to close (m); how long he keeps trying once he is steady (s); half thickness of what a hand goes round (m); how long he holds on once steady (s); how near the palm is when the fingers bend to hook over it (m)
+export const GRAB = { reach: 0.95, from: 0.45, slip: 0.11, shut: 0.055, after: 0.8, thin: 0.05, calm: 0.8 };   // arm's length from the shoulder (m); wobble that sets it off; how far his palm may slide off a rail before he has lost it (m); how near the palm is when the fingers start to close (m); how long he keeps trying once he is steady (s); half thickness of what a hand goes round (m); how long he holds on once steady (s)
 
 export class Surroundings {
   constructor(A, limbs, motors, fingers, touch, belief, fixed, events) {
@@ -53,7 +53,7 @@ export class Surroundings {
     let ox = r.on[0] - sh[0], oy = r.on[1] - sh[1]; const k = ox * r.d[0] + oy * r.d[1]; ox -= k * r.d[0]; oy -= k * r.d[1]; const l = Math.hypot(ox, oy) || 1; ox /= l; oy /= l;       // outwards, across the rail
     const x = [palm[0] - r.on[0], palm[1] - r.on[1], palm[2] - r.on[2]], a = x[0] * r.d[0] + x[1] * r.d[1] + x[2] * r.d[2]; r.near = Math.hypot(x[0] - a * r.d[0], x[1] - a * r.d[1], x[2] - a * r.d[2]);
     if (this.fingers.closed(s) > 0.88) this.miss[s] = 0.15; else this.miss[s] = Math.max(0, this.miss[s] - this.dt);      // a fist with nothing in it: open up and try again
-    const close = !this.miss[s] && r.near < (this.hold[s] ? 0.075 : GRAB.shut) + r.half, hook = !this.miss[s] && r.near < GRAB.hook, side = -((palm[0] - r.on[0]) * ox + (palm[1] - r.on[1]) * oy), above = palm[2] - r.on[2], up = close || hook || Math.abs(side) < 0.05 ? -0.03 : r.half + 0.07, to = [r.on[0], r.on[1], r.on[2] + up];
+    const close = !this.miss[s] && r.near < (this.hold[s] ? 0.075 : GRAB.shut) + r.half, hook = !this.miss[s] && r.near < 0.12, side = -((palm[0] - r.on[0]) * ox + (palm[1] - r.on[1]) * oy), above = palm[2] - r.on[2], up = close || hook || Math.abs(side) < 0.05 ? -0.03 : r.half + 0.07, to = [r.on[0], r.on[1], r.on[2] + up];
     const q = this.limbs.point(V, s, to, { stiff: close ? 2.5 : 1.5 }); for (let i = 0; i < 4; i++) this.motors.ask('support', 15 + 4 * s + i, q[i]);
     const w = Math.max(-1.75, Math.min(0.2, r.near < 0.2 ? Math.atan2(-above, side) : -1.25)), u = Math.cos(w), v = Math.sin(w);      // palm towards the rail from wherever it is, fingers over the top
     this.fingers.ask(s, close ? 'grip' : hook ? 'hook' : 'over', [u * ox, u * oy, v], 1, [-v * ox, -v * oy, u]);
