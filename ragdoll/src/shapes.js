@@ -29,14 +29,15 @@ function rod(r0, r1, half, k = 1) {
   return g;
 }
 
-/** a box with round edges of radius r; drop: how much lower its front is than its back */
-function pillow(h, r, drop = 0) {
-  r = Math.min(r, ...h); const n = r > 0.012 ? 10 : 6, g = new THREE.BoxGeometry(2, 2, 2, n, n, n), P = g.attributes.position, N = g.attributes.normal, [hx, , hz] = h; g.deleteAttribute('uv');
+/** a box with round edges of radius r; drop: how much lower its front is than its back; hang: how much further down it goes */
+function pillow([hx, hy, hz], r, drop = 0, hang = 0) {
+  hz += hang / 2; const h = [hx, hy, hz];
+  r = Math.min(r, ...h); const n = r > 0.012 ? 10 : 6, g = new THREE.BoxGeometry(2, 2, 2, n, n, n), P = g.attributes.position, N = g.attributes.normal; g.deleteAttribute('uv');
   for (let i = 0; i < P.count; i++) {
     const c = [P.getX(i), P.getY(i), P.getZ(i)].map((v, k) => { const in_ = h[k] - r, u = Math.abs(v), edge = 0.6; return [Math.sign(v) * (u < edge ? (u / edge) * in_ : in_), u < edge ? 0 : (Math.sign(v) * (u - edge)) / (1 - edge)]; });      // the outer part of every face goes round the edge
     const out = c.map((q) => Math.tan((q[1] * Math.PI) / 4)), l = Math.hypot(...out) || 1, m = out.map((v) => v / l), p = c.map((q, k) => q[0] + m[k] * r);
     if (drop) { const t = (p[2] + hz) / (2 * hz), f = drop * (0.5 - (p[0] + hx) / (2 * hx)), up = m[2] / (1 + f / (2 * hz)); m[0] += (t * drop * up) / (2 * hx); m[2] = up; p[2] += t * f; const q = Math.hypot(...m); m.forEach((v, k) => { m[k] = v / q; }); }
-    P.setXYZ(i, ...p); N.setXYZ(i, ...m);
+    P.setXYZ(i, p[0], p[1], p[2] - hang / 2); N.setXYZ(i, ...m);
   }
   return g;
 }
@@ -45,8 +46,8 @@ function pillow(h, r, drop = 0) {
 export function solid(m, b, k = 1) {
   const all = [], T = m.geom_type, S = m.geom_size, U = m.geom_user, nu = m.nuser_geom;
   for (let g = m.body_geomadr[b], end = g + m.body_geomnum[b]; g < end; g++) {
-    const s = [S[3 * g], S[3 * g + 1], S[3 * g + 2]], u = nu > 1 ? [U[nu * g], U[nu * g + 1]] : [0, 0], fine = k * Math.min(1, Math.max(0.5, 0.35 + 9 * s[0]));
-    const shape = T[g] === CAPSULE ? rod(u[1] || s[0], u[0] || s[0], s[1], fine) : T[g] === BOX ? pillow(s, u[0] || 0.004, u[1]) : egg(T[g] === ELLIPSOID ? s : [s[0], s[0], s[0]], u[0], u[1], fine);
+    const s = [S[3 * g], S[3 * g + 1], S[3 * g + 2]], u = [0, 1, 2].map((i) => (i < nu ? U[nu * g + i] : 0)), fine = k * Math.min(1, Math.max(0.5, 0.35 + 9 * s[0])); if (u[0] < 0 && T[g] === BOX) continue;
+    const shape = T[g] === CAPSULE ? rod(u[1] || s[0], u[0] || s[0], s[1], fine) : T[g] === BOX ? pillow(s, u[0] || 0.004, u[1], u[2]) : egg(T[g] === ELLIPSOID ? s : [s[0], s[0], s[0]], u[0], u[1], fine);
     const q = 4 * g, p = 3 * g, Q = m.geom_quat, P = m.geom_pos; shape.applyQuaternion(new THREE.Quaternion(Q[q + 1], Q[q + 2], Q[q + 3], Q[q])); shape.translate(P[p], P[p + 1], P[p + 2]); all.push(shape);
   }
   const out = new THREE.BufferGeometry(), pos = [], nor = [], idx = []; let n = 0;
