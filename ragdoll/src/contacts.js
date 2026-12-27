@@ -7,12 +7,12 @@ import { gap, speedOf } from './things.js';
 export const REGION = { pelvis: 'belly', belly: 'belly', chest: 'chest', head: 'head', thigh_L: 'legL', shin_L: 'legL', foot_L: 'legL', thigh_R: 'legR', shin_R: 'legR', foot_R: 'legR', uparm_L: 'armL', forearm_L: 'armL', hand_L: 'armL', uparm_R: 'armR', forearm_R: 'armR', hand_R: 'armR' };
 
 export class Touch {
-  constructor(A, m, d) { this.A = A; this.m = m; this.d = d; this.spots = Array.from({ length: 16 }, () => null); this.now = new Float64Array(16); this.peak = new Float64Array(16); this.at = new Float64Array(16); this.dir = new Float64Array(48); this.quiet = new Float64Array(16); this.last = new Float64Array(16); this.acc = new Float64Array(16); this.jolt = new Float64Array(16); this.open = []; }
+  constructor(A, m, d) { this.A = A; this.m = m; this.d = d; this.foot = A.parts.map((p) => p.startsWith('foot')); this.spots = Array.from({ length: 16 }, () => null); this.now = new Float64Array(16); this.peak = new Float64Array(16); this.at = new Float64Array(16); this.dir = new Float64Array(48); this.quiet = new Float64Array(16); this.last = new Float64Array(16); this.acc = new Float64Array(16); this.jolt = new Float64Array(16); this.open = []; }
   clear() { for (const k of ['now', 'peak', 'at', 'quiet', 'last', 'acc', 'jolt']) this[k].fill(0); this.open.length = 0; }
 
   sample(V) {
     const s = V.sensordata, a = this.A.press0;
-    for (let i = 0; i < 16; i++) { const x = s[a + 3 * i], y = s[a + 3 * i + 1], z = s[a + 3 * i + 2], F = this.now[i] = Math.hypot(x, y, z); this.acc[i] = 0.8 * this.acc[i] + 0.005 * F; if (this.acc[i] > this.jolt[i]) this.jolt[i] = this.acc[i]; if (F > this.peak[i]) { this.peak[i] = F; this.dir[3 * i] = x / F; this.dir[3 * i + 1] = y / F; this.dir[3 * i + 2] = z / F; if (F > 120 && F > 1.3 * this.at[i] && !this.A.parts[i].startsWith('foot')) { this.at[i] = F; this.spots[i] = this.skin(V, i); } } }
+    for (let i = 0; i < 16; i++) { const x = s[a + 3 * i], y = s[a + 3 * i + 1], z = s[a + 3 * i + 2], F = this.now[i] = Math.hypot(x, y, z); this.acc[i] = 0.8 * this.acc[i] + 0.005 * F; if (this.acc[i] > this.jolt[i]) this.jolt[i] = this.acc[i]; if (F > this.peak[i]) { this.peak[i] = F; this.dir[3 * i] = x / F; this.dir[3 * i + 1] = y / F; this.dir[3 * i + 2] = z / F; if (F > 120 && F > 1.3 * this.at[i] && !this.foot[i]) { this.at[i] = F; if (this.quiet[i] <= 0.02 || 1.3 * F >= 1.5 * (this.last[i] - 4000 * 0.02)) this.spots[i] = this.skin(V, i); } } }        // asking the engine for its contacts is slow: only when take() below may call it a knock
   }
 
   /** where on a part something is pressing right now, in that part's own frame (m): the middle of its contacts, or else the side the push comes from */
