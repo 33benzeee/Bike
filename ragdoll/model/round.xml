@@ -14,7 +14,7 @@
     <!--LEVEL-->
     <body name="pelvis" pos="0 0 0.965">
       <freejoint name="root"/>
-      <inertial pos="0 0 0.01" quat="1 0 0 0" mass="10" diaginertia="0.088833 0.041163 0.092497"/><geom name="pelvis" type="ellipsoid" pos="0 0 -0.05" size="0.12 0.172 0.115" user="0 0 0"/><geom name="pelvis2" type="ellipsoid" pos="0 0 0.04" size="0.119 0.168 0.1" user="0 0 0"/><body name="thigh_L" pos="0 0.092 -0.04">
+      <inertial pos="0 0 0.01" quat="1 0 0 0" mass="10" diaginertia="0.088833 0.041163 0.092497"/><geom name="pelvis" type="ellipsoid" pos="0 0 -0.05" size="0.12 0.172 0.115" user="0 0 0"/><body name="thigh_L" pos="0 0.092 -0.04">
         <joint name="hip_yaw_L" axis="0 0 1" range="-0.7 0.8"/>
         <joint name="hip_roll_L" axis="1 0 0" range="-0.35 0.9"/>
         <joint name="hip_pitch_L" axis="0 1 0" range="-2.2 0.8"/>
@@ -42,12 +42,12 @@
           </body>
         </body>
       </body>
-      <body name="belly" pos="0 0 0.09">
+      <body name="spine" pos="0 0 0.09">
         <joint name="waist_yaw" axis="0 0 1" range="-0.8 0.8"/>
         <joint name="waist_roll" axis="1 0 0" range="-0.5 0.5"/>
-        <inertial pos="0 0 0.065" quat="1 0 0 0" mass="7" diaginertia="0.040703 0.023529 0.041365"/><geom name="belly" type="ellipsoid" pos="0 0 0.045" size="0.121 0.168 0.1" user="0 0 0"/><body name="chest" pos="0 0 0.13">
+        <inertial pos="0 0 0.08" quat="1 0 0 0" mass="4" diaginertia="0.016603 0.0074293 0.015365"/><body name="belly"><joint name="flab_x" type="slide" axis="1 0 0" range="-0.04 0.04" stiffness="1213" damping="19.3" armature="0" springref="0"/><joint name="flab_y" type="slide" axis="0 1 0" range="-0.04 0.04" stiffness="1066" damping="18.1" armature="0" springref="0"/><joint name="flab_z" type="slide" axis="0 0 1" range="-0.04 0.04" stiffness="996" damping="17.5" armature="0" springref="0.02955"/><inertial pos="0 0 0.045" mass="3" diaginertia="0.022 0.014 0.026"/><geom name="belly" type="ellipsoid" pos="0 0 -0.05" size="0.119 0.168 0.1" user="0 0 0"/><geom name="belly2" type="ellipsoid" pos="0 0 0.045" size="0.121 0.168 0.1" user="0 0 0"/><geom name="belly3" type="ellipsoid" pos="0 0 0.15" size="0.123 0.17 0.11" user="0 0 0"/></body><body name="chest" pos="0 0 0.13">
           <joint name="waist_pitch" axis="0 1 0" range="-0.45 1.25"/>
-          <inertial pos="0 0 0.155" quat="1 0 0 0" mass="17" diaginertia="0.25755 0.15442 0.20542"/><geom name="chest" type="ellipsoid" pos="0 0 0.02" size="0.123 0.17 0.11" user="0 0 0"/><geom name="chest2" type="capsule" fromto="0 -0.09 0.185 0 0.09 0.185" size="0.12" user="0.12 0.12 0"/><geom name="chest3" type="ellipsoid" pos="-0.008 0 0.222" size="0.08 0.23 0.106" user="0 0 0"/><geom name="chest4" type="sphere" pos="0 0.194 0.212" size="0.085"/><geom name="chest5" type="sphere" pos="0 -0.194 0.212" size="0.085"/><body name="head" pos="0.005 0 0.32">
+          <inertial pos="0 0 0.155" quat="1 0 0 0" mass="17" diaginertia="0.25755 0.15442 0.20542"/><geom name="chest" type="capsule" fromto="0 -0.09 0.185 0 0.09 0.185" size="0.12" user="0.12 0.12 0"/><geom name="chest2" type="ellipsoid" pos="-0.008 0 0.222" size="0.08 0.23 0.106" user="0 0 0"/><geom name="chest3" type="sphere" pos="0 0.194 0.212" size="0.085"/><geom name="chest4" type="sphere" pos="0 -0.194 0.212" size="0.085"/><body name="head" pos="0.005 0 0.32">
             <joint name="neck_yaw" axis="0 0 1" range="-1.2 1.2" armature="0.006"/>
             <joint name="neck_pitch" axis="0 1 0" range="-0.7 0.7" armature="0.006"/>
             <inertial pos="0.012 0 0.15" quat="1 0 0 0" mass="4.5" diaginertia="0.027276 0.029766 0.020742"/><geom name="head" type="capsule" fromto="0.004 0 0.01 0.008 0 0.06" size="0.066" user="0.072 0.06 0"/><geom name="head2" type="ellipsoid" pos="0.01 0 0.124" size="0.107 0.102 0.137" user="0.05 0.1 0"/><geom name="head3" type="sphere" pos="0.098 0.039 0.142" size="0.025" contype="0" conaffinity="0"/><geom name="head4" type="sphere" pos="0.098 -0.039 0.142" size="0.025" contype="0" conaffinity="0"/></body>
@@ -122,7 +122,7 @@
     <exclude body1="forearm_R" body2="little_R"/>
     <exclude body1="hand_R" body2="thumb2_R"/>
     <exclude body1="forearm_R" body2="thumb_R"/>
-  </contact>
+  <exclude body1="belly" body2="pelvis"/><exclude body1="belly" body2="chest"/></contact>
   <tendon>
     <fixed name="index_L"><joint joint="index_L" coef="1"/><joint joint="index2_L" coef="0.8"/></fixed>
     <fixed name="middle_L"><joint joint="middle_L" coef="1"/><joint joint="middle2_L" coef="0.8"/></fixed>

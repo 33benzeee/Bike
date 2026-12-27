@@ -26,9 +26,9 @@ FINGERS = {'index': (.0485, -.11), 'middle': (.0165, -.03), 'ring': (-.0155, .05
 PALM, FAT, FAT_THUMB, BIG = (.063, .026), .0178, .0195, 1.2      # half sizes; radius of his fingers; how much longer than the box man's
 
 ROUND = {
-    'pelvis': [egg((0, 0, -.05), (.12, .172, .115)), egg((0, 0, .04), (.119, .168, .1))],
-    'belly': [egg((0, 0, .045), (.121, .168, .1))],
-    'chest': [egg((0, 0, .02), (.123, .17, .11)), rod((0, -.09, .185), (0, .09, .185), .12, .12), egg((-.008, 0, .222), (.08, .23, .106)), shoulder(1), shoulder(-1)],
+    'pelvis': [egg((0, 0, -.05), (.12, .172, .115))],
+    'belly': [egg((0, 0, -.05), (.119, .168, .1)), egg((0, 0, .045), (.121, .168, .1)), egg((0, 0, .15), (.123, .17, .11))],      # three rolls, all in one soft lump, see flab()
+    'chest': [rod((0, -.09, .185), (0, .09, .185), .12, .12), egg((-.008, 0, .222), (.08, .23, .106)), shoulder(1), shoulder(-1)],
     'head': [rod((.004, 0, .01), (.008, 0, .06), .072, .06), egg((.01, 0, .124), (.107, .102, .137), .05, .1), button((.098, .039, .142)), button((.098, -.039, .142))],
     'uparm_L': uparm(1), 'uparm_R': uparm(-1),
     'forearm': [rod((0, 0, 0), (0, 0, -.243), .05, .043)],
@@ -36,6 +36,10 @@ ROUND = {
     'shin': [rod((0, 0, 0), (0, 0, -.42), .073, .066)],
     'foot': [dict(type='box', pos=(.055, 0, -.0335), size=(.13, .064, .0285), user=(.014, .034, .013))],      # the part above the sole
 }
+
+
+# His belly hangs on him by springs, a real weight that swings behind the rest of him: heavy (kg), how often it swings (per second), how soon that dies out (1: at once), how far it goes (m)
+FLAB = dict(mass=3.0, spin=(.022, .014, .026), at=(0, 0, .045), swing=(3.2, 3.0, 2.9), calm=.16, far=.04)
 
 
 def text(v): return ' '.join(f'{x:.5g}' for x in v) if isinstance(v, tuple) else f'{v:g}'
@@ -54,8 +58,25 @@ def make(box_xml):
             for k, s in enumerate(ROUND.get(part) or ROUND[name]): b.insert(at + 1 + k, ET.Element('geom', name=name if not k and old else f'{part}{k + 1 + (not old)}{"_" + side if side else ""}', **{a: text(v) if a != 'type' else v for a, v in s.items()}))
         elif part == 'hand': grow(old[0], BIG); old[0].set('size', text((*PALM, float(old[0].get('size').split()[2]) * BIG))); old[0].set('user', '0.022 0 0')
         else: finger(b, old[0], part.rstrip('2'), part.endswith('2'))
+    flab(root, m)
     xml = ET.tostring(root, encoding='unicode').replace(' />', '/>') + '\n'
     return xml
+
+
+def flab(root, m):
+    """split his belly in two: a stiff spine that keeps the joints, and the rolls, sprung three ways. Together they weigh and turn like the box man's belly."""
+    spine = next(b for b in root.iter('body') if b.get('name') == 'belly'); spine.set('name', 'spine'); i = m.body('belly').id; F = FLAB
+    soft = ET.Element('body', name='belly'); rolls = spine.findall('geom'); hull = spine.find('inertial')
+    for k, (axis, f) in enumerate(zip('xyz', F['swing'])):
+        stiff = F['mass'] * (6.2832 * f) ** 2; ET.SubElement(soft, 'joint', name=f'flab_{axis}', type='slide', axis=('1 0 0', '0 1 0', '0 0 1')[k], range=f'-{F["far"]} {F["far"]}', stiffness=f'{stiff:.0f}',
+                                                             damping=f'{2 * F["calm"] * (stiff * F["mass"]) ** .5:.1f}', armature='0', springref=f'{9.81 * F["mass"] / stiff if axis == "z" else 0:.4g}')
+    ET.SubElement(soft, 'inertial', pos=text(F['at']), mass=text(F['mass']), diaginertia=text(F['spin']))
+    for g in rolls: spine.remove(g); soft.append(g)
+    M, at, I = float(m.body_mass[i]), m.body_ipos[i], m.body_inertia[i]; rest = M - F['mass']; mid = [(M * a - F['mass'] * b) / rest for a, b in zip(at, F['at'])]
+    d = [(a - b) ** 2 for a, b in zip(at, F['at'])]; e = [(a - b) ** 2 for a, b in zip(at, mid)]; other = lambda v, k: sum(v) - v[k]
+    hull.set('pos', text(tuple(mid))); hull.set('mass', text(rest)); hull.set('diaginertia', text(tuple(float(I[k]) - F['spin'][k] - F['mass'] * other(d, k) - rest * other(e, k) for k in range(3))))
+    spine.insert(list(spine).index(hull) + 1, soft); no = root.find('contact')
+    for b in ('pelvis', 'chest'): no.append(ET.Element('exclude', body1='belly', body2=b))
 
 
 def grow(e, k, x=1):
