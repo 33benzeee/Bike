@@ -10,7 +10,8 @@ export const FALL = {
   reach: 0.75,                                    // how far out he puts his hands (m)
   soft: 0.9, brace: 1.35,                // muscle tone while tumbling, and in his arms
   right: 1, side: 0.7, back: 1.2, front: 0.6,     // pulling his head away from the ground: how much of it, and how far his waist bends sideways, forwards when he lands on his back, backwards when he lands on his front (rad)
-  sit: 0.8, knee: 1.4,                            // hips and knees while going down (rad)
+  sit: 0.8, knee: 1.4,                            // hips and knees while going down (rad), on an ordinary fall. Then:
+  tuck: 0.35, under: 0.35,                        // how much more they fold when he goes fast with room to fall, and how much more the leg on the side that comes down first folds
   early: 0.92,                                     // hips lower than this (m) and still dropping counts as going
 };
 
@@ -21,14 +22,14 @@ export class Falls {
   /** will he be, any moment? */
   going(f, wobble) { return wobble > 0.9 && f.up[2] < FALL.tip + 0.2 && f.comv[2] < -FALL.drop && f.h < FALL.early; }
 
-  start() { this.on = true; this.t = 0; this.flat = 0; }
+  start() { this.way = null; this.on = true; this.t = 0; this.flat = 0; }
 
   /** @returns true once he has come to rest and it is time to get up */
   update(V, f, ground, busy, dt) {
     this.t += dt; const X = V.xpos, H = 3 * this.A.head, C = 3 * this.A.chest, speed = Math.hypot(...f.comv), head = [X[H], X[H + 1], X[H + 2] + 0.1];
     const vx = f.c * f.comv[0] - f.s * f.comv[1], vy = f.s * f.comv[0] + f.c * f.comv[1], tx = f.c * f.up[0] - f.s * f.up[1], ty = f.s * f.up[0] + f.c * f.up[1];           // which way he is going over, in the world
     let dx = tx + 0.25 * vx, dy = ty + 0.25 * vy; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; const fwd = f.c * dx + f.s * dy, left = -f.s * dx + f.c * dy;
-    const high = head[2] - ground.at(head[0], head[1]);
+    const high = head[2] - ground.at(head[0], head[1]); this.way = { fwd, left, high, speed };
     // whichever side of him is down, his head and shoulders pull the other way. Goes by which way his chest feels gravity
     if (FALL.right) { const Q = 9 * this.A.chest, R = V.xmat, gx = -R[Q + 6], gy = -R[Q + 7], w = FALL.right * (high < 1.3 ? 1 : 0.5); this.motors.ask('catch', 2, gx > 0 ? -FALL.front * gx : -FALL.back * gx, w); this.motors.ask('catch', 1, FALL.side * clamp(1.5 * gy, -1, 1), w); }
     if (high > 0.28 && !busy && f.comv[2] < 0.3) for (let s = 0; s < 2; s++) {          // hands to meet the ground
@@ -43,8 +44,13 @@ export class Falls {
   /** arm round the head */
   shield(V, s, head, f) { const sg = s ? -1 : 1, q = this.limbs.point(V, s, [head[0] + 0.1 * f.c - 0.12 * f.s * sg, head[1] + 0.1 * f.s + 0.12 * f.c * sg, head[2] + 0.06]); for (let k = 0; k < 4; k++) this.motors.ask('catch', 15 + 4 * s + k, q[k], 0.8); }
 
-  /** what the rest of the body does: fold at the hips and knees, and give */
+  /**
+   * What the legs do. They fold, more so the faster he goes and the further there is to fall. Going over sideways the leg
+   * that comes down first folds, and the other one stays out to stop him rolling.
+   */
   think(obs, out) {
-    const A = this.A, sc = A.scale.getup, curl = { hip_pitch: -FALL.sit, knee: FALL.knee, waist_pitch: 0.35 }; for (let i = 0; i < NA; i++) out[i] = sc[i] ? ((curl[A.names[i].replace(/_[LR]$/, '')] ?? A.neutral[i]) - A.neutral[i]) / sc[i] : 0;
+    const A = this.A, sc = A.scale.getup, { left, high, speed } = this.way || { left: 0, high: 1, speed: 1 }, hurry = 1 + FALL.tuck * clamp(0.5 * (speed - 1.2) + 0.5 * (high - 0.8), -1, 1);
+    const curl = (n) => { const S = n.endsWith('_L') ? 1 : -1, down = FALL.under * S * left; switch (n.replace(/_[LR]$/, '')) { case 'hip_pitch': return -FALL.sit * hurry * (1 + down); case 'knee': return FALL.knee * hurry * (1 + down); case 'waist_pitch': return 0.35 * hurry; } };
+    for (let i = 0; i < NA; i++) out[i] = sc[i] ? ((curl(A.names[i]) ?? A.neutral[i]) - A.neutral[i]) / sc[i] : 0;
   }
 }

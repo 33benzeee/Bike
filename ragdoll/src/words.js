@@ -76,7 +76,6 @@ export const MOODS = {
   'Peeks out': ['Is it gone?', 'Safe? Safe', 'One eye at a time'],
   'Hops about on one leg': ['Ow, ow, ow', 'Hopping mad', 'The other leg is fine'],
   'Holds his backside': ['Right in the dignity', 'Ow, his backside', 'That was personal'],
-  'Brushes himself off': ['Nothing happened here', 'Good as new', 'Dust. Only dust'],
   'Shakes a fist': ['A strongly worded fist', 'Why, you', 'Shaking a fist at physics'],
   'Seeing stars': ['Seeing stars', 'Counting birds', 'Which way is up?'],
   'Double take': ['Wait, WHAT', 'Hang on', 'Was that a box?'],
