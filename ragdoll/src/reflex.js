@@ -5,7 +5,6 @@
 // they may be too late or not enough. Reacting matters more to him than stopping the thing.
 import { NA } from './senses.js';
 import { NECK } from './poses.js';
-import { place } from './things.js';
 import { gauss } from './balance.js';
 import { Feelings } from './feelings.js';
 import { Antics } from './antics.js';
@@ -99,7 +98,7 @@ export class Reflex {
     const plan = [...this.plans.values()].find((p) => p.t.o === thing), F = this.feelings, k = clamp(h.force / 2200, 0, 1), B = h.dir.map((v) => -v), ahead = f.c * B[0] + f.s * B[1], left = f.c * B[1] - f.s * B[0], again = F.t - (F.struck.get(thing) ?? -9) < 0.5; if (h.force < 250 || again || F.came(thing, V, f) < 0.8) return;      // his own doing if it was not coming at him
     const l = Math.hypot(ahead, left) || 1, fresh = !plan || plan.for < plan.wait, jolt = fresh ? 0.55 + 0.35 * k + 0.4 * (F.fear - 0.5) : 0.3 * k + 0.25 * (F.fear - 0.3);
     if (fresh && Math.random() < REFLEX.beat * (0.4 + F.drama)) this.sinks = { t: rnd(0.22, 0.45), k: jolt + 0.4 * F.drama, away: Math.sign(left), from: Math.atan2(-left, -ahead) }; else this.scare(jolt, Math.sign(left), false, Math.atan2(-left, -ahead)); F.rattle((0.35 + 0.65 * k) * (fresh ? 1.25 : 0.8));
-    const { p } = place(V, thing), off = clamp((-f.s * (p[0] - f.x) + f.c * (p[1] - f.y)) / 0.15, -1, 1), turn = -off * (ahead / l) + 0.3 * (left / l) * Math.sign(ahead);        // which way the blow spins his shoulders, + to his left
+    const p = h.spot ? this.limbs.spot(V, h.part, h.spot).p : h.at, off = clamp((-f.s * (p[0] - f.x) + f.c * (p[1] - f.y)) / 0.1, -1, 1), turn = -off * (ahead / l) + 0.3 * (left / l) * Math.sign(ahead);        // which way the blow spins his shoulders, by where he felt it, + to his left
     if (!this.reel || k > this.reel.k) this.reel = { k, x: ahead / l, y: left / l, turn, region: h.region, wait: rnd(0.04, 0.09), left: rnd(0.3, 0.45) + 0.2 * k };
     if (this.wasUp) { const src = plan ? plan.src : [f.x - B[0] * 4, f.y - B[1] * 4, f.gnd + 1.5]; F.wonder(thing, src, !fresh); this.after(h, thing, src, ahead / l > 0.3, k); } else { if (F.t - (F.struck.get(thing) ?? -9) > 2.5) { this.hiding = Math.max(this.hiding, 0.3 + 0.5 * F.fear); this.peril = h.at.map((v, i) => v + 1.5 * h.dir[i]); } F.struck.set(thing, F.t); }
   }

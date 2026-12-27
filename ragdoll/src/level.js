@@ -96,7 +96,15 @@ export function buildLevel() {
     const t = 0.08, dir = Math.cos(yaw), cx = x + dir * (Math.cos(a) * L / 2 - Math.sin(a) * t), cz = top - Math.sin(a) * L / 2 - Math.cos(a) * t;
     fixed.push({ mat, p: [cx, y, cz], s: [L / 2, w / 2, t], yaw: 0, pitch: dir * a, roll: 0, ramp: true });
   }
-  return { fixed, loose, machines, xml, top: TOP, spots: { ring: [10.6, -2.7], plate: [-1.6, 8.4], gate: [-3.6, 11.2], vault: [-5.4, 11.2] } };
+  // what he can see, hear and bump into like any other thing. arm: how far out it swings (m); still: a floor
+  const solid = (name) => machines.find((q) => q.body === name).parts.filter((q) => q.mat !== 'metal');
+  const movers = [
+    { name: 'sweeper', kind: 'box', mass: 34, s: [1.95, 0.16, 0.55], p: [-6, 1.6, 0], arm: 1.95, parts: solid('sweeper') },
+    { name: 'bag_0', kind: 'box', mass: 24, s: [0.17, 0.17, 0.42], p: [-5.2, -2.2, 2.35], arm: 1, parts: solid('bag_0') }, { name: 'bag_1', kind: 'box', mass: 24, s: [0.17, 0.17, 0.42], p: [-5.2, -3.6, 2.35], arm: 1, parts: solid('bag_1') },
+    { name: 'gate', kind: 'box', mass: 22, s: [0.07, 0.95, 1.0], p: [-3.27, 11.2, 1.05] },
+    { name: 'seesaw', kind: 'box', mass: 28, s: [1.7, 0.55, 0.04], p: [7.5, -9.5, 0.34], still: true, deck: true }, { name: 'plate', kind: 'box', mass: 2, s: [0.55, 0.55, 0.03], p: [-1.6, 8.4, 0.05], still: true },
+  ];
+  return { fixed, loose, movers, machines, xml, top: TOP, spots: { ring: [10.6, -2.7], plate: [-1.6, 8.4], gate: [-3.6, 11.2], vault: [-5.4, 11.2] } };
 }
 
 /** euler (roll about x, then pitch about y, then yaw about z) -> quaternion w,x,y,z */

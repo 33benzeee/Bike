@@ -58,8 +58,10 @@ export class Antics {
 
   /** a hand goes there. haste: how far ahead of the hand he reaches (m), which is how much of a hurry he is in */
   hand(s, to, haste = 0.6, how, w = 0.9) { if (this.c.holding?.[s]) return; const l = dist(this.palm[s], to); if (l > haste) to = mix(this.palm[s], to, haste / l); const q = this.limbs.point(this.c.V, s, to, how); for (let i = 0; i < 4; i++) this.motors.ask('gag', 15 + 4 * s + i, q[i], w); }
-  /** where he believes the thing is, or where it came from */
-  thing(g) { return g.o || g.D ? this.feelings.spot(this.c.V, g) : g.src || this.side(0); }
+  /** where he believes the thing is, or where it came from. Once he has looked there and it is gone, he looks about for it */
+  thing(g, look = true) {
+    if (!g.o && !g.D) return g.src || this.side(0); const m = (g.mind ??= { o: g.o, D: g.D }), F = this.feelings, p = F.believes(m); if (!look) { m.lost = null; return p; } return m.lost != null || this.off(p) < 0.5 ? F.spot(this.c.V, m) : p;
+  }
   /** a spot a few metres off, this far round from his front */
   side(a, up = 1.45) { const f = this.c.f, y = f.yaw + a; return [f.x + 4 * Math.cos(y), f.y + 4 * Math.sin(y), f.gnd + up]; }
   /** how far round from his front that is (rad, + to his left) */
@@ -94,10 +96,10 @@ export class Antics {
 
   /** Has a look, thinks he knows what it is, and leaves it at that. But something keeps nagging: how hard that was, how near it is, that it is not where he left it. When that adds up his head whips back and the rest of him jumps; and then he has to see it from close by. If it never adds up, that was that */
   double(g, u) {
-    const dt = this.dt, F = this.feelings, p = this.thing(g), a = this.round(p), q = g.o || g.D ? F.seen(g, 0.3) : null, far = Math.hypot(p[0] - this.c.f.x, p[1] - this.c.f.y), fast = q ? Math.hypot(q.v[0], q.v[1]) : 0; g.sure ??= 0;
+    const dt = this.dt, F = this.feelings, p = this.thing(g, !g.idea || !!g.shock), a = this.round(p), q = g.o || g.D ? F.seen(g, 0.3) : null, far = Math.hypot(p[0] - this.c.f.x, p[1] - this.c.f.y), fast = q ? Math.hypot(q.v[0], q.v[1]) : 0; g.sure ??= 0;
     if (!g.idea) {
       g.sure += (dt * (this.off(p) < 0.5 ? (q || !g.o ? 2.6 : 1) : 0.4)) / (g.dice * (0.6 + 0.25 * far) * (1 + fast)); this.face(p, u); u.bend = Math.max(u.bend, 0.12); if (g.sure < 1) return { see: p, doing: 'glances at it' };
-      g.idea = { p: [...p], fast }; g.smug = (0.9 + 0.5 * g.k) * g.dice; g.nag = 0; g.away = Math.abs(a) > 0.15 ? -Math.sign(a) : S1[Math.random() < 0.5 ? 0 : 1];
+      g.idea = { p: [...this.thing(g, false)], fast }; g.smug = (0.9 + 0.5 * g.k) * g.dice; g.nag = 0; g.away = Math.abs(a) > 0.15 ? -Math.sign(a) : S1[Math.random() < 0.5 ? 0 : 1];
     }
     if (!g.shock) {                                                // not his problem
       const wrong = clamp((dist(p, g.idea.p) - 0.05) / 0.4 + 0.5 * Math.max(0, fast - g.idea.fast), 0, 2); g.nag += (0.15 + 0.55 * g.hit * g.k + 0.25 * clamp(1.6 - far, 0, 1) + 1.6 * wrong - 0.15 * g.nag) * dt + 0.22 * Math.sqrt(dt) * gauss(); g.smug -= 0.22 * dt;

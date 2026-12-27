@@ -31,7 +31,7 @@ export class Sim {
     for (const o of L.loose) { o.id = id('mjOBJ_BODY', o.name); const j = id('mjOBJ_JOINT', o.name); o.qadr = m.jnt_qposadr[j]; o.dadr = m.jnt_dofadr[j]; o.massAt = o.id; }
     wardrobe.tag(this.hats, id, m);
     for (const k of L.machines) k.id = id('mjOBJ_BODY', k.body);
-    for (const o of L.movers || []) { o.id = id('mjOBJ_BODY', o.name); o.driven = true; o.vel = (V) => { const b = 6 * o.id, w = V.cvel, c = 3 * m.body_rootid[o.id], r = [0, 1, 2].map((k) => V.xpos[3 * o.id + k] - V.subtree_com[c + k]); return [w[b + 3] + w[b + 1] * r[2] - w[b + 2] * r[1], w[b + 4] + w[b + 2] * r[0] - w[b] * r[2], w[b + 5] + w[b] * r[1] - w[b + 1] * r[0]]; }; }
+    for (const o of L.movers || []) { o.id = id('mjOBJ_BODY', o.name); o.driven = true; if (o.arm) o.spin = (V) => Math.hypot(V.cvel[6 * o.id], V.cvel[6 * o.id + 1], V.cvel[6 * o.id + 2]) * o.arm; o.vel = (V) => { const b = 6 * o.id, w = V.cvel, c = 3 * m.body_rootid[o.id], r = [0, 1, 2].map((k) => V.xpos[3 * o.id + k] - V.subtree_com[c + k]); return [w[b + 3] + w[b + 1] * r[2] - w[b + 2] * r[1], w[b + 4] + w[b + 2] * r[0] - w[b] * r[2], w[b + 5] + w[b] * r[1] - w[b + 1] * r[0]]; }; }
     this.act = { sweeper: id('mjOBJ_ACTUATOR', 'sweeper'), gate: id('mjOBJ_ACTUATOR', 'gate') }; this.motor = (n) => id('mjOBJ_ACTUATOR', n);
     this.joint = (n) => m.jnt_qposadr[id('mjOBJ_JOINT', n)]; this.dof = (n) => m.jnt_dofadr[id('mjOBJ_JOINT', n)]; this.plateQ = this.joint('plate');
     const brains = { walk: new Brain(files.walk), getup: new Brain(files.getup) };
@@ -100,7 +100,7 @@ export class Sim {
       }
     }
     let t = 0;
-    for (const n of this.near) { if (eyes && !eyes.sees(n.o)) continue; const u = x - n.px, v = y - n.py; if (Math.abs(u * n.ax + v * n.ay) < n.sa && Math.abs(u * n.bx + v * n.by) < n.sb) t = Math.max(t, n.top); }
+    for (const n of this.near) { const w = eyes && eyes.where(n.o); if (eyes && !w) continue; const u = x - (w ? w[0] : n.px), v = y - (w ? w[1] : n.py); if (Math.abs(u * n.ax + v * n.ay) < n.sa && Math.abs(u * n.bx + v * n.by) < n.sb) t = Math.max(t, n.top); }
     return t < 0.45 ? t : 0;
   }
 
