@@ -131,7 +131,7 @@ export function assemble(humanoid, level, parts, tags = ['']) {
   const part = (a, b) => humanoid.slice(humanoid.indexOf(a) + a.length, humanoid.indexOf(b)), own = [part('<!--LEVEL-->', '</worldbody>'), part('<contact>', '</contact>'), part('<actuator>', '</actuator>'), part('<tendon>', '</tendon>')];
   for (const t of tags) {                                        // everyone gets a body of his own; names are told apart by a prefix
     const mine = own.map((x) => (t ? x.replace(/\b(name|joint|tendon|body1|body2)="/g, `$1="${t}`) : x)); bodies.push(mine[0]); skip.push(mine[1]); muscles.push(mine[2]); cords.push(mine[3]);
-    for (const p of parts) sensors.push(`<contact name="${t}press_${p}" ${p.startsWith('hand') ? 'subtree1' : 'body1'}="${t}${p}" num="1" data="force" reduce="netforce"/>`);
+    for (const p of parts) sensors.push(`<contact name="${t}press_${p}" ${p.startsWith('hand') ? 'subtree1' : 'body1'}="${t}${p}" num="1" data="force pos" reduce="netforce"/>`);
   }
   return humanoid.replace(own[0], () => '\n' + bodies.join('\n')).replace(own[1], () => skip.join('\n')).replace(own[2], () => muscles.join('\n')).replace(own[3], () => cords.join('\n')).replace('<!--LEVEL-->', world.join('\n')).replace('<!--EQUALITY-->', (level.xml.eq || []).join('\n'))
     .replace('</actuator>', level.xml.act.join('\n') + '\n</actuator>\n<sensor>\n' + sensors.join('\n') + '\n</sensor>')

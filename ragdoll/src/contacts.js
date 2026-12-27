@@ -3,6 +3,7 @@
 // two ways: the peak force (N), and the shove it gave him (Ns), which is what hurts. And he feels
 // where on that part it was: the spot on his skin, which goes along with the part from then on.
 import { gap, speedOf } from './things.js';
+import { PRESS } from './senses.js';
 
 export const REGION = { pelvis: 'belly', belly: 'belly', chest: 'chest', head: 'head', thigh_L: 'legL', shin_L: 'legL', foot_L: 'legL', thigh_R: 'legR', shin_R: 'legR', foot_R: 'legR', uparm_L: 'armL', forearm_L: 'armL', hand_L: 'armL', uparm_R: 'armR', forearm_R: 'armR', hand_R: 'armR' };
 
@@ -12,15 +13,13 @@ export class Touch {
 
   sample(V) {
     const s = V.sensordata, a = this.A.press0;
-    for (let i = 0; i < 16; i++) { const x = s[a + 3 * i], y = s[a + 3 * i + 1], z = s[a + 3 * i + 2], F = this.now[i] = Math.hypot(x, y, z); this.acc[i] = 0.8 * this.acc[i] + 0.005 * F; if (this.acc[i] > this.jolt[i]) this.jolt[i] = this.acc[i]; if (F > this.peak[i]) { this.peak[i] = F; this.dir[3 * i] = x / F; this.dir[3 * i + 1] = y / F; this.dir[3 * i + 2] = z / F; if (F > 120 && F > 1.3 * this.at[i] && !this.foot[i]) { this.at[i] = F; if (this.quiet[i] <= 0.02 || 1.3 * F >= 1.5 * (this.last[i] - 4000 * 0.02)) this.spots[i] = this.skin(V, i); } } }        // asking the engine for its contacts is slow: only when take() below may call it a knock
+    for (let i = 0; i < 16; i++) { const x = s[a + PRESS * i], y = s[a + PRESS * i + 1], z = s[a + PRESS * i + 2], F = this.now[i] = Math.hypot(x, y, z); this.acc[i] = 0.8 * this.acc[i] + 0.005 * F; if (this.acc[i] > this.jolt[i]) this.jolt[i] = this.acc[i]; if (F > this.peak[i]) { this.peak[i] = F; this.dir[3 * i] = x / F; this.dir[3 * i + 1] = y / F; this.dir[3 * i + 2] = z / F; if (F > 120 && F > 1.3 * this.at[i] && !this.foot[i]) { this.at[i] = F; this.spots[i] = this.skin(V, i); } } }
   }
 
-  /** where on a part something is pressing right now, in that part's own frame (m): the middle of its contacts, or else the side the push comes from */
+  /** where on a part something is pressing right now, in that part's own frame (m): the middle of its contacts, where a harder one weighs more. The engine works it out along with the force */
   skin(V, i) {
-    const { m, d } = this, b = this.A.partIds[i], G = m.geom_bodyid, R = V.xmat, X = V.xpos, r = [0, 0, 0], n = d.ncon, C = d.contact; let k = 0;         // the engine hands out copies: give them back
-    for (let j = 0; j < n; j++) { const c = C.get(j); if (G[c.geom1] === b || G[c.geom2] === b) { for (let q = 0; q < 3; q++) r[q] += c.pos[q] - X[3 * b + q]; k++; } c.delete(); } C.delete();
-    if (k) return [0, 1, 2].map((q) => (R[9 * b + q] * r[0] + R[9 * b + 3 + q] * r[1] + R[9 * b + 6 + q] * r[2]) / k);
-    const g = m.body_geomadr[b], D = [0, 1, 2].map((q) => R[9 * b + q] * this.dir[3 * i] + R[9 * b + 3 + q] * this.dir[3 * i + 1] + R[9 * b + 6 + q] * this.dir[3 * i + 2]), s = [0, 1, 2].map((q) => m.geom_size[3 * g + q]), t = Math.min(...s.map((v, q) => v / Math.max(1e-6, Math.abs(D[q])))); return D.map((v, q) => m.geom_pos[3 * g + q] + v * t);
+    const b = this.A.partIds[i], k = this.A.press0 + PRESS * i + 3, R = V.xmat, X = V.xpos, s = V.sensordata, x = s[k] - X[3 * b], y = s[k + 1] - X[3 * b + 1], z = s[k + 2] - X[3 * b + 2];
+    return [0, 1, 2].map((q) => R[9 * b + q] * x + R[9 * b + 3 + q] * y + R[9 * b + 6 + q] * z);
   }
 
   /** knocks since last asked: [{ part, region, force, push, dir, by, spot }], hardest first. `dir` points back to where the blow came from. `done`: those whose whole shove is in. `shock`: the latest shove on head and chest (Ns) */
