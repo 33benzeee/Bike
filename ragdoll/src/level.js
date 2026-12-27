@@ -135,5 +135,5 @@ export function assemble(humanoid, level, parts, tags = ['']) {
   }
   return humanoid.replace(own[0], () => '\n' + bodies.join('\n')).replace(own[1], () => skip.join('\n')).replace(own[2], () => muscles.join('\n')).replace(own[3], () => cords.join('\n')).replace('<!--LEVEL-->', world.join('\n')).replace('<!--EQUALITY-->', (level.xml.eq || []).join('\n'))
     .replace('</actuator>', level.xml.act.join('\n') + '\n</actuator>\n<sensor>\n' + sensors.join('\n') + '\n</sensor>')
-    .replace('memory="4M"', 'memory="24M"').replace('ls_iterations="12"/>', 'ls_iterations="12"><flag sleep="enable" primalnoslip="enable"/></option>').replace(/noslip_iterations="\d+"/, 'noslip_iterations="3"');      // what he holds must not creep out of his hands. Done inside the solver, three passes at most: a fifth cheaper than sweeping over it again afterwards, and it holds as well
+    .replace('memory="4M"', 'memory="24M"').replace('ls_iterations="12"/>', 'ls_iterations="12"><flag sleep="enable" primalnoslip="enable"/></option>').replace(/noslip_iterations="\d+"/, 'noslip_iterations="5"');      // what he holds must not creep out of his hands. Done inside the solver, five passes at most, it holds as well as sweeping over it again afterwards and costs less. With three he lost one heavy crate in six
 }
