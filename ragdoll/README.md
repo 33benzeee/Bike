@@ -136,6 +136,7 @@ again.
 
 **Surroundings** (`src/surroundings.js`). When he wobbles he looks for a wall, a rail or something
 heavy within reach and puts a hand on it. Round a rail his fingers hook, then close.
+Only what he has seen, or is touching, counts (`src/belief.js`).
 
 **Shoving** (`src/shove.js`). When something loose and heavy is right in his way, or he has just
 walked into it, his hands come up with the palms flat: against the front of a tall thing, on top of a
@@ -147,8 +148,9 @@ finger pulling a tendon over both its joints. The game only says how far to clos
 pull; the fingers stop where something stops them. What he holds, a crate between his palms or a rail
 in his fist, stays there by squeeze and friction alone, and can be knocked or pulled out. When it
 slips he squeezes harder, and he keeps his elbows out so that his forearms do not push it down. The rest
-follows from what his arms are up to: spread when he guards or gets a fright, a slow fist when it hurt, jazz hands
-when he loses his balance, and now and then a wave or a thumbs up when nothing happens.
+follows from what his arms are up to: spread when he guards or gets a fright, laid on the spot that hurts, palms
+up when he asks who did that, closed when he shakes a fist, jazz hands when he loses his balance, and now
+and then a wave or a thumbs up when nothing happens. With a hat on he takes care to keep his hands under it.
 
 **Learning** (`train/`). He learned by trial and error in the same physics engine: many copies of
 him try things in parallel and get scored on going the asked way, staying upright and
@@ -263,6 +265,7 @@ that it whooshes. A box that flies quietly is quiet.
 | `tight`, `heed` | 1.35, 0.3 | meanwhile: how hard his trunk holds still, how much of the whirling his balance is told about. Without these two he falls more than twice as often in Stumble |
 | `drop` | 1.2 | how easily a fright makes him drop what he carries. A tough one never does |
 | `start`, `startFor` | 1, 0.15 | the start he gives first: size, length (s) |
+| `startle` | 0.3, 0.08, 0.02 | the worse the fright, the more his hands fly up to here: ahead of, beside and above his shoulders (m) |
 | `least` | 0.4 | how much of a guard he puts up for something harmless or missing him |
 | `turnAway`, `whirl` | 0.35, 1.8 | how often he turns his back on it, how fast he turns (rad/s) |
 | `lookAway` | 0.8 | how often a frightened man looks away at the last moment |
@@ -340,7 +343,7 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | `src/fingers.js` | Hand shapes, wrists, grip, and the jokes |
 | `src/surroundings.js`, `src/hands.js` | Support from walls and rails; grabbing, carrying, tossing |
 | `src/shove.js` | Leaning on heavy things with flat palms |
-| `src/belief.js` | What he may reach for, and where he believes it is. His eyes plug in here |
+| `src/belief.js` | What he may reach for and shove, and where he believes it is |
 | `src/traits.js` | Who he is |
 | `src/wardrobe.js` | Hats, and the googly eyes |
 | `src/view.js`, `src/main.js`, `src/input.js` | Drawing, loop and camera, controls |
@@ -354,7 +357,7 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 ```bash
 node ragdoll/test/parity.mjs
 node ragdoll/test/stages.mjs            # or: stages.mjs 5 7  for just those stages
-node ragdoll/test/lab.mjs               # or: lab.mjs 2 3 motors gags
+node ragdoll/test/lab.mjs               # or: lab.mjs 2 3 motors gags fingers
 
 pip install mujoco==4.2.0 jax numpy     # training needs these and g++
 python ragdoll/train/ppo.py walk runs/walk
@@ -378,7 +381,7 @@ The gym also has `fall` lessons. The brain they made landed harder than the refl
   get out of the way or go down.
 - His eyes feel along lines of sight. They do not make a picture: he knows a box from a person because
   the simulation says what the line hit, not because he recognises it.
-- Once he has decided to grab something, his hands go to where it really is.
+- He reaches for a thing where he believes it is, but how big it is and how it is turned he always gets right.
 - Which reaction he picks is a rule with chance in it. How his legs and body carry it out is learned.
 - Every person costs about as much as the first one. Six at once is fine on a laptop and heavy on an
   old phone.

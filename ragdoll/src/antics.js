@@ -122,10 +122,10 @@ export class Antics {
     const sees = g.o ? !!q : g.open > 0.6 && this.off(p) < 0.6;
     if (sees && g.open > 0.25) { const bad = (g.last ? Math.max(0, (dist(g.last, this.head(0, 0, 0)) - dist(p, this.head(0, 0, 0)) - 0.12) / 0.5) : 0) + (q ? 0.7 * Math.max(0, Math.hypot(...q.v) - 0.6) : 0); if (bad * F.drama > 0.25 && !(g.again > 1)) { g.fear += 0.35 + 0.4 * Math.min(1, bad); g.itch = 0; g.again = (g.again || 0) + 1; this.scare = 0.35 + 0.3 * F.drama; } g.last = [...p]; g.fear -= 0.95 * dt; g.itch = Math.max(0, g.itch - 0.5 * dt); } else { g.fear -= 0.16 * dt; g.itch = Math.max(0, g.itch + 0.7 * dt * F.set.curious + 0.3 * Math.sqrt(dt) * gauss()); }
     if (g.fear < 0.12) return null; g.open = clamp(g.open + dt * (g.itch > 0.8 * g.fear || (sees && g.open > 0.25 && g.itch > 0.3 * g.fear) ? 2.2 : -7), 0, 1);
-    const o = g.open, e = this.head(0.1, 0, 0.16), down = Math.atan2(e[2] - p[2], Math.hypot(p[0] - e[0], p[1] - e[1])), under = down > 0.45 ? 1 : 0, high = 0.46 - 0.05 * g.fear - 0.08 * clamp(down, 0, 1) + 0.05 * (g.low ??= rnd(-1, 1));       // the lower the thing, the lower his arms. Something on the floor he sees from under his arm, the rest past it
+    const o = g.open, e = this.head(0.1, 0, 0.16), down = Math.atan2(e[2] - p[2], Math.hypot(p[0] - e[0], p[1] - e[1])), under = down > 0.45 ? 1 : 0, hat = this.c.hat, high = (hat ? 0.37 : 0.46) - 0.05 * g.fear - 0.08 * clamp(down, 0, 1) + 0.05 * (g.low ??= rnd(-1, 1));       // the lower the thing, the lower his arms. Something on the floor he sees from under his arm, the rest past it
     for (let s = 0; s < 2; s++) {
       if (s !== g.s && (g.brave ??= g.fear < 0.62)) continue; const y = a + S1[s] * (g.brave ? 0.05 : 0.3), w = s === g.s ? o : 0.15 * o, t = mix([0.19 * Math.cos(y), 0.19 * Math.sin(y), high], under ? [0.16, S1[s] * 0.26, 0.5] : [0.24, S1[s] * 0.24, 0.02], w), S = g.swing[s], r = 0.018 * Math.min(1.2, g.fear) * (1 - w), c = this.chest(...t);
-      this.hand(s, r > 0.004 ? S.go(this.palm[s], plus(c, [0, 0, r]), plus(c, [0, 0, -r]), 0.006, dt, 1) : c, 0.12 + 0.5 * g.fear * (1 - w)); this.shape(s, 'open', [this.c.f.c, this.c.f.s, 0], [0, 0, 1]);      // shaking, too
+      this.hand(s, r > 0.004 ? S.go(this.palm[s], plus(c, [0, 0, r]), plus(c, [0, 0, -r]), 0.006, dt, 1) : c, Math.min(hat ? 0.26 : 9, 0.12 + 0.5 * g.fear * (1 - w))); this.shape(s, 'open', [this.c.f.c, this.c.f.s, 0], hat ? [this.c.f.s * S1[s], -this.c.f.c * S1[s], 0.3] : [0, 0, 1]);      // shaking, too
     }
     const hide = g.fear * (1 - 0.6 * o); u.crouch = Math.max(u.crouch, 0.17 * hide); u.bend = Math.max(u.bend, 0.42 * hide); this.motors.ask('twist', 1, -0.3 * S1[g.s] * o, 0.8); this.face(p, u); return { see: o < 0.2 ? this.head(0.6, 0, -0.35) : p, doing: o < 0.35 ? 'hides behind his arms' : 'peeks out' };
   }
@@ -171,13 +171,13 @@ export class Antics {
   }
 
   /** That was close. The sweat goes off his brow with the back of a hand, and off the hand with a flick, until there is none; and with the relief his knees give a little */
-  phew(g, u) {
+  phew(g, u, c) {
     const dt = this.dt, F = this.feelings, p = this.thing(g), q = g.o && F.seen(g, 0.4), f = this.c.f; g.sweat ??= (0.3 + 0.45 * F.fear + 0.2 * g.hit) * g.dice; g.wet ??= 0; g.relief ??= 0;
     if (q && q.v[0] * (f.x - q.p[0]) + q.v[1] * (f.y - q.p[1]) > 0.5 && g.late < 1) { g.late += dt; return { see: p, doing: 'phew' }; }                         // not yet: it is still coming his way
-    const s = this.same(g, this.head(0.12, 0, 0.19)); if (s < 0) return null; const brow = this.head(0.13, 0, 0.19), S = g.swing[s], flick = g.wet > 0.5 || (g.sweat <= 0.04 && g.wet > 0.05); let wiping = false;
+    const s = this.same(g, this.head(0.12, 0, 0.19)); if (s < 0) return null; const up = c.hat ? 0.155 : 0.19, brow = this.head(0.13, 0, up), S = g.swing[s], flick = g.wet > 0.5 || (g.sweat <= 0.04 && g.wet > 0.05); let wiping = false;
     this.shape(s, flick ? 'open' : 'rest', flick ? [-f.s * S1[s], f.c * S1[s], 0] : plus(this.head(1, 0, 0), this.head(0, 0, 0), -1), flick ? null : [f.s * S1[s], -f.c * S1[s], 0]);      // the back of it to his brow
     if (flick) { const to = this.chest(0.1, S1[s] * 0.52, -0.28), d = dist(this.palm[s], to); g.flick = g.flick == null ? 0.5 : g.flick + ((g.fd - d) / dt - g.flick) * Math.min(1, 9 * dt); g.fd = d; if (d < 0.14 || g.flick < GAG.slow) { g.wet = 0; g.flick = null; S.d = null; S.pace = 0.5; S.far = false; } this.hand(s, to, 0.45); }
-    else if (g.sweat > 0.04) { this.hand(s, S.go(this.palm[s], this.head(0.12, -S1[s] * 0.09, 0.19), this.head(0.1, S1[s] * 0.13, 0.2), 0.05, dt, 0.4), 0.2 + 0.4 * g.sweat); if (dist(this.palm[s], brow) < 0.19) { const w = Math.min(g.sweat, (S.far ? 2.8 : 1.4) * S.way); g.sweat -= w; g.wet += w; wiping = true; } }
+    else if (g.sweat > 0.04) { this.hand(s, S.go(this.palm[s], this.head(0.12, -S1[s] * 0.09, up), this.head(0.1, S1[s] * 0.13, up + 0.01), 0.05, dt, 0.4), 0.2 + 0.4 * g.sweat); if (dist(this.palm[s], brow) < 0.19) { const w = Math.min(g.sweat, (S.far ? 2.8 : 1.4) * S.way); g.sweat -= w; g.wet += w; wiping = true; } }
     g.relief += ((wiping || flick ? 1 : 0) - g.relief) * dt * (wiping || flick ? 2.6 : 2.2 / g.dice); if (g.sweat <= 0.04 && g.wet <= 0.05 && g.relief < 0.2) return null;
     u.crouch = Math.max(u.crouch, 0.09 * g.relief * g.k); u.bend = Math.max(u.bend, 0.24 * g.relief * g.k); return { see: g.relief < 0.35 && g.sweat > 0.1 ? p : null, doing: 'phew' };          // his eyes go wherever they want
   }
@@ -186,8 +186,12 @@ export class Antics {
   ohno(g, u) {
     const dt = this.dt, F = this.feelings, p = this.thing(g), q = g.o || g.D ? F.seen(g, 0.15) : null, sees = q || (!(g.o || g.D) && this.off(p) < 0.5 && !(g.woe > 1.05)), far = dist(p, this.head(0, 0, 0)), hat = this.c.hat; g.woe ??= 0.15; g.news ??= (0.65 + 0.5 * g.k + 0.35 * clamp(1.5 - 0.5 * far, 0, 1)) * g.dice;
     const w0 = g.woe, bad = sees ? 1 + (q ? 0.25 * Math.min(2, Math.hypot(...q.v)) : 0) : 0; g.news -= dt * (sees ? 0.3 : this.off(p) < 0.5 && w0 < 0.9 ? 1.2 : 0.15); g.woe += dt * (sees ? 3.2 * (Math.max(0, g.news) * bad - 0.55 * g.woe) : -0.75 * g.woe - 0.15); if (g.news < 0.1 && g.woe < 0.3) return null; if (g.woe < 0.05 && !sees && g.news < 0.6) return null;
-    const w = g.woe, top = hat ? [0.02, 0.165, 0.24] : [0.03, 0.12, 0.27], at = w < 0.45 ? mix([0.17, 0.05, 0.0], [0.09, 0.1, 0.1], Math.max(0, w) / 0.45) : w < 0.95 ? mix([0.09, 0.1, 0.1], top, (w - 0.45) / 0.5) : mix(top, [0.15, 0.05, 0.16], Math.min(1, (w - 0.95) / 0.3));      // to his mouth, his cheeks, the top of his head, his eyes
-    const first = (g.s ??= this.arm(this.head(...top))); for (let s = 0; s < 2; s++) if (s === first || w > 0.3) this.hand(s, this.head(at[0], S1[s] * at[1], at[2]), 0.1 + 0.3 * w, undefined, Math.min(0.9, 0.35 + 2 * w)); for (let s = 0; s < 2; s++) if (s === first || w > 0.3) this.shape(s, 'cover', plus(this.head(0, 0, w > 0.45 && w < 0.95 ? 0.14 : 0.1), this.palm[s], -1), [0, 0, 1]);
+    const w = g.woe, top = hat ? [0.05, 0.115, 0.07] : [0.03, 0.12, 0.27], at = w < 0.45 ? mix([0.17, 0.05, 0.0], [0.09, 0.1, 0.1], Math.max(0, w) / 0.45) : w < 0.95 ? mix([0.09, 0.1, 0.1], top, (w - 0.45) / 0.5) : mix(top, [0.15, 0.05, hat ? 0.11 : 0.16], Math.min(1, (w - 0.95) / 0.3));      // to his mouth, his cheeks, the top of his head, his eyes. With a hat on they stay under it, fingers to the back, and to the middle over his eyes
+    const first = (g.s ??= this.arm(this.head(...top)));
+    for (let s = 0; s < 2; s++) {
+      if (s !== first && w <= 0.3) continue; const y = S1[s], o = hat ? 0.4 * Math.max(0, dist(this.palm[s], this.head(at[0], y * at[1], at[2])) - 0.06) : 0; this.hand(s, this.head(at[0] + o, y * (at[1] + 0.5 * o), at[2] - 0.5 * o), 0.1 + 0.3 * w, undefined, Math.min(0.9, 0.35 + 2 * w));      // with a hat on he comes in from below it, and gently
+      this.shape(s, 'cover', plus(this.head(0, 0, w > 0.45 && w < 0.95 && !hat ? 0.14 : 0.1), this.palm[s], -1), hat && w > 0.3 ? plus(w > 1 ? this.head(0, -y, 0.2) : this.head(-1, 0, 0.2), this.head(0, 0, 0), -1) : [0, 0, 1]);
+    }
     u.crouch = Math.max(u.crouch, 0.07 * Math.min(1.2, w) * g.k); u.bend = Math.max(u.bend, 0.2 * clamp(1 - w, 0, 1) * Math.min(1, g.news)); this.face(p, u); return { see: p, doing: 'holds his head in horror' };
   }
 }
