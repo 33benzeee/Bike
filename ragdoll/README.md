@@ -98,12 +98,17 @@ again.
 **Surroundings** (`src/surroundings.js`). When he wobbles he looks for a wall, a rail or something
 heavy within reach and puts a hand on it. Round a rail his fingers hook, then close.
 
+**Shoving** (`src/shove.js`). When something loose and heavy is right in his way, or he has just
+walked into it, his hands come up with the palms flat: against the front of a tall thing, on top of a
+low one, which he stoops for. He leans in, puts his legs into it when it will not budge and keeps
+stepping to stay behind it. His hands drop when it is gone. What only brushes his shoulder he walks past.
+
 **Hands** (`src/fingers.js`). Four fingers and a thumb, two bones each, all solid, one muscle per
 finger pulling a tendon over both its joints. The game only says how far to close and how hard to
 pull; the fingers stop where something stops them. What he holds, a crate between his palms or a rail
 in his fist, stays there by squeeze and friction alone, and can be knocked or pulled out. When it
 slips he squeezes harder, and he keeps his elbows out so that his forearms do not push it down. The rest
-follows from what his arms are up to: spread when he guards, a slow fist when it hurt, jazz hands
+follows from what his arms are up to: spread when he guards or gets a fright, a slow fist when it hurt, jazz hands
 when he loses his balance, and now and then a wave or a thumbs up when nothing happens.
 
 **Learning** (`train/`). He learned by trial and error in the same physics engine: many copies of
@@ -189,6 +194,7 @@ The gains and torque limit of each joint are in `model/humanoid.xml` (`kp`, `kv`
 
 **Holding on** (`GRAB` in `src/surroundings.js`): `reach` 0.95 m, `from` 0.45 (the wobble that sets it
 off), `slip` 0.11 m, `thin` 0.05 m (half as thick as this can be gripped, others only leaned on).
+**Shoving** (`SHOVE` in `src/shove.js`): `heavy` 15 kg and up, `see` 0.95 m ahead, `push` 100 N per palm.
 **Carrying** (`CARRY` and `HOLD` in `src/hands.js`): 14 kg; `squeeze` 10 N per kg.
 **Hands** (`GRIPS` and `FINGERS` in `src/fingers.js`): one line per hand shape; `strength` of his grip,
 `bored` 22 s before he gets silly.
@@ -214,6 +220,7 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | `src/falls.js`, `src/recovery.js` | Going down, getting up |
 | `src/fingers.js` | Hand shapes, wrists, grip, and the jokes |
 | `src/surroundings.js`, `src/hands.js` | Support from walls and rails; grabbing, carrying, tossing |
+| `src/shove.js` | Leaning on heavy things with flat palms |
 | `src/belief.js` | What he may reach for, and where he believes it is. His eyes plug in here |
 | `src/traits.js` | Who he is |
 | `src/view.js`, `src/main.js`, `src/input.js`, `src/sound.js` | Drawing, loop and camera, controls, thuds |

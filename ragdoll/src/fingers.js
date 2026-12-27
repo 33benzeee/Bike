@@ -27,7 +27,7 @@ export const GRIPS = {
   sorry: { curl: 1.9, thumb: 2.1, pull: 0.45, wrist: 1, slow: 0.2 },  // that hurt: the same fist, made slowly
   shock: { curl: -0.2, thumb: -0.4, pull: 1, wrist: 1.5 },          // startled: every finger as far out as it goes
   jazz: { curl: 0.1, thumb: 0, pull: 1, wrist: 1.5, shake: 0.5 },   // losing his balance: jazz hands
-  like: { curl: 2.9, thumb: -0.4, pull: 0.7, wrist: 1.5 },          // thumbs up
+  like: { curl: 2.9, thumb: -0.05, pull: 0.7, wrist: 1.5 },          // thumbs up
   down: { curl: 0.2, thumb: 0.2, pull: 0.5, wrist: 1 },            // on the floor, working his way up
 };
 export const FINGERS = { speed: 16, turn: 11, strength: 1, loose: 0.14, bored: 22 };   // how fast the pull may change (rad/s), how fast the forearm turns the hand (rad/s), how strong his grip is, how much hands differ from each other (rad), how long he stands about before he gets silly (s, at least)
@@ -55,7 +55,7 @@ export class Fingers {
     const b = this.bit; if (!b) return; if ((b.t += dt) > b.for) { this.bit = null; this.idle = 0; return; }
     const S = 3 * this.A.shoulders[b.s], X = this.V.xpos, sg = S1[b.s], at = (x, y, z) => [X[S] + f.c * x - f.s * y * sg, X[S + 1] + f.s * x + f.c * y * sg, X[S + 2] + z];
     const q = this.limbs.point(this.V, b.s, b.like ? at(0.42, -0.02, -0.06) : at(0.2, 0.2 + 0.1 * Math.sin(b.t * 13), 0.4)); for (let k = 0; k < 4; k++) this.motors.ask('idle', 15 + 4 * b.s + k, q[k]);
-    if (b.like) this.ask(b.s, 'like', [f.s * sg, -f.c * sg, 0], 1, [f.c, f.s, 0]); else this.ask(b.s, 'shock', [f.c, f.s, 0], 0.7, [0, 0, 1]);
+    if (b.like) this.ask(b.s, 'like', [f.s * sg, -f.c * sg, 0], 1, [0.6 * f.c, 0.6 * f.s, 0.8]);          // his thumb sticks out half way between sideways and along the hand, so for it to point up the fist tips back else this.ask(b.s, 'shock', [f.c, f.s, 0], 0.7, [0, 0, 1]);
   }
 
   /** nobody asked: go by what the arm is busy with */
@@ -65,7 +65,7 @@ export class Fingers {
     if (on('catch')) { const near = Math.hypot(palm[0] - X[H], palm[1] - X[H + 1], palm[2] - X[H + 2] - 0.12) < 0.24; return near ? { mode: 'rest' } : { mode: 'catch', face: [0, 0, -1] }; }
     if (on('guard')) { const o = [palm[0] - X[C], palm[1] - X[C + 1]], l = Math.hypot(...o) || 1; return { mode: 'open', face: [o[0] / l, o[1] / l, 0.15] }; }          // palms away from what they protect
     if (on('sore')) return { mode: 'fist', face: [X[C] - palm[0], X[C + 1] - palm[1], 0], pull: 0.7 };
-    const h = this.hands[s]; if (on('flinch')) return { mode: h.scare < 0.35 ? 'shock' : 'sorry' };
+    const h = this.hands[s]; if (on('flinch')) return h.scare < 0.35 ? { mode: 'shock', face: [f.c, f.s, 0], along: [0, 0, 1] } : { mode: 'sorry' };
     if (on('flail') || state === 'falling') return { mode: 'jazz' };
     return { mode: Math.hypot(f.comv[0], f.comv[1]) > 2 ? 'run' : 'rest' };
   }

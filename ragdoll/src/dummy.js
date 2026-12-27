@@ -20,6 +20,7 @@ import { Recovery } from './recovery.js';
 import { Surroundings } from './surroundings.js';
 import { Fingers } from './fingers.js';
 import { Belief } from './belief.js';
+import { Shove, SHOVE } from './shove.js';
 import { traits, character } from './traits.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -38,9 +39,9 @@ export class Dummy {
     this.motors = new Motors(m, d, A); this.limbs = new Limbs(mj, m, d, A); this.touch = new Touch(A);
     this.balance = new Balance(A, brains.walk); this.recovery = new Recovery(A, brains.getup);
     // later layers talk over earlier ones
-    this.motors.layer('idle', { rise: 2.5, fall: 5, speed: 7 }); this.reflex = new Reflex(A, this.who, this.limbs, this.motors, this.events); this.falling = new Falls(A, this.limbs, this.motors, this.who);
-    this.fingers = new Fingers(m, A, V, this.who, this.motors, this.limbs);
-    this.belief = new Belief(A, V, this.touch); this.around = new Surroundings(A, this.limbs, this.motors, this.fingers, this.touch, this.belief, level.fixed, this.events); this.hands = new Hands(A, V, this.f, level.loose, this.limbs, this.motors, this.fingers, this.touch, this.belief, this.events);
+    this.motors.layer('idle', { rise: 2.5, fall: 5, speed: 7 }); this.fingers = new Fingers(m, A, V, this.who, this.motors, this.limbs); this.belief = new Belief(A, V, this.touch); this.shove = new Shove(A, this.limbs, this.motors, this.fingers, this.touch, this.belief);
+    this.reflex = new Reflex(A, this.who, this.limbs, this.motors, this.events); this.falling = new Falls(A, this.limbs, this.motors, this.who);
+    this.around = new Surroundings(A, this.limbs, this.motors, this.fingers, this.touch, this.belief, level.fixed, this.events); this.hands = new Hands(A, V, this.f, level.loose, this.limbs, this.motors, this.fingers, this.touch, this.belief, this.events);
     this.eyes = new Foresight(A, this.who); this.loose = level.loose; this.things = level.loose.concat(level.movers || []);
     this.muscle = 1; this.damping = 1; this.stiff = 1; this.setTraits(); this.clear();
   }
@@ -50,7 +51,7 @@ export class Dummy {
 
   clear() {
     this.state = 'up'; this.steps = 0; this.falls = 0; this.gotUp = 0; this.touching = [false, false]; this.t = 0; this.standing = 0; this.events.length = 0; this.hits = [];
-    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.eyes.threats = []; this.balance.wobble = this.balance.slip = 0; this.balance.was = null; this.air = 0; this.motors.reset(this.V); this.fingers.reset(); this.hands.release(); this.around.letGo(); this.touch.clear();
+    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.eyes.threats = []; this.balance.wobble = this.balance.slip = 0; this.balance.was = null; this.air = 0; this.motors.reset(this.V); this.fingers.reset(); this.hands.release(); this.shove.reset(); this.around.letGo(); this.touch.clear();
   }
 
   get tone() { return this.motors.tone.trunk; }
@@ -70,7 +71,8 @@ export class Dummy {
     const { A, f, mind, V, want, motors, reflex, falling, recovery, balance, hands, who } = this, dt = SUB * 0.005; this.t += dt;
     // --- what has touched him, and what is coming
     const hits = this.hits = this.touch.take(V, this.things, this.ground, dt), held = hands.held();
-    for (const h of hits) if (h.by !== held) reflex.felt(h, f); reflex.ache(this.touch.shock, this.touch.done.filter((h) => h.by !== held), hands.busy());
+    const mine = (h) => h.by === held || h.by === this.shove.on;       // what he holds or shoves comes as no surprise
+    for (const h of hits) if (!mine(h)) reflex.felt(h, f, V); if (this.shove.on) reflex.knows(this.shove.on); reflex.ache(this.touch.shock, this.touch.done.filter((h) => !mine(h)), hands.busy());
     const threats = this.alert ? this.eyes.update(V, f, this.things, held, this.t, dt) : [];
     balance.feel(f, mind, dt, V.xpos); this.air = mind.load[0] + mind.load[1] < 20 && f.comv[2] < -0.5 ? (this.air || 0) + dt : 0;
 
@@ -87,8 +89,9 @@ export class Dummy {
 
     // --- everyone has their say
     hands.update(want, up, dt); const busy = hands.busy() || slack;
-    const urge = reflex.update({ V, f, threats, wobble: balance.wobble, slip: balance.slip, off: balance.off, air: this.air, up, busy, look: null, dt });
-    const lean = this.around.update(V, f, balance.wobble, going || this.state === 'falling', this.loose, !busy && !reflex.handsUp && this.state !== 'down', dt); this.holding = lean;
+    const urge = reflex.update({ V, f, threats, wobble: balance.wobble, slip: balance.slip, off: balance.off, air: this.air, up, busy, leaning: this.shove.on, look: null, dt });
+    const shoving = this.shove.update(V, f, want, this.loose, up && !going && !busy && !reflex.handsUp, dt); const go = clamp(1.6 - mind.cmd[0], 0.3, 1); urge.bend = Math.max(urge.bend, this.shove.bend / go); urge.crouch = Math.max(urge.crouch, this.shove.crouch / go); urge.pace = shoving ? SHOVE.pace : 9; if (shoving) urge.vx += this.shove.drive / 0.35; urge.vy += this.shove.side / 0.35;
+    const lean = this.around.update(V, f, balance.wobble, going || this.state === 'falling', this.loose, !busy && !shoving && !reflex.handsUp && this.state !== 'down', dt); this.holding = lean;
     if (this.state === 'falling' || going) { if (going) falling.t = 0; falling.done = falling.update(V, f, this.ground, busy || lean, dt) && !going; } else falling.done = false;
 
     // --- how hard each part pulls
@@ -121,7 +124,7 @@ export class Dummy {
   mood() {
     const f = this.f, v = Math.hypot(f.comv[0], f.comv[1]);
     if (this.state === 'falling') return 'Falling'; if (this.state === 'down') return this.tone < 0.4 ? 'Limp' : f.h < 0.45 ? 'Down, ' + Recovery.lying(f) : 'Getting up';
-    if (this.around.hold[0] || this.around.hold[1]) return 'Holding on'; if (this.reflex.doing && this.balance.wobble < 0.9) return this.reflex.doing[0].toUpperCase() + this.reflex.doing.slice(1);
+    if (this.around.hold[0] || this.around.hold[1]) return 'Holding on'; if (this.shove.on && this.shove.effort > 0.3) return 'Shoving'; if (this.reflex.doing && this.balance.wobble < 0.9) return this.reflex.doing[0].toUpperCase() + this.reflex.doing.slice(1);
     if (this.balance.slip > 0.5) return 'Slipping'; if (this.balance.wobble > 0.45) return this.holding ? 'Reaching for support' : 'Losing his balance'; if (this.held()) return v > 0.4 ? 'Carrying' : 'Holding';
     if (v > 2) return 'Running'; if (v > 0.35) return Math.abs(f.comv[0] - this.mind.cmd[0]) > 0.6 ? 'Stumbling' : 'Walking'; return this.mind.cmd[3] < -0.12 ? 'Crouching' : 'Standing';
   }

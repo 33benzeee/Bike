@@ -4,6 +4,7 @@
 import { NA } from './senses.js';
 import { NECK } from './poses.js';
 import { gauss } from './balance.js';
+import { speedOf } from './things.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), S1 = [1, -1];
 
 export const REFLEX = {
@@ -12,6 +13,7 @@ export const REFLEX = {
   lean: 0.6, slip: 1.0, // to get his head off its line: how far he tips sideways (rad, positive is to his right), how fast he steps (m/s)
   backOff: 0.65,        // speed he backs away with (m/s)
   flail: 1, flailFrom: 0.45, // arms thrown out and against the tilt when he is losing it: how much, and the wobble that starts it
+  start: [0.3, 0.08, 0.02],  // startled, his hands fly up to here, seen from each shoulder: ahead, outwards, up (m)
   tense: 1.25,          // muscle tone when bracing, before sturdiness
   after: 0.3,           // how long he stays covered once it should have hit (s)
   hurts: 16,            // a shove harder than this (Ns) makes him clutch the spot
@@ -23,7 +25,7 @@ export class Reflex {
     Object.assign(this, { A, who, limbs, motors, events }); motors.layer('flail', { rise: 9, fall: 3, speed: 14 }); motors.layer('guard', { rise: 11, fall: 3.5, speed: 17 }); motors.layer('sore', { rise: 6, fall: 2.5, speed: 9 }); motors.layer('flinch', { rise: 20, fall: 5, speed: 22 }); motors.layer('head', { rise: 14, fall: 6, speed: 9 }); motors.layer('twist', { rise: 6, fall: 3, speed: 5 });
     this.reset();
   }
-  reset() { this.plans = new Map(); this.sore = null; this.startle = 0; this.away = 0; this.limp = 0; this.dazed = 0; this.give = {}; this.doing = ''; this.urge = { vx: 0, vy: 0, wz: 0, crouch: 0, bend: 0, hurry: 1 }; this.handsUp = false; this.tense = 1; }
+  reset() { this.plans = new Map(); this.sore = null; this.bumped = null; this.recent = 0; this.startle = 0; this.away = 0; this.limp = 0; this.dazed = 0; this.give = {}; this.doing = ''; this.urge = { vx: 0, vy: 0, wz: 0, crouch: 0, bend: 0, hurry: 1 }; this.handsUp = false; this.tense = 1; }
 
   /** decide, once, what to do about something coming. Different each time and for each person. */
   plan(t, wobble) {
@@ -44,12 +46,16 @@ export class Reflex {
     return p;
   }
 
+  /** he has just felt this thing: for a while it is no surprise that it stands there */
+  knows(thing) { this.bumped = thing; this.recent = 5; }
+
   /** something touched him */
-  felt(h, f, busy) {
+  felt(h, f, V) {
     const w = this.who, thing = typeof h.by === 'object' && h.by; if (!thing) return;
     this.events.push({ type: 'hit', part: h.part, region: h.region, force: h.force, by: thing.name });
     this.give[h.region === 'chest' || h.region === 'belly' ? 'trunk' : h.region === 'head' ? 'neck' : h.region] = clamp(h.force / 6000, 0.08, 0.45) / w.brace;       // that part gives with the blow, then pulls back
-    const expected = [...this.plans.values()].some((p) => p.t.o === thing); if (!expected && h.force > 300) { this.startle = 0.35 + 0.25 * w.fear; this.away = Math.sign(f.c * h.dir[1] - f.s * h.dir[0]) || 1; }
+    const stale = thing === this.bumped && this.recent > 0 && Math.hypot(...speedOf(V, thing)) < 0.5; this.knows(thing);       // standing still, and he has only just bumped it: that startles nobody twice
+    const expected = stale || [...this.plans.values()].some((p) => p.t.o === thing); if (!expected && h.force > 300) { this.startle = 0.35 + 0.25 * w.fear; this.away = Math.sign(f.c * h.dir[1] - f.s * h.dir[0]) || 1; }
   }
 
   /** the whole shove is in: does it daze him, does it hurt? */
@@ -62,7 +68,7 @@ export class Reflex {
   /** @param c everything he knows right now: { V, f, threats, wobble, up, busy, steering, look, dt } */
   update(c) {
     const { V, f, threats, dt } = c, w = this.who, u = this.urge, X = V.xpos, A = this.A, P = (b) => [X[3 * b], X[3 * b + 1], X[3 * b + 2]];
-    u.vx = u.vy = u.wz = u.crouch = u.bend = 0; u.hurry = 1; this.tense = 1; this.handsUp = false; this.doing = ''; this.limp = Math.max(0, this.limp - dt); this.startle = Math.max(0, this.startle - dt);
+    u.vx = u.vy = u.wz = u.crouch = u.bend = 0; u.hurry = 1; this.tense = 1; this.handsUp = false; this.doing = ''; this.limp = Math.max(0, this.limp - dt); this.startle = Math.max(0, this.startle - dt); this.recent -= dt;
     for (const t of threats) { if (!t.seen) continue; let p = this.plans.get(t.id); if (!p) { p = this.plan(t, c.wobble); this.plans.set(t.id, p); this.events.push({ type: 'react', what: p.name, to: t.o.name, eta: t.eta, part: t.part }); } p.t = t; p.end = Math.max(p.end, p.for + t.eta + 0.15); }
     let main = null;
     for (const [id, p] of this.plans) { p.for += dt; if (p.for > p.end) { this.plans.delete(id); continue; } if (p.for < p.wait) continue; if (!main || p.care > main.care) main = p; }
@@ -77,9 +83,9 @@ export class Reflex {
       if (main.guard && t.eta < 0.85 + 0.2 * w.fear && !c.busy) this.cover(V, f, t, main, P);
       look = this.limbs.look(V, f, t.eta < 0.13 && w.fear > 0.3 ? [X[3 * A.head] - (o[0] - X[3 * A.head]) + 0.001, X[3 * A.head + 1] + f.s, X[3 * A.head + 2] - 0.7] : o);      // eyes on it, and shut at the last moment
     }
-    // an unexpected knock: head away, shoulders up, elbows in
-    if (this.startle > 0 && c.up) { const k = Math.min(1, this.startle * 4) * w.size; look = [0.6 * this.away * k, 0.35 * k]; this.doing ||= 'flinches'; if (!c.busy) for (let s = 0; s < 2; s++) { const q = [-0.5, 0.35, 0, -1.5]; for (let i = 0; i < 4; i++) this.motors.ask('flinch', 15 + 4 * s + i, q[i], 0.6 * k); } u.bend = Math.max(u.bend, 0.15 * k); }
-    if (c.up && !c.busy) this.flail(c.off, f, Math.max(c.wobble, 0.85 * c.slip), c.air);
+    // an unexpected knock: head away, hands up in front of him
+    if (this.startle > 0 && c.up) { const k = Math.min(1, this.startle * 4) * w.size; look = [0.6 * this.away * k, 0.35 * k]; this.doing ||= 'flinches'; if (!c.busy) for (let s = 0; s < 2; s++) { const S = P(A.shoulders[s]), T = REFLEX.start, q = this.limbs.point(V, s, [S[0] + f.c * T[0] - f.s * T[1] * S1[s], S[1] + f.s * T[0] + f.c * T[1] * S1[s], S[2] + T[2]]); for (let i = 0; i < 4; i++) this.motors.ask('flinch', 15 + 4 * s + i, q[i], 0.85 * k); } u.bend = Math.max(u.bend, 0.15 * k); }
+    if (c.up && !c.busy && !c.leaning) this.flail(c.off, f, Math.max(c.wobble, 0.85 * c.slip), c.air);
     // it hurts there
     const z = this.sore; if (z) { if (z.wait > 0) z.wait -= dt; else if ((z.left -= dt) <= 0) this.sore = null; else if (c.up && !main) this.nurse(V, f, z, u, c.busy); }
     // neck
