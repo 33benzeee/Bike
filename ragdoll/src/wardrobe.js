@@ -7,7 +7,7 @@
 // The box man's head is flat on top, 17.6 by 15.6 cm. Hats with a rim reach a few centimetres down
 // past it on all four sides, with 5 mm to spare: the deeper the rim, the longer it stays on. On the
 // round man's head, a ball 20 cm across, the same rim would only touch the slope and slide off. His hats
-// come 4 cm further down until the rim is where he is widest, and they are a hair too small:
+// come 3.5 cm further down until the rim is where he is widest, and they are a hair too small:
 // they pinch, and that is all that holds them.
 import { BODIES } from './bodies.js';
 const T = 0.007;       // half the thickness of a hat (m)
@@ -91,10 +91,10 @@ export function carryOver(from, to) {
 }
 /** somebody rounder may not fit where he was: move him out of whatever he is stuck in, floor first, before anything moves */
 function room(sim) {
-  const { mj, m, d } = sim, roots = m.body_rootid, G = m.geom_bodyid;
+  const { mj, m, d } = sim, roots = m.body_rootid, G = m.geom_bodyid, hat = new Set(sim.hats.map((o) => o.id));      // they are put on afterwards
   for (let k = 0; k < 8; k++) {
     mj.mj_forward(m, d); const V = sim.views(), C = d.contact, push = new Map(); let worst = 0;
-    for (let i = 0; i < d.ncon; i++) { const c = C.get(i), deep = -c.dist, [p, q] = [roots[G[c.geom1]], roots[G[c.geom2]]]; if (deep > 0.004 && p !== q) for (const [r, way] of [[q, 1], [p, -1]]) { const D = sim.dummies.find((x) => x.A.pelvis === r); if (!D) continue; const v = push.get(D) || push.set(D, [0, 0, 0]).get(D); for (let x = 0; x < 3; x++) { const s = way * c.frame[x] * deep; if (Math.abs(s) > Math.abs(v[x])) v[x] = s; } worst = Math.max(worst, deep); } c.delete(); } C.delete();
+    for (let i = 0; i < d.ncon; i++) { const c = C.get(i), deep = -c.dist, [p, q] = [roots[G[c.geom1]], roots[G[c.geom2]]]; if (deep > 0.004 && p !== q && !hat.has(p) && !hat.has(q)) for (const [r, way] of [[q, 1], [p, -1]]) { const D = sim.dummies.find((x) => x.A.pelvis === r); if (!D) continue; const v = push.get(D) || push.set(D, [0, 0, 0]).get(D); for (let x = 0; x < 3; x++) { const s = way * c.frame[x] * deep; if (Math.abs(s) > Math.abs(v[x])) v[x] = s; } worst = Math.max(worst, deep); } c.delete(); } C.delete();
     if (!worst) break; for (const [D, v] of push) for (let x = 0; x < 3; x++) V.qpos[D.A.root + x] += v[x];
   } sim.look();
 }
