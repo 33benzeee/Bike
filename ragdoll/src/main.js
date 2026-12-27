@@ -20,10 +20,15 @@ async function bytes(url, on) {
   if (!r.body || !on) return r.arrayBuffer(); const rd = r.body.getReader(), out = []; let n = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; out.push(value); n += value.length; on(n); } const b = new Uint8Array(n); let k = 0; for (const c of out) { b.set(c, k); k += c.length; } return b.buffer;
 }
+/** the engine, compiled while it comes in. Handed over like this (and not as a pile of bytes) the browser keeps the fast version it makes of it, and the next visit starts with that */
+async function engineCode(on) {
+  const url = new URL('../vendor/mujoco.wasm', import.meta.url), r = await fetch(url); if (!r.ok) throw new Error(`the engine did not load (${r.status})`); const copy = r.clone().body?.getReader(); let n = 0;
+  const count = (async () => { while (copy) { const { done, value } = await copy.read(); if (done) break; on(n += value.length); } })(); try { return await WebAssembly.compileStreaming(r); } catch { await count; return WebAssembly.compile(await (await fetch(url)).arrayBuffer()); }      // a server that calls it something else than application/wasm
+}
 async function boot() {
   const engine = import('../vendor/mujoco.js');
-  const [wasm, walk, getup, xml] = await Promise.all([bytes('vendor/mujoco.wasm', (n) => { play.textContent = `Loading physics… ${(n / 1048576).toFixed(1)} MB`; }), bytes('model/walk.bin'), bytes('model/getup.bin'), bytes('model/humanoid.xml')]);
-  play.textContent = 'Waking him up…'; mj = await (await engine).default({ wasmBinary: wasm });
+  const [wasm, walk, getup, xml] = await Promise.all([engineCode((n) => { play.textContent = `Loading physics… ${(n / 1048576).toFixed(1)} MB`; }), bytes('model/walk.bin'), bytes('model/getup.bin'), bytes('model/humanoid.xml')]);
+  play.textContent = 'Waking him up…'; mj = await (await engine).default({ instantiateWasm: (needs, ready) => { WebAssembly.instantiate(wasm, needs).then((i) => ready(i, wasm)); return {}; } });
   files = { humanoid: new TextDecoder().decode(xml), walk, getup }; sim = new Sim(mj, files, { wear: tune.hat }); inp = new Input($('view'));
   view = new View($('view'), sim, { low: inp.touch && Math.min(screen.width, screen.height) < 900 });
   inp.onmode = () => { $('touch').hidden = !inp.touch || mode !== 'play'; }; const fit = () => { view.resize(innerWidth, innerHeight, devicePixelRatio || 1); if (scene && cam.tall !== tall() && !cam.mine) aim(); layout(); }; addEventListener('resize', fit); fit();
