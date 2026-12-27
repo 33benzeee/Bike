@@ -202,6 +202,7 @@ that it whooshes. A box that flies quietly is quiet.
 | `wall`, `vague` | 0.3, 1.6 | what a wall leaves of the loudness, and how much worse his guesses get |
 | `quiet`, `whoosh` | 0.5, 13 | the faintest he hears; how fast a thing must fly to be heard (m/s) |
 | `keep` | 3 | how long he remembers where a noise came from (s) |
+| `whirr` | 0.35 | the least a motor makes per m/s, however light the thing it moves |
 
 **What he expects** (`SIGHT` in `src/foresee.js`)
 
@@ -212,6 +213,7 @@ that it whooshes. A box that flies quietly is quiet.
 | `min` | 0.7 | slowest thing worth a look (m/s) |
 | `nerves` | 0.1 | the part of his reaction time that is not seeing (s) |
 | `edge`, `other` | 0.8, 0.35 | how fast it sinks in from the corner of his eye, and while he watches something else |
+| `swing` | 0.06 | how much longer it takes him to make out that something swings round (s) |
 
 **Reflexes** (`REFLEX` in `src/reflex.js`)
 

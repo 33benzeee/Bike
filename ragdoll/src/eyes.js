@@ -9,7 +9,7 @@
 // Distances are blurred the way two eyes 6.5 cm apart blur them: good up close, poor far away, worse
 // when only one eye has it. The rest of him knows a thing by these tracks, by
 // his ears (ears.js) and by touch. What is still true to the millimetre: the thing he has already
-// decided to grab (hands.js), how high the ground is where he has once looked, and the place of walls
+// decided to grab (hands.js), how high the ground or a moving deck is where he has once looked, and the place of walls
 // and rails he has seen, which do not move.
 import { gauss } from './balance.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), D = Math.PI / 180, TAU = 2 * Math.PI;
