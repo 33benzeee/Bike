@@ -103,18 +103,24 @@ hold the spot. First comes a start: chin in, shoulders up, knees soft. Something
 out before he runs for it. A car does so every time: hands up, stiff as a board, and then he can't decide
 whether to run forwards or back. A fright can also make him drop what he is carrying, and then he has to
 look at it. When he really is losing his balance his arms go round in circles, until something is about to
-hit him and he needs them.
+hit him and he needs them. Each hand chases a point a bit ahead of itself on a circle that lies the way he tips and
+grows as it gets worse, so how fast they go round is up to his arms.
 
 **What he makes of it** (`src/feelings.js`, `src/antics.js`). Knocks leave him jumpy for a while, which adds to
 his fear, speeds him up and keeps his hands half raised. He looks where it came from, at the thing, and
 back up. He hears loud thuds, and notices other people being hit or falling if he can see them or they land next to him. Then he makes something of it: hops
 on one leg, holds his backside, peeks out from behind his arms, does a double take, looks round for who did that,
-shakes a fist, or brushes himself off. Each of these only says where a hand should go or which leg
-hurts, with fresh dice every time. The muscles still have to do it, and a shove in the middle wins.
+wipes his brow, or shakes a fist. None of these runs on a clock. Each is a goal and a feeling: the hand goes to the
+spot that really got it, or to where he believes the thing is, and it is over when the feeling is used up. Pain eases
+under a hand, anger burns off by swinging, sweat has to be wiped away. The beat is the arm's own: it turns round when
+the hand gets there or gets no further. A double take is a guess that turns out wrong: he thinks he knows what it
+is, something keeps nagging, and when that adds up his head whips back. If it doesn't, nothing happens. The muscles
+still have to do it all, and a shove in the middle wins.
 How much of a scene he makes is his fear and reaction size together. Lying down, he covers his head.
 
 **Falling and getting up** (`src/falls.js`, `src/recovery.js`). Past the point of saving he
-stops trying to stand: hands go to where he will land, hips and knees fold, and his head and
+stops trying to stand: hands go to where he will land, hips and knees fold (more when he goes fast or has far to
+fall, and most on the side that comes down first), and his head and
 shoulders pull away from whichever side is down, going by how his chest feels gravity. When he has stopped tumbling the
 getting-up brain starts from wherever he lies. If he strains without moving, he squirms and tries
 again.
@@ -217,7 +223,8 @@ with `alert: false` has no reflexes and doesn't look.
 | `drama` | 1 | how much of a scene he makes of everything; fear and reaction size do the rest |
 | `beat` | 0.45 | how often a surprise takes a moment to sink in |
 | `windmill` | 1 | when he really is losing it his arms go round in circles: how big (0 never) |
-| `whirlFrom`, `whirlFor`, `whirling` | 0.9, 0.8, 9.5 | the wobble that sets that off, for about how long (s), how fast they go round (rad/s) |
+| `whirlFrom`, `whirlFor` | 0.9, 0.8 | the wobble that sets that off, for about how long (s) |
+| `circle`, `lead` | 0.22 + 0.14, 0.8 + 0.7 | how wide the circles are (m), how far ahead of itself each hand reaches (rad), and how much more of both when he is really going over |
 | `tight`, `heed` | 1.35, 0.3 | meanwhile: how hard his trunk holds still, how much of the whirling his balance is told about. Without these two he falls more than twice as often in Stumble |
 | `drop` | 1.2 | how easily a fright makes him drop what he carries. A tough one never does |
 | `start`, `startFor` | 1, 0.15 | the start he gives first: size, length (s) |
@@ -233,6 +240,17 @@ with `alert: false` has no reflexes and doesn't look.
 | `hurts` | 11 | a shove harder than this (Ns) makes him hold the spot |
 | `dazeHead`, `dazeChest` | 16, 75 | a shove harder than this (Ns) loosens his motors |
 
+**The fuss he makes** (`GAG` in `src/antics.js`)
+
+| | Default | |
+| --- | --- | --- |
+| `slow` | 0.03 | a hand that gets nearer slower than this (m/s) is not going to get there and turns round |
+| `touch` | 0.12 | a palm this near the sore spot is on it (m) |
+| `ease` | 0.22, 0.6 | how fast pain goes by itself, and how much faster with a hand on it (per second) |
+| `burn` | 0.1, 0.27 | how fast anger goes by itself (per second), and with every metre the fist travels |
+| `bear` | 0.75 | the share of his weight a leg that does not hurt will take |
+| `leap`, `spring` | 0.45 + 0.3, 0.5 + 0.3 | hopping: how deep the good knee gives (rad), and the speed up at which it stops pushing (m/s), each with how much of that is pain |
+
 **Falling** (`FALL` in `src/falls.js`)
 
 | | Default | |
@@ -243,7 +261,8 @@ with `alert: false` has no reflexes and doesn't look.
 | `soft`, `brace` | 0.9, 1.35 | activation while tumbling, and in his arms |
 | `right` | 1 | how strongly his head and shoulders pull away from the ground |
 | `side`, `back`, `front` | 0.7, 1.2, 0.6 | how far his waist bends for that when his side, back or front is down (rad) |
-| `sit`, `knee` | 0.8, 1.4 | hips and knees on the way down (rad) |
+| `sit`, `knee` | 0.8, 1.4 | hips and knees on the way down, on an ordinary fall (rad) |
+| `tuck`, `under` | 0.35, 0.35 | how much more they fold when he goes fast with room to fall, and on the side that comes down first |
 | `early` | 0.92 | hips lower than this (m) and dropping counts as falling |
 
 **Holding on** (`GRAB` in `src/surroundings.js`): `reach` 0.85 m, `from` 0.45 (the wobble that sets it
@@ -293,7 +312,7 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 ```bash
 node ragdoll/test/parity.mjs
 node ragdoll/test/stages.mjs            # or: stages.mjs 5 7  for just those stages
-node ragdoll/test/lab.mjs               # or: lab.mjs 2 3 motors
+node ragdoll/test/lab.mjs               # or: lab.mjs 2 3 motors gags
 
 pip install mujoco==4.2.0 jax numpy     # training needs these and g++
 python ragdoll/train/ppo.py walk runs/walk

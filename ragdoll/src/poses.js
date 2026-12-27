@@ -49,6 +49,13 @@ export class Limbs {
     return best.map((q, k) => { const i = 15 + 4 * s + k, v = clamp(q, A.lo[i], A.hi[i]); I[k] = stiff ? clamp(0.97 * I[k] + 0.06 * stiff * clamp(v - now[k], -0.4, 0.4), -0.5, 0.5) : 0; return v + I[k]; });        // leans into whatever holds the arm back, its own weight included
   }
 
+  /** a spot on his skin that he felt (contacts.js), wherever that part of him is now, and which way is out there */
+  spot(V, part, at) {
+    const A = this.A, b = A.partIds[A.parts.indexOf(part)], g = 3 * this.m.body_geomadr[b], X = V.xpos, R = V.xmat, world = (v) => [0, 1, 2].map((k) => R[9 * b + 3 * k] * v[0] + R[9 * b + 3 * k + 1] * v[1] + R[9 * b + 3 * k + 2] * v[2]); at ||= [0, 1, 2].map((k) => this.m.geom_pos[g + k]);
+    let face = 0, most = -1; const r = [0, 1, 2].map((k) => (at[k] - this.m.geom_pos[g + k]) / this.m.geom_size[g + k]); r.forEach((v, k) => { if (Math.abs(v) > most) { most = Math.abs(v); face = k; } });
+    return { p: world(at).map((v, k) => X[3 * b + k] + v), n: world([0, 1, 2].map((k) => (k === face ? Math.sign(r[k]) || 1 : 0))) };
+  }
+
   /** neck angles that point the face at a spot in the world */
   look(V, f, at) {
     const H = 3 * this.A.head, C = 9 * this.A.chest, R = V.xmat, r = [0, 1, 2].map((k) => at[k] - V.xpos[H + k]), l = Math.hypot(...r) || 1;

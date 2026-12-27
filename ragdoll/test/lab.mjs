@@ -97,6 +97,22 @@ const tests = {
     const c2 = await scene('car'), K = c2.dummy, fr = [], pa = []; for (let i = 0; i < 6; i++) { c2.reset(); let a = 0, b2 = 0, hit = false; run(c2, 5, () => { for (const e of K.events.splice(0)) hit ||= e.type === 'hit' && e.by === 'car'; if (!hit) { a += K.reflex.doing === 'freezes' ? 0.02 : 0; b2 += K.reflex.doing === 'scrambles' ? 0.02 : 0; } }); fr.push(a); pa.push(b2); }
     ok('reacts', 'a car: freezes, then panics, before it gets there', fr.filter((x) => x > 0.25).length >= 5 && pa.filter((x) => x > 0.3).length >= 5, `frozen ${fr.map((x) => n2(x)).join(', ')} s, panicking ${pa.map((x) => n2(x)).join(', ')} s`);
   },
+  /**
+   * No gag may be a stored move. A calm man, always the same one on the same spot, is told 20 times to do one and nothing
+   * else happens, which is when a stored curve shows best. Over all 20 the joints it uses are told to move so and so much:
+   * how much of that is one and the same curve in time? With gags on a timer it was 93 to 99% for most of them.
+   */
+  async gags() {
+    const s = await one(), D = s.dummy, An = D.reflex.antics, arms = [15, 16, 17, 18, 19, 20, 21, 22], all = { ask: arms, double: [0, ...arms], peek: [1, ...arms], hop: [5, 6, 11, 12, ...arms], seat: [2, ...arms], fist: arms, phew: arms, ohno: arms }, share = {}, secs = {}; let flew = 0;
+    const extra = Object.getOwnPropertyNames(Object.getPrototypeOf(An)).filter((k) => !(k in all) && /doing: '/.test(An[k].toString()) && k !== 'update'); for (const k of extra) all[k] = [0, 1, 2, ...arms];          // a new one is held to it as well
+    for (const [name, joints] of Object.entries(all)) {
+      const tries = []; for (let i = 0; i < 20; i++) { s.reset(); run(s, rnd(0.6, 1.4)); const f = D.f, told = []; let air = false; An.play(name, { src: [f.x + 3 * f.c, f.y + 3 * f.s, 1.4], s: 0, rank: 3 }); run(s, 6, () => { if (An.now) { told.push([...D.motors.target]); air ||= D.mind.load[0] + D.mind.load[1] < 5; } }); tries.push(told); if (name === 'hop') flew += air; }
+      let sum = 0, rest = 0; for (const j of joints) { const at = [], every = []; for (let t = 0; t < 300; t++) { const q = tries.filter((r) => r[t]).map((r) => r[t][j]); if (q.length >= 5) { at.push(q); every.push(...q); } } const m = mean(every); for (const q of at) { const c = mean(q); for (const x of q) { sum += (x - m) ** 2; rest += (x - c) ** 2; } } }
+      share[name] = sum ? 1 - rest / sum : 1; const len = tries.map((r) => 0.02 * r.length); secs[name] = Math.sqrt(mean(len.map((x) => (x - mean(len)) ** 2))) / mean(len);
+    }
+    const v = Object.values(share); ok('gags', 'none of them is a stored move', v.every((x) => x < 0.65) && mean(v) < 0.5, 'the same every time: ' + Object.entries(share).map(([k, x]) => `${k} ${Math.round(100 * x)}%`).join(', '));
+    ok('gags', 'over when he has had enough, not when the time is up', Object.values(secs).every((x) => x > 0.08), 'spread in length: ' + Object.entries(secs).map(([k, x]) => `${k} ${Math.round(100 * x)}%`).join(', ')); ok('gags', 'hopping on one leg really leaves the floor', flew >= 10, `${flew} of 20`);
+  },
   async twice() {
     const s = await one(), end = []; for (let i = 0; i < 4; i++) { s.reset(); run(s, 1); s.throwAt(0, { a: 0.2, dist: 5, speed: 7, mass: 8 }); run(s, 1.6); end.push([...head(s.dummy)]); } const d = Math.min(...end.flatMap((a, i) => end.slice(i + 1).map((b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])))); ok('twice', 'the same throw never plays out the same way', d > 0.01, `heads end up at least ${n2(d * 100)} cm apart`);
   },

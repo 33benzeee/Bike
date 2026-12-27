@@ -34,12 +34,12 @@ export class Dummy {
     this.want = { dir: 0, speed: 0, crouch: 0, bend: 0, grab: false, toss: false, limp: false, look: [0, 0], run: false };
     this.traits = traits(who.traits); this.who = {}; this.alert = who.alert ?? true;       // alert: reflexes on
     feel(V, A, ground, this.f);
-    this.motors = new Motors(m, d, A); this.limbs = new Limbs(mj, m, d, A); this.touch = new Touch(A);
+    this.motors = new Motors(m, d, A); this.limbs = new Limbs(mj, m, d, A); this.touch = new Touch(A, m, d);
     this.balance = new Balance(A, brains.walk); this.recovery = new Recovery(A, brains.getup);
     // later layers talk over earlier ones
     this.motors.layer('gaze', { rise: 10, fall: 25, speed: 7 }); this.reflex = new Reflex(A, this.who, this.limbs, this.motors, this.events); this.falling = new Falls(A, this.limbs, this.motors, this.who);
     this.around = new Surroundings(mj, m, A, this.limbs, this.motors, level.fixed, tag, this.events); this.hands = new Hands(mj, m, A, V, this.f, level.loose, this.limbs, this.motors, this.events, tag);
-    this.eyes = new Foresight(A, this.who, who); this.sight = new Eyes({ mj, m, d, level, ground, people: world.people }, A, this.who, who); this.sight.events = this.events; this.loose = level.loose; this.things = level.loose.concat(level.movers || []);
+    this.eyes = new Foresight(A, this.who, who); this.sight = new Eyes({ mj, m, d, level, ground, people: world.people }, A, this.who, who); this.sight.events = this.events; this.hats = (level.hats || []).filter((o) => o.by === (tag ? +tag.slice(1, -1) : 0)); this.loose = level.loose; this.things = level.loose.concat(level.movers || []);
     this.muscle = 1; this.damping = 1; this.stiff = 1; this.setTraits(); this.clear();
   }
 
@@ -92,7 +92,7 @@ export class Dummy {
     if (reflex.drops && (reflex.drops.wait -= dt) <= 0) { if (hands.held() === reflex.drops.o) { hands.release(); this.shy = 2 + Math.random(); this.events.push({ type: 'dropped', what: reflex.drops.o.name }); } reflex.drops = null; }        // a fright, and it is out of his hands
     this.shy = Math.max(0, (this.shy || 0) - dt); hands.update(this.shy > 0 ? { ...want, grab: false, toss: false } : want, up, dt); const busy = hands.busy() || slack;
     const steady = up && !going && !slack && balance.wobble < 0.6;                 // once he loses his balance his neck has better things to do than look at things
-    const urge = reflex.update({ V, f, threats, steady, dizzy: this.alert ? eyes.dizzy : 0, sights: this.alert ? eyes.sights() : [], wobble: balance.wobble, slip: balance.slip, off: balance.off, air: this.air, up, down: this.state === 'down', busy, holding: this.around.hold, still: !(want.speed > 0.05) && want.face == null && !hands.stepUp, held, things: this.things, others: this.others, look: null, dt });
+    const urge = reflex.update({ V, f, threats, steady, dizzy: this.alert ? eyes.dizzy : 0, sights: this.alert ? eyes.sights() : [], wobble: balance.wobble, slip: balance.slip, off: balance.off, load: mind.load, hat: this.hats.some((o) => o.worn), air: this.air, up, down: this.state === 'down', busy, holding: this.around.hold, still: !(want.speed > 0.05) && want.face == null && !hands.stepUp, held, things: this.things, others: this.others, look: null, dt });
     if (this.alert && steady && !(motors.layers.head.want[NECK[0]] > 0)) {         // one neck: the reflexes have it first, and otherwise it follows his eyes
       if (eyes.dizzy > 0.1) { const k = 0.3 * Math.min(1, eyes.dizzy); motors.ask('gaze', NECK[0], k * Math.cos(EYES.spin * eyes.time), 0.8); motors.ask('gaze', NECK[1], 0.1 + 0.7 * k * Math.sin(EYES.spin * eyes.time), 0.8); }
       else if (eyes.turnHead) {                                                    // swinging his head about spoils his walk: then the eyes do most of it
