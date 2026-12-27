@@ -41,6 +41,14 @@ function hexa(b, t) {
   for (const [a, c, d, e] of F) for (const i of [a, c, d, a, d, e]) pos.push(...P[i]);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
 }
+/** many blocks drawn in one go: a phone pays for every separate thing it has to draw, hardly for the triangles. bone: the number of the block a vertex moves with */
+function weld(parts, bones = false) {
+  let n = 0; for (const { geo } of parts) n += (geo.index || geo.attributes.position).count; const keys = parts.every((p) => p.geo.attributes.uv) ? ['position', 'normal', 'uv'] : ['position', 'normal'], g = new THREE.BufferGeometry(), idx = bones && new Uint16Array(4 * n), w = bones && new Float32Array(4 * n);
+  for (const k of keys) { const q = parts[0].geo.attributes[k].itemSize, out = new Float32Array(q * n); let at = 0; for (const { geo, mat } of parts) { const a = (geo.index ? geo.toNonIndexed() : geo.clone()); if (mat) a.applyMatrix4(mat); out.set(a.attributes[k].array, at); at += q * a.attributes[k].count; } g.setAttribute(k, new THREE.BufferAttribute(out, q)); }
+  if (bones) { let v = 0; parts.forEach(({ geo }, b) => { for (let c = (geo.index || geo.attributes.position).count; c-- > 0; v++) { idx[4 * v] = b; w[4 * v] = 1; } }); g.setAttribute('skinIndex', new THREE.BufferAttribute(idx, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4)); }
+  return g;
+}
+const HIDDEN = 1;                                              // layer of what is there to be aimed at and to say where things are, but is drawn as part of something bigger
 const taper = (bx, by, tx, ty, z0, z1, ox = 0, oy = 0) => hexa([ox - bx, ox + bx, oy - by, oy + by, z0], [ox - tx, ox + tx, oy - ty, oy + ty, z1]);
 
 function tileTexture(base, line, n = 2, px = 512) {
@@ -70,12 +78,12 @@ export class View {
     this.hemi = new THREE.HemisphereLight(0xe6e4ff, 0xe0b6cc, 2.35); s.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight(0xffe3c6, 2.9); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
     const k = sun.shadow.camera; k.left = k.bottom = -9; k.right = k.top = 9; k.near = 1; k.far = 60; s.add(sun, sun.target);
-    this.sky(); this.mats(); this.ray = new THREE.Raycaster(); this.load(sim);
+    this.sky(); this.mats(); this.ray = new THREE.Raycaster(); this.ray.layers.enable(HIDDEN); this.load(sim);
   }
 
   /** draw another world */
   load(sim) {
-    const seen = this.x?.visible; this.sim = sim; if (this.w) { this.scene.remove(this.w); this.w.traverse((o) => o.geometry?.dispose()); }
+    const seen = this.x?.visible; this.sim = sim; if (this.w) { this.scene.remove(this.w); this.w.traverse((o) => { o.geometry?.dispose(); o.skeleton?.dispose(); }); }
     this.w = new THREE.Group(); this.w.rotation.x = -Math.PI / 2; this.scene.add(this.w);          // physics is z-up, three.js is y-up
     this.theme(sim.level.theme || 'park'); this.level(); this.people(); this.overlay(); if (this.wobbly) this.setGoogly(true);
     this.prev = new Float64Array(7 * sim.m.nbody); this.cur = new Float64Array(7 * sim.m.nbody); this.snap(); this.snap(); if (seen) this.showSenses(true);
@@ -127,6 +135,7 @@ export class View {
       } else if (b.ring) { const [a, l, t] = b.s, e = (++this.seg || (this.seg = 1)) % 2 ? 0 : 0.002; put('tile', [a - e, l, t * 0.62], [0, 0, -t * 0.38], 0.01); put('ringIn', [a * 0.86 - e, l * 0.9, t * 0.4], [0, 0, t * 0.6], 0.004); }
       else put(b.mat, b.s, [0, 0, 0], b.step ? 0.03 : 0.02);
     }
+    this.weldLevel();
     for (const o of L.loose) {
       const m = this.add(new THREE.Mesh(o.kind === 'ball' ? new THREE.SphereGeometry(1, 28, 18) : chamferBox(1, 1, 1, 0.09), this.mat[o.mat]));
       if (o.kind === 'ball') { const q = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.035, 6, 40), this.mat.coral); m.add(q); }
@@ -141,6 +150,19 @@ export class View {
     for (const q of L.paint || []) { const mat = this.mat[q.mat], m = new THREE.Mesh(new THREE.PlaneGeometry(q.w, q.h, Math.ceil(q.w / 4), 1), mat); mat.polygonOffset = true; mat.polygonOffsetFactor = -q.p[2] / 0.006; mat.polygonOffsetUnits = -8 * q.p[2] / 0.006; m.position.set(...q.p); m.receiveShadow = true; this.w.add(m); }
     for (const k of L.machines) { const g = new THREE.Group(); this.w.add(g); for (const p of k.parts) { const m = new THREE.Mesh(p.wheel ? new THREE.CylinderGeometry(p.wheel, p.wheel, p.w, 24) : p.ball ? new THREE.SphereGeometry(p.ball, 28, 18) : chamferBox(...p.s, 0.02), this.mat[p.mat]); m.position.set(...p.p); m.rotation.set(p.roll || 0, p.pitch || 0, p.yaw || 0, 'ZYX'); m.castShadow = m.receiveShadow = true; g.add(m); } this.bodies.push({ mesh: g, id: k.id }); if (k.body === 'plate') this.plate = g.children[0]; }
   }
+
+  /** what never moves, one mesh per colour */
+  weldLevel() {
+    this.w.updateMatrixWorld(true); const back = this.w.matrixWorld.clone().invert(), by = new Map(); for (const m of this.solid) { if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push({ geo: m.geometry, mat: back.clone().multiply(m.matrixWorld) }); m.layers.set(HIDDEN); }
+    for (const [mat, parts] of by) this.add(new THREE.Mesh(weld(parts), mat));
+  }
+
+  /** everybody in one piece each. His blocks still go where the physics puts them, one by one; they are the bones of this mesh, and each corner belongs to one block */
+  weldPeople() {
+    this.whole = this.sim.dummies.map((D, k) => { const own = this.parts.filter((p) => p.D === D), m = this.add(new THREE.SkinnedMesh(weld(own.map((p) => ({ geo: p.mesh.geometry })), true), this.skins[k])); m.frustumCulled = false; m.bind(new THREE.Skeleton(own.map((p) => p.mesh), own.map(() => new THREE.Matrix4())), new THREE.Matrix4()); return m; }); this.apart(false);
+  }
+  /** draw his parts one by one (for the colours of Senses), or him as a whole */
+  apart(on) { for (const m of this.whole) m.visible = !on; for (const p of this.parts) p.mesh.layers.set(on ? 0 : HIDDEN); }
 
   /** the dummy: one block per rigid body, tapered like the one in the video */
   people() {
@@ -161,6 +183,7 @@ export class View {
       }));
       return skin;
     });
+    this.weldPeople();
   }
 
   /** what he is sensing: centre of mass, where he would fall to, his support area, foot forces */
@@ -175,7 +198,7 @@ export class View {
     this.aim = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.115, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false })); this.aim.visible = false; this.aim.renderOrder = 9; this.w.add(this.aim);
   }
 
-  showSenses(on) { this.x.visible = on; for (const p of this.parts) { if (on && !p.glow) { p.glow = p.skin.clone(); p.glow.transparent = true; p.glow.opacity = 0.62; } p.mesh.material = on ? p.glow : p.skin; } }
+  showSenses(on) { this.x.visible = on; this.apart(on); for (const p of this.parts) { if (on && !p.glow) { p.glow = p.skin.clone(); p.glow.transparent = true; p.glow.opacity = 0.62; } p.mesh.material = on ? p.glow : p.skin; } }
 
   /** googly eyes on or off (wardrobe.js); only a picture */
   setGoogly(on) { this.wobbly = on; this.goo?.remove(); this.goo = on ? new Googly(THREE, this) : null; }
