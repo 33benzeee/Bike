@@ -6,7 +6,7 @@
 // hear it (ears.js), late and roughly.
 import { gauss } from './balance.js';
 
-export const SIGHT = { ahead: 1.7, hear: 0.35, near: 0.8, min: 0.7, nerves: 0.1, edge: 0.8, other: 0.35 };   // seconds ahead; chance to hear one coming, and how late (s before it lands); slowest thing worth a look (m/s); part of his reaction time that is spent looking (s); how much slower it sinks in from the corner of his eye, and while he is busy watching something else
+export const SIGHT = { ahead: 1.7, hear: 0.35, near: 0.8, min: 0.7, nerves: 0.1, edge: 0.8, other: 0.35, swing: 0.06 };   // seconds ahead; chance to hear one coming, and how late (s before it lands); slowest thing worth a look (m/s); part of his reaction time that is spent looking (s); how much slower it sinks in from the corner of his eye, and while he is busy watching something else; how much longer to make out that something swings round (s)
 
 /** he knows a car or a pole when he sees one; boxes and balls he judges by size, as if they were all packed the same */
 const weigh = (o, s) => (o.driven ? o.mass : Math.min(80, 3 * (s / (o.kind === 'ball' ? 0.12 : 0.15)) ** 3));
@@ -17,13 +17,13 @@ export class Foresight {
   update(V, f, eyes, ears, held, time, dt) {
     const H = 3 * this.A.head, X = V.xpos, head = [X[H], X[H + 1], X[H + 2] + 0.15], me = [f.c * f.comv[0] - f.s * f.comv[1], f.s * f.comv[0] + f.c * f.comv[1]], out = [], had = new Set();
     for (const T of eyes.tracks.values()) {
-      const o = T.o, age = eyes.time - T.last; if (!o || o.hat || o === held || age > 0.6 || T.looks < 3) continue; const s = Math.min(0.6, age), v = [T.v[0], T.v[1], T.v[2] - (T.air ? 9.81 * s : 0)], sure = eyes.time - T.left < 0.5 && (T.air || Math.hypot(v[0], v[1]) > 1.5 * T.vs); if (!sure) continue;
+      const o = T.o, age = eyes.time - T.last; if (!o || o.hat || o === held || age > 0.6 || T.looks < 3) continue; const s = Math.min(0.6, age), v = [T.v[0], T.v[1], T.v[2] - (T.air ? 9.81 * s : 0)], sure = o.arm ? Math.hypot(v[0], v[1]) > 1.5 * T.vs : o.driven ? Math.hypot(v[0] - me[0], v[1] - me[1]) > 1.5 * T.vs : eyes.time - T.left < 0.5 && (T.air || Math.hypot(v[0], v[1]) > 1.5 * T.vs); if (!sure) continue;
       const t = this.reckon(f, head, me, o, eyes.now(T), v, T.wide, T.high, o.driven ? 0 : 1.2 * T.s, weigh(o, T.s)); if (!t) continue; had.add(o); T.aimed = eyes.time;
-      const k = this.notice(T.key, time); if (age < 0.05) k.seen += dt * (eyes.on && eyes.on !== T && eyes.on.moving ? SIGHT.other : eyes.time - T.fine < 0.05 ? 1 : SIGHT.edge); t.seen = k.seen >= k.need; t.know = k; t.id = T.key; out.push(t);
+      const k = this.notice(T.key, time, o.arm ? SIGHT.swing : 0); if (age < 0.05) k.seen += dt * (eyes.on && eyes.on !== T && eyes.on.moving ? SIGHT.other : eyes.time - T.fine < 0.05 ? 1 : SIGHT.edge); t.seen = k.seen >= k.need; t.know = k; t.id = T.key; out.push(t);
     }
     if (ears) for (const [o, n] of ears.heard) {                 // ears: which way, about how far, and that it is coming. Not what it is
       if (o.A || had.has(o) || o === held || time - n.t > 0.1 || !n.v) continue; const rx = n.at[0] - f.com[0], ry = n.at[1] - f.com[1], l = Math.hypot(rx, ry) || 1; if (-(n.v[0] * rx + n.v[1] * ry) / l < 1 + 0.7 * Math.hypot(me[0], me[1])) continue;          // it has to come at him, not he at it
-      const motor = n.kind === 'motor', t = this.reckon(f, head, me, o, n.at, n.v, 0.2, 0.2, 0.2, motor ? 30 : 4); if (!t || t.eta > SIGHT.near) continue;
+      const motor = n.kind === 'motor', t = this.reckon(f, head, me, o, n.at, n.v, 0.2, 0.2, 0.2, motor ? (n.loud * l > 12 ? 1000 : 30) : 4); if (!t || t.eta > SIGHT.near) continue;                 // a roaring engine is something big, that much he can tell
       const k = this.notice(o.name + (o.thrownAt ?? ''), time); if (n.chance > SIGHT.hear + 0.3 * this.who.fear + 0.12 * n.loud) continue; k.seen += dt * 0.8; t.seen = k.seen >= k.need; t.heard = true; t.know = k; t.id = o.name + (o.thrownAt ?? ''); out.push(t);
     }
     for (const [id, k] of this.known) { if (k.at < time) k.seen = Math.max(0, k.seen - 2 * dt); if (time - k.at > 1.5) this.known.delete(id); }      // it was nothing after all: flickers must not add up to a fright
@@ -31,8 +31,8 @@ export class Foresight {
   }
 
   /** what he makes of it, once per thing: how long it takes to sink in, how badly he aims */
-  notice(id, time) {
-    let k = this.known.get(id); if (!k) { const w = this.who; k = { seen: 0, need: Math.max(0.04, w.delay * (0.75 + 0.5 * Math.random()) - SIGHT.nerves), err: [gauss() * w.miss, gauss() * w.miss, gauss() * w.miss], late: gauss() * w.timing * 0.4, at: time }; this.known.set(id, k); } k.at = time; return k;
+  notice(id, time, more = 0) {
+    let k = this.known.get(id); if (!k) { const w = this.who; k = { seen: 0, need: more + Math.max(0.04, w.delay * (0.75 + 0.5 * Math.random()) - SIGHT.nerves), err: [gauss() * w.miss, gauss() * w.miss, gauss() * w.miss], late: gauss() * w.timing * 0.4, at: time }; this.known.set(id, k); } k.at = time; return k;
   }
 
   /** will it hit him? p, v, size (half width), half (half height), deep (centre to front): as he sees them */
