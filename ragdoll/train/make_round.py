@@ -9,6 +9,7 @@ into things. `user` holds the only thing the engine does not know about a shape,
   box       how round its edges are, how much lower its front is than its back (a wedge), and how far
             its round edge hangs below it: the sole of a foot is a box of its own there, not drawn (-1)
 """
+import math
 import xml.etree.ElementTree as ET
 
 import mujoco
@@ -56,7 +57,7 @@ def make(box_xml):
         if part in ROUND or name in ROUND:
             for g in old: b.remove(g)
             for k, s in enumerate(ROUND.get(part) or ROUND[name]): b.insert(at + 1 + k, ET.Element('geom', name=name if not k and old else f'{part}{k + 1 + (not old)}{"_" + side if side else ""}', **{a: text(v) if a != 'type' else v for a, v in s.items()}))
-        elif part == 'hand': grow(old[0], BIG); old[0].set('size', text((*PALM, float(old[0].get('size').split()[2]) * BIG))); old[0].set('user', '0.022 0 0')
+        elif part == 'hand': grow(old[0], BIG); old[0].set('size', text((*PALM, float(old[0].get('size').split()[2]) * BIG))); old[0].set('user', '0.022 0 0'); spot = b.find('site'); x, y, z = map(float, spot.get('pos').split()); spot.set('pos', text((x, y + math.copysign(PALM[1] - m.geom_size[m.body_geomadr[i]][1], y), z)))      # the spot he reaches with: as far under the skin of his palm as the box man's
         else: finger(b, old[0], part.rstrip('2'), part.endswith('2'))
     flab(root, m)
     xml = ET.tostring(root, encoding='unicode').replace(' />', '/>') + '\n'
