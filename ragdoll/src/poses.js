@@ -5,15 +5,15 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), wrap = (a) => Math.atan2
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 export class Limbs {
-  constructor(mj, m, d, A) { Object.assign(this, { mj, m, d, A }); this.jac = new mj.DoubleBuffer(3 * m.nv); this.lean = [[0, 0, 0, 0], [0, 0, 0, 0]]; this.who = [null, null]; }
+  constructor(mj, m, d, A) { Object.assign(this, { mj, m, d, A }); this.jac = new mj.DoubleBuffer(3 * m.nv); this.lean = [[0, 0, 0, 0], [0, 0, 0, 0]]; this.who = [null, null]; const n = m.actuator_gainprm.length / m.nu; this.kp = [0, 1, 2, 3].map((k) => m.actuator_gainprm[(A.act0 + 15 + k) * n]); }
 
   /**
    * Which angles would take a palm towards a point, from where the arm really is now. Steers by
    * the palm's Jacobian, and leans into it (a slow integral) when something holds the arm back.
    * who: whoever is using the arm; a new user starts with a clean slate. most: effort, as how far
-   * the target may run ahead of the joint (rad).
+   * the target may run ahead of the joint (rad). push: a force to lean on it with (N, in the world). elbow: how far out to the side the upper arm would like to be (rad).
    */
-  reach(V, s, to, who, { eager = 1, most = 0.7, hold = 1 } = {}) {
+  reach(V, s, to, who, { eager = 1, most = 0.7, hold = 1, push = null, elbow = 0 } = {}) {
     const { mj, m, d, A } = this, nv = m.nv, S = 3 * A.palms[s], e = [0, 1, 2].map((k) => clamp(to[k] - V.site_xpos[S + k], -0.22 * eager, 0.22 * eager));
     const I = this.lean[s]; if (this.who[s] !== who) { this.who[s] = who; I.fill(0); }
     mj.mj_jacSite(m, d, this.jac, null, A.palms[s]); const J = this.jac.GetView(), cols = [0, 1, 2, 3].map((k) => A.dadr[15 + 4 * s + k]);
@@ -22,7 +22,8 @@ export class Limbs {
     for (let k = 0; k < 4; k++) {
       const i = 15 + 4 * s + k, q = V.qpos[A.qadr[i]], dq = j[0][k] * y[0] + j[1][k] * y[1] + j[2][k] * y[2];
       I[k] = clamp(0.995 * I[k] + 0.05 * eager * hold * clamp(dq, -0.5, 0.5), -most, most);
-      out.push(clamp(q + clamp(0.9 * eager * dq, -most, most) + I[k] + 0.05 * (A.neutral[i] - q), A.lo[i] - 0.2, A.hi[i] + 0.2));
+      const lean = push ? (j[0][k] * push[0] + j[1][k] * push[1] + j[2][k] * push[2]) / this.kp[k] : 0;            // the torque that makes that force, as a target that far off
+      out.push(clamp(q + clamp(0.9 * eager * dq, -most, most) + I[k] + 0.05 * (A.neutral[i] - q) + (elbow && k === 1 ? 0.3 * (elbow - q) : 0), A.lo[i] - 0.2, A.hi[i] + 0.2) + lean);
     }
     return out;
   }
@@ -33,7 +34,7 @@ export class Limbs {
    * roughly down and out, and is not far from where the arm is now.
    */
   point(V, s, to, { elbow = [-0.3, 0.6, -0.75], stiff = 1 } = {}) {
-    const A = this.A, c = 9 * A.chest, R = V.xmat, X = V.xpos, sh = 3 * A.shoulders[s], sg = s ? -1 : 1, L1 = 0.28, L2 = 0.32, r = [to[0] - X[sh], to[1] - X[sh + 1], to[2] - X[sh + 2]];
+    const A = this.A, c = 9 * A.chest, R = V.xmat, X = V.xpos, sh = 3 * A.shoulders[s], sg = s ? -1 : 1, L1 = 0.28, L2 = 0.31, r = [to[0] - X[sh], to[1] - X[sh + 1], to[2] - X[sh + 2]];
     let t = [0, 1, 2].map((k) => R[c + k] * r[0] + R[c + 3 + k] * r[1] + R[c + 6 + k] * r[2]); const l = Math.hypot(...t) || 1e-6, d = clamp(l, 0.14, 0.592), n = t.map((v) => v / l);
     const e = -Math.acos(clamp((d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2), -1, 1)), ca = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1), sa = Math.sqrt(1 - ca * ca), now = [0, 1, 2, 3].map((k) => V.qpos[A.qadr[15 + 4 * s + k]]);
     const pole = [elbow[0], elbow[1] * sg, elbow[2]], dp = dot(pole, n); let u = pole.map((v, k) => v - dp * n[k]); const ul = Math.hypot(...u) || 1; u = u.map((v) => v / ul); const w = cross(n, u); let best = null, bc = 1e9;

@@ -4,8 +4,8 @@
 // recovery gives a target for every joint, reflexes, hands, falling and support talk over it
 // where they need to, and the muscles (motors.js) pull.
 //
-// The only things written into the simulation are muscle targets, muscle gains and limits, and
-// "is this hand holding on". Positions, velocities and outside forces are never touched.
+// The only things written into the simulation are muscle targets, muscle gains and limits.
+// Positions, velocities and outside forces are never touched, and nothing is ever glued to his hands.
 
 import { NA, NOBS, SUB, H_STAND, feel, observe } from './senses.js';
 import { Motors } from './motors.js';
@@ -20,6 +20,9 @@ import { Reflex, REFLEX } from './reflex.js';
 import { Falls, FALL } from './falls.js';
 import { Recovery } from './recovery.js';
 import { Surroundings } from './surroundings.js';
+import { Fingers } from './fingers.js';
+import { Belief } from './belief.js';
+import { Shove, SHOVE } from './shove.js';
 import { traits, character } from './traits.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -38,8 +41,9 @@ export class Dummy {
     this.motors = new Motors(m, d, A); this.limbs = new Limbs(mj, m, d, A); this.touch = new Touch(A, m, d);
     this.balance = new Balance(A, brains.walk); this.recovery = new Recovery(A, brains.getup);
     // later layers talk over earlier ones
-    this.motors.layer('gaze', { rise: 10, fall: 25, speed: 7 }); this.reflex = new Reflex(A, this.who, this.limbs, this.motors, this.events); this.falling = new Falls(A, this.limbs, this.motors, this.who);
-    this.around = new Surroundings(mj, m, A, this.limbs, this.motors, level.fixed, tag, this.events); this.hands = new Hands(mj, m, A, V, this.f, level.loose, this.limbs, this.motors, this.events, tag);
+    this.motors.layer('gaze', { rise: 10, fall: 25, speed: 7 }); this.motors.layer('idle', { rise: 2.5, fall: 5, speed: 7 }); this.fingers = new Fingers(m, A, V, this.who, this.motors, this.limbs); this.belief = new Belief(A, V, this.touch); this.shove = new Shove(A, this.limbs, this.motors, this.fingers, this.touch, this.belief);
+    this.reflex = new Reflex(A, this.who, this.limbs, this.motors, this.fingers, this.events); this.falling = new Falls(A, this.limbs, this.motors, this.who);
+    this.around = new Surroundings(A, this.limbs, this.motors, this.fingers, this.touch, this.belief, level.fixed, this.events); this.hands = new Hands(A, V, this.f, level.loose, this.limbs, this.motors, this.fingers, this.touch, this.belief, this.events);
     this.eyes = new Foresight(A, this.who); this.sight = new Eyes({ mj, m, d, level, ground, people: world.people }, A, this.who, who); this.ears = new Ears(A, this.sight, who.deaf); this.sight.events = this.events; this.hats = (level.hats || []).filter((o) => o.by === (tag ? +tag.slice(1, -1) : 0)); this.loose = level.loose; this.things = level.loose.concat(level.movers || []);
     this.muscle = 1; this.damping = 1; this.stiff = 1; this.setTraits(); this.clear();
   }
@@ -49,7 +53,7 @@ export class Dummy {
 
   clear() {
     this.state = 'up'; this.steps = 0; this.falls = 0; this.gotUp = 0; this.touching = [false, false]; this.t = 0; this.standing = 0; this.events.length = 0; this.hits = [];
-    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.ears.reset(); this.reflex.feelings.ears = this.ears; this.eyes.threats = []; this.sight.clear(); this.balance.wobble = this.balance.slip = 0; this.balance.was = null; this.air = this.shy = 0; this.motors.reset(this.V); this.hands.release(); this.around.letGo(this.V); this.touch.clear();
+    this.mind.act.fill(0); this.mind.cmd.fill(0); this.reflex.reset(); this.recovery.start(); this.eyes.known.clear(); this.ears.reset(); this.reflex.feelings.ears = this.ears; this.eyes.threats = []; this.sight.clear(); this.balance.wobble = this.balance.slip = 0; this.balance.was = null; this.air = this.shy = 0; this.motors.reset(this.V); this.fingers.reset(); this.hands.release(); this.shove.reset(); this.around.letGo(); this.touch.clear();
   }
 
   get tone() { return this.motors.tone.trunk; }
@@ -69,7 +73,8 @@ export class Dummy {
     const { A, f, mind, V, want, motors, reflex, falling, recovery, balance, hands, who } = this, dt = SUB * 0.005; this.t += dt;
     // --- what has touched him, and what is coming
     const hits = this.hits = this.touch.take(V, this.things, this.ground, dt), held = hands.held();
-    for (const h of hits) if (h.by !== held) { reflex.feelings.blow = h; reflex.felt(h, f, V); if (typeof h.by === 'object') this.sight.touch(h.by); } reflex.ache(this.touch.shock, this.touch.done.filter((h) => h.by !== held), hands.busy());
+    this.belief.eyes = this.alert ? this.sight : null; const mine = (h) => h.by === held || h.by === this.shove.on;       // what he holds or shoves comes as no surprise
+    for (const h of hits) if (!mine(h)) { reflex.feelings.blow = h; reflex.felt(h, f, V); if (typeof h.by === 'object') this.sight.touch(h.by); } reflex.ache(this.touch.shock, this.touch.done.filter((h) => !mine(h)), hands.busy());
     const eyes = this.sight; if (this.alert) { eyes.ask = reflex.gaze || null; eyes.update(V, f, dt); this.views(); this.ears.update(V, f, this.things, this.others || [], held, this.t, dt); this.views(); }
     const threats = this.alert ? this.eyes.update(V, f, eyes, this.ears, held, this.t, dt) : [];
     if (this.alert) {
@@ -93,14 +98,16 @@ export class Dummy {
     if (reflex.drops && (reflex.drops.wait -= dt) <= 0) { if (hands.held() === reflex.drops.o) { hands.release(); this.shy = 2 + Math.random(); this.events.push({ type: 'dropped', what: reflex.drops.o.name }); } reflex.drops = null; }        // a fright, and it is out of his hands
     this.shy = Math.max(0, (this.shy || 0) - dt); hands.update(this.shy > 0 ? { ...want, grab: false, toss: false } : want, up, dt); const busy = hands.busy() || slack;
     const steady = up && !going && !slack && balance.wobble < 0.6;                 // once he loses his balance his neck has better things to do than look at things
-    const urge = reflex.update({ V, f, threats, steady, dizzy: this.alert ? eyes.dizzy : 0, sights: this.alert ? eyes.sights() : [], wobble: balance.wobble, slip: balance.slip, off: balance.off, load: mind.load, hat: this.hats.some((o) => o.worn), air: this.air, up, down: this.state === 'down', busy, holding: this.around.hold, still: !(want.speed > 0.05) && want.face == null && !hands.stepUp, held, things: this.things, others: this.others, look: null, dt });
+    const urge = reflex.update({ V, f, threats, steady, dizzy: this.alert ? eyes.dizzy : 0, sights: this.alert ? eyes.sights() : [], wobble: balance.wobble, slip: balance.slip, off: balance.off, load: mind.load, hat: this.hats.some((o) => o.worn), air: this.air, up, down: this.state === 'down', busy, holding: this.around.hold, leaning: this.shove.on, still: !(want.speed > 0.05) && want.face == null && !hands.stepUp, held, things: this.things, others: this.others, look: null, dt });
     if (this.alert && steady && !(motors.layers.head.want[NECK[0]] > 0)) {         // one neck: the reflexes have it first, and otherwise it follows his eyes
       if (eyes.dizzy > 0.1) { const k = 0.3 * Math.min(1, eyes.dizzy); motors.ask('gaze', NECK[0], k * Math.cos(EYES.spin * eyes.time), 0.8); motors.ask('gaze', NECK[1], 0.1 + 0.7 * k * Math.sin(EYES.spin * eyes.time), 0.8); }
       else if (eyes.turnHead) {                                                    // swinging his head about spoils his walk: then the eyes do most of it
         const q = this.limbs.look(V, f, eyes.turnHead.at), calm = eyes.on && eyes.time - eyes.on.aimed < 0.2 ? 1 : clamp(1.3 - Math.max(want.speed || 0, Math.hypot(f.comv[0], f.comv[1])), 0.1, 1); for (let i = 0; i < 2; i++) motors.ask('gaze', NECK[i], q[i], eyes.turnHead.much * calm);
       }
     }
-    const lean = this.around.update(V, f, balance.wobble, going || this.state === 'falling', this.loose, !busy && !reflex.handsUp && this.state !== 'down', dt, this.alert ? eyes : null); this.holding = lean;
+    const shoving = this.shove.update(V, f, want, this.loose, up && !going && !busy && !reflex.handsUp && !reflex.antics.now?.on, dt), go = clamp(1.6 - mind.cmd[0], 0.3, 1);
+    urge.bend = Math.max(urge.bend, this.shove.bend / go); urge.crouch = Math.max(urge.crouch, this.shove.crouch / go); urge.pace = shoving ? SHOVE.pace : 9; if (shoving) urge.vx += this.shove.drive / 0.35; urge.vy += this.shove.side / 0.35;
+    const lean = this.around.update(V, f, balance.wobble, going || this.state === 'falling', this.loose, !busy && !shoving && !reflex.handsUp && this.state !== 'down', dt); this.holding = lean;
     if (this.state === 'falling' || going) { if (going) falling.t = 0; falling.done = falling.update(V, f, this.alert ? eyes.known : this.ground, busy || lean, dt) && !going; } else falling.done = false;
 
     // --- how hard each part pulls
@@ -122,7 +129,8 @@ export class Dummy {
     if (up) { balance.blur(this.obs, who.wobble, dt); balance.think(this.obs, out); } else { this.obs.fill(0, 78, 83); (this.state === 'down' ? recovery : falling).think(this.obs, out); }
     for (let i = 0; i < NA; i++) motors.base[i] = A.neutral[i] + sc[i] * out[i];
     motors.base[NECK[0]] = up ? clamp(want.look[0], -0.9, 0.9) : 0; motors.base[NECK[1]] = up ? clamp(want.look[1] - f.up[0] * 0.5, -0.5, 0.5) : 0;
-    motors.commit(V, dt);
+    this.fingers.fidget(f, up && !busy && !lean && !shoving && !going && !threats.length && !reflex.antics.now && !reflex.sore && !(reflex.startle > 0) && balance.wobble < 0.25 && Math.abs(want.speed) < 0.1 && !want.grab, dt);
+    motors.commit(V, dt); this.fingers.update(f, this.state, slack, dt);
 
     // he knows what his muscles were really told, and whether an arm is spoken for
     for (let i = 0; i < NA; i++) mind.act[i] = motors.taken[i] > 0.01 ? (motors.target[i] - A.neutral[i]) / sc[i] : out[i];
@@ -133,8 +141,8 @@ export class Dummy {
   mood() {
     const f = this.f, v = Math.hypot(f.comv[0], f.comv[1]);
     if (this.state === 'falling') return 'Falling'; if (this.state === 'down') return this.tone < 0.4 ? 'Limp' : f.h < 0.45 ? 'Down, ' + Recovery.lying(f) : 'Getting up';
-    if (this.around.hold[0] || this.around.hold[1]) return 'Holding on'; if (this.reflex.doing && this.balance.wobble < 0.9) return this.reflex.doing[0].toUpperCase() + this.reflex.doing.slice(1);
-    if (this.balance.slip > 0.5) return 'Slipping'; if (this.balance.wobble > 0.45) return this.holding ? 'Reaching for support' : 'Losing his balance'; if (this.held()) return v > 0.4 ? 'Carrying' : 'Holding';
+    if (this.around.hold[0] || this.around.hold[1]) return 'Holding on'; if (this.shove.on && this.shove.effort > 0.3) return 'Shoving'; if (this.reflex.doing && this.balance.wobble < 0.9) return this.reflex.doing[0].toUpperCase() + this.reflex.doing.slice(1);
+    if (this.fingers.bit) return this.fingers.bit.like ? 'Thumbs up' : 'Waving'; if (this.balance.slip > 0.5) return 'Slipping'; if (this.balance.wobble > 0.45) return this.holding ? 'Reaching for support' : 'Losing his balance'; if (this.held()) return v > 0.4 ? 'Carrying' : 'Holding';
     const eye = this.sight; if (eye.dizzy > 0.3) return 'Seeing stars'; if (eye.take?.done) return 'Double take'; if (v < 0.35 && eye.on && eye.on.stare > 0.6) return 'Hypnotised by a ball'; if (v < 0.35 && eye.on?.person && eye.on.v[2] < -0.7) return 'Watching someone fall over';
     if (v > 2) return 'Running'; if (v > 0.35) return Math.abs(f.comv[0] - this.mind.cmd[0]) > 0.6 ? 'Stumbling' : 'Walking'; return this.mind.cmd[3] < -0.12 ? 'Crouching' : 'Standing';
   }

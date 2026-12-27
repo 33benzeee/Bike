@@ -42,6 +42,7 @@ export class Motors {
     const g = m.actuator_gainprm, b = m.actuator_biasprm, r = m.actuator_forcerange; this.ng = g.length / m.nu; this.nb = b.length / m.nu;
     for (let i = 0; i < N; i++) { const a = A.act0 + i; this.kp.push(g[a * this.ng]); this.kd.push(-b[a * this.nb + 2]); this.max.push(r[2 * a + 1]); }
     this.base = new Float64Array(N); this.target = new Float64Array(N); this.was = new Float64Array(N); this.taken = new Float64Array(N);        // taken: how far a layer has overruled the brain
+    this.lean = new Float64Array(N);                       // extra room past a joint's end for this step's target: hands pressing on something
     this.layers = {}; this.tone = {}; this.aim = {}; this.boost = {}; for (const k in PARTS) { this.tone[k] = 1; this.aim[k] = 1; this.boost[k] = 1; }
     this.set = new Float64Array(3 * N).fill(-1);
   }
@@ -71,7 +72,7 @@ export class Motors {
     for (const k in PARTS) this.tone[k] += clamp(this.aim[k] - this.tone[k], -T.slack * dt, T.wake * dt);
     const m = this.m, g = m.actuator_gainprm, c = m.actuator_biasprm, r = m.actuator_forcerange, S = this.set;
     for (let i = 0; i < N; i++) {
-      q[i] = clamp(q[i], A.lo[i] - T.over, A.hi[i] + T.over); V.ctrl[A.act0 + i] = q[i];
+      const over = T.over + this.lean[i]; this.lean[i] = 0; q[i] = clamp(q[i], A.lo[i] - over, A.hi[i] + over); V.ctrl[A.act0 + i] = q[i];
       const p = PART_OF[i], tone = this.tone[p], spin = Math.abs(V.qvel[A.dadr[i]]), k = T.strength * tone, kp = k * T.stiffness * this.boost[p];
       const kd = T.damping * (0.12 + 0.88 * tone) * Math.sqrt(this.boost[p]) * (1 + T.brake * Math.max(0, spin - T.fast)), top = Math.min(T.limit, k);
       if (Math.abs(S[3 * i] - kp) < 1e-3 && Math.abs(S[3 * i + 1] - kd) < 1e-3 && Math.abs(S[3 * i + 2] - top) < 1e-3) continue;

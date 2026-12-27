@@ -1,7 +1,8 @@
 // Plain geometry about the things around him: how big, how far, where is the nearest spot.
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
-export const place = (V, o) => ({ p: V.xpos.subarray(3 * o.id, 3 * o.id + 3), R: V.xmat.subarray(9 * o.id, 9 * o.id + 9) });
+/** where a thing is, or where he believes it is (belief.js) */
+export const place = (V, o) => o.at || ({ p: V.xpos.subarray(3 * o.id, 3 * o.id + 3), R: V.xmat.subarray(9 * o.id, 9 * o.id + 9) });
 /** linear velocity of a thing's centre, in the world */
 export const speedOf = (V, o) => (o.dadr != null ? [V.qvel[o.dadr], V.qvel[o.dadr + 1], V.qvel[o.dadr + 2]] : o.vel ? o.vel(V) : [0, 0, 0]);
 

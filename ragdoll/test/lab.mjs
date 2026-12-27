@@ -11,6 +11,7 @@ import { NA } from '../src/senses.js';
 import { speedOf } from '../src/things.js';
 import { N, MOTOR } from '../src/motors.js';
 import { CHOICES } from '../src/wardrobe.js';
+import { quat } from '../src/level.js';
 
 const rows = [], ok = (k, name, pass, value) => { rows.push(pass); console.log(`${pass ? 'ok  ' : 'FAIL'} ${String(k).padEnd(7)} ${name.padEnd(58)} ${value}`); };
 const n2 = (x) => (Math.round(x * 100) / 100).toString(), mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0), rnd = (a, b) => a + (b - a) * Math.random();
@@ -28,7 +29,36 @@ function toss(s, o, secs = 3) {
   r.fell = D.falls > 0; r.at = [...D.f.com]; return r;
 }
 
+/** forearm out in front, palm up, and something put in his right hand. He closes his fingers on it, and then it is up to the fingers. */
+async function handed(o) {
+  const L = room({ people: [{ start: [-20, -20, 0], alert: false }] }); L.loose.push({ name: 'it', p: [50, 50, 0.5], yaw: 0, mat: 'crate', ...o }); const s = await make({ level: L }), D = s.dummy, V = D.V, A = D.A, it = s.m.body_jntadr[s.id('mjOBJ_BODY', 'it')], q = s.m.jnt_qposadr[it], P = 3 * A.palms[1], b = s.id('mjOBJ_BODY', 'it');
+  let mode = 'open', face = [0, 0, 1]; const pose = [0.1, 0.12, 0, -1.5], hold = (secs, each) => { for (let i = 0; i < secs / 0.005; i++) { for (let k = 0; k < 4; k++) D.motors.ask('hands', 19 + k, pose[k]); D.fingers.ask(1, mode, face); s.step(); each?.(i * 0.005); } };
+  const away = () => Math.hypot(...[0, 1, 2].map((k) => V.xpos[3 * b + k] - V.site_xpos[P + k]));
+  hold(1); mode = 'ready'; hold(0.3); const M = V.xmat, h = 9 * A.hands[1], r = Math.max(...o.s.slice(1)), at = [0, 1, 2].map((k) => V.site_xpos[P + k] - 0.024 * M[h + 3 * k + 2] + (k === 2 ? 0.012 + r : 0)); V.qpos.set([...at, ...quat({ yaw: D.f.yaw + Math.PI / 2 })], q); V.qvel.fill(0, s.m.jnt_dofadr[it], s.m.jnt_dofadr[it] + 6); hold(0.08); mode = 'grip'; hold(0.7);
+  return { s, D, V, hold, away, b, turn: (f) => { face = f; }, let: () => { mode = 'open'; } };
+}
+
 const tests = {
+  async fingers() {
+    const world = (o = {}) => make({ people: [{ start: [2.75, -3.5, 0], ...o }], sweep: 0 }), take = (s, secs) => { const D = s.dummy; D.want.grab = true; let t = 0; while (!D.held() && t < secs) { s.step(); t += 0.005; } return D.held() ? t : 0; }, says = (t) => (t ? 'took it after ' + n2(t) + ' s' : 'left it');
+    { const s = await world({ blind: true, deaf: true }), D = s.dummy, m = s.m, O = s.mj.mjtObj, tied = []; for (let e = 0; e < m.neq; e++) for (const b of [m.eq_obj1id[e], m.eq_obj2id[e]]) { const n = s.mj.mj_id2name(m, O.mjOBJ_BODY.value, b) || ''; if (/hand|index|middle|ring|little|thumb/.test(n)) tied.push(n); }
+      ok('fingers', 'no joint anywhere can tie a hand to anything', !tied.length, `${tied.length} of ${m.neq} constraints`);
+      const blind = take(s, 5); D.sight.blind = false; const seen = take(s, 12); ok('fingers', 'only goes for what he has seen or felt', !blind && seen > 0, `eyes shut: ${says(blind)}, eyes open: ${says(seen)}`); }
+    { const off = async (d) => { const s = await world(), D = s.dummy, o = s.level.loose.find((q) => q.name === 'crate_10'), X = D.V.xpos, b = 3 * o.id; D.sight.where = (q) => (q === o ? [X[b], X[b + 1] + d, X[b + 2]] : null); let t = 0, miss = 9, felt = false; D.want.grab = true; while (!D.held() && t < 12) { s.step(); t += 0.005; if (!(felt ||= D.belief.feels(o))) miss = Math.min(miss, Math.abs(D.hands.middle()[1] - X[b + 1] - d)); } return { got: !!D.held(), t: D.held() ? t : 0, miss, felt }; };      // what he bumps into on the way he knows about, and may take after all
+      const near = await off(0.06), far = await off(0.6); ok('fingers', 'reaches where he believes it is, and his hands find out', near.got && (!far.got || far.felt) && far.miss < 0.2, `6 cm wrong: ${says(near.t)}. 60 cm wrong: ${'hands ' + n2(far.miss) + ' m from where he thinks it is'}${far.felt ? ', then felt it' : ''}${far.got ? ' and took it' : ''}`); }
+    { const walk = async (o) => { const L = room({ people: [{ start: [0, 0, 0], ...o }] }); L.loose.push({ name: 'it', kind: 'box', mass: 25, s: [0.3, 0.4, 0.55], p: [2.2, 0, 0.55], yaw: 0, mat: 'crate' }); const s = await make({ level: L }), D = s.dummy, it = L.loose.at(-1); run(s, 1); Object.assign(D.want, { speed: 0.7, dir: 0 }); let up = 0, t = 0; while (t < 12) { s.step(); t += 0.005; if (!up && D.shove.on) up = D.V.xpos[3 * it.id] - 0.3 - D.f.x; } return { up, far: D.V.xpos[3 * it.id] - 2.2 }; };
+      const seen = await walk({}), blind = await walk({ blind: true, deaf: true }); ok('fingers', 'hands up for a heavy crate he sees, or once he has walked into it', seen.up > 0.6 && blind.up < 0.4 && seen.far > 0.15, `at ${n2(seen.up)} m seen, ${blind.up ? 'at ' + n2(blind.up) + ' m' : 'never'} with his eyes shut; pushed it ${n2(seen.far)} m and ${n2(blind.far)} m`); }
+    const k = 'fingers', bar = { kind: 'box', mass: 1, s: [0.25, 0.022, 0.022] }, ball = { kind: 'ball', mass: 0.5, r: 0.042, s: [0.042, 0.042, 0.042] };
+    for (const [name, o, most] of [['a bar', bar, 60], ['a ball', ball, 15]]) {
+      const t = await handed(o), D = t.D, touching = () => { const on = new Set(), m = t.s.m; for (let i = 0; i < t.s.d.ncon; i++) { const c = t.s.d.contact.get(i), a = m.geom_bodyid[c.geom1], b = m.geom_bodyid[c.geom2]; c.delete(); if (a === t.b || b === t.b) on.add(t.s.mj.mj_id2name(m, t.s.mj.mjtObj.mjOBJ_BODY.value, a === t.b ? b : a)); } return [...on].filter((n) => /index|middle|ring|little|thumb/.test(n)); };
+      const round = D.fingers.closed(1), on = touching(); t.turn([0, 0, -1]); t.hold(2.5); const kept = t.away() < 0.1;
+      let pull = 0; t.hold(12, () => { if (t.away() < 0.12) { pull += 0.005 * 50; t.s.d.xfrc_applied[6 * t.b + 2] = -pull; } else t.s.d.xfrc_applied[6 * t.b + 2] = 0; });
+      ok(k, `goes round ${name} with his fingers`, on.length >= 4 && on.some((n) => /thumb/.test(n)), `${on.length} finger bones on it, ${n2(round)} closed`); ok(k, `holds ${name} with the palm down`, kept, kept ? 'still there after 2.5 s' : 'dropped it'); ok(k, `lets go of ${name} when it is pulled hard enough`, pull > most && pull < 590, n2(pull) + ' N');
+    }
+    const s = await one(), D = s.dummy, V = D.V; let past = 0, jump = 0; run(s, 1);
+    for (let i = 0; i < 60 / 0.005; i++) { if (i % 2000 === 1000) s.throwAt(0, { a: rnd(-3, 3), dist: 5, speed: 8, mass: 4 }); s.step(); for (const n in D.A.bones) for (const h of [0, 1]) for (const b of D.A.bones[n][h]) { past = Math.max(past, V.qpos[b.q] - b.hi, b.lo - V.qpos[b.q]); jump = Math.max(jump, Math.abs(V.qvel[b.v])); } }
+    ok(k, 'a minute of standing and being thrown at: fingers in one piece', past < 0.45 && [0, 1].every((h) => Number.isFinite(D.fingers.closed(h))), `${n2(past)} rad past a stop at worst, fastest ${n2(jump)} rad/s`);
+  },
   async motors() {
     const s = await one(), D = s.dummy, V = D.V, M = D.motors; let over = 0, jump = 0, past = 0, push = 0; const was = new Float64Array(N);
     for (const a of [0.3, 2, -1.5]) s.throwAt(0, { a, dist: 5 + 3 * Math.abs(a), speed: 8, mass: 9 }); was.set(M.target);

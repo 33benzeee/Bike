@@ -2,7 +2,7 @@
 
 A 3D game about a man made of boxes who has **no animations**. No clips, keyframes, motion
 capture, walk cycles or scripted poses. He stands, walks, runs, stumbles, falls and gets back
-up because 25 joint muscles pull on 16 rigid bodies, and a controller that only sees his
+up because 41 joint muscles pull on 36 rigid bodies, and a controller that only sees his
 physical state decides how hard.
 
 ```bash
@@ -61,7 +61,7 @@ real, what he does about it is up to him. *Showreel* plays them all.
 three.js only draws: every mesh copies the position and rotation MuJoCo computed for its body.
 
 **Body** (`model/humanoid.xml`, written by `train/make_model.py`). Head, chest, belly, pelvis,
-upper arms, forearms, hands, thighs, shins and feet are separate rigid bodies with their own mass
+upper arms, forearms, palms, finger bones, thighs, shins and feet are separate rigid bodies with their own mass
 (68.8 kg in total) and collider, joined by hinges with limits.
 
 Fifty times a second this happens, for every person in the world:
@@ -135,14 +135,27 @@ getting-up brain starts from wherever he lies. If he strains without moving, he 
 again.
 
 **Surroundings** (`src/surroundings.js`). When he wobbles he looks for a wall, a rail or something
-heavy within reach and puts a hand on it. The hold is a joint that slips when the load is too much.
+heavy within reach and puts a hand on it. Round a rail his fingers hook, then close.
+
+**Shoving** (`src/shove.js`). When something loose and heavy is right in his way, or he has just
+walked into it, his hands come up with the palms flat: against the front of a tall thing, on top of a
+low one, which he stoops for. He leans in, puts his legs into it when it will not budge and keeps
+stepping to stay behind it. His hands drop when it is gone. What only brushes his shoulder he walks past.
+
+**Hands** (`src/fingers.js`). Four fingers and a thumb, two bones each, all solid, one muscle per
+finger pulling a tendon over both its joints. The game only says how far to close and how hard to
+pull; the fingers stop where something stops them. What he holds, a crate between his palms or a rail
+in his fist, stays there by squeeze and friction alone, and can be knocked or pulled out. When it
+slips he squeezes harder, and he keeps his elbows out so that his forearms do not push it down. The rest
+follows from what his arms are up to: spread when he guards or gets a fright, a slow fist when it hurt, jazz hands
+when he loses his balance, and now and then a wave or a thumbs up when nothing happens.
 
 **Learning** (`train/`). He learned by trial and error in the same physics engine: many copies of
 him try things in parallel and get scored on going the asked way, staying upright and
 not wasting effort. No motion data is involved.
 
-**No invisible hand.** The game only ever writes motor targets, motor strength and "this hand is
-gripping". It never applies an outside force to him and never moves his body, except to place him at
+**No invisible hand.** The game only ever writes motor targets and motor strength. Nothing
+sticks to his hands. It never applies an outside force to him and never moves his body, except to place him at
 the start of a scene. The tests check that.
 
 **Knocks.** How dazed he gets goes by the shove his head or chest took (force times time), not by the
@@ -287,9 +300,12 @@ that it whooshes. A box that flies quietly is quiet.
 | `tuck`, `under` | 0.35, 0.35 | how much more they fold when he goes fast with room to fall, and on the side that comes down first |
 | `early` | 0.92 | hips lower than this (m) and dropping counts as falling |
 
-**Holding on** (`GRAB` in `src/surroundings.js`): `reach` 0.85 m, `from` 0.45 (the wobble that sets it
-off), `slip` 0.09 m, `thin` 0.09 m (things thinner than this can be gripped, others only leaned on).
-**Carrying** (`CARRY` in `src/hands.js`): 14 kg.
+**Holding on** (`GRAB` in `src/surroundings.js`): `reach` 0.95 m, `from` 0.45 (the wobble that sets it
+off), `slip` 0.11 m, `thin` 0.05 m (half as thick as this can be gripped, others only leaned on).
+**Shoving** (`SHOVE` in `src/shove.js`): `heavy` 15 kg and up, `see` 0.95 m ahead, `push` 100 N per palm.
+**Carrying** (`CARRY` and `HOLD` in `src/hands.js`): 14 kg; `squeeze` 10 N per kg.
+**Hands** (`GRIPS` and `FINGERS` in `src/fingers.js`): one line per hand shape; `strength` of his grip,
+`bored` 22 s before he gets silly.
 
 **Sound** (`SOUND` in `src/sound.js`): made in code, from what the physics just did. `loud` 0.8, `most` 10
 sounds at once, `voices` 2 people heard at once, `voice`, `body`, `things`, `feet` for how loud each kind
@@ -321,7 +337,10 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | `src/reflex.js`, `src/poses.js` | What he does about it, and the arm and neck maths |
 | `src/feelings.js`, `src/antics.js` | How rattled and curious it leaves him, and the fuss he makes afterwards |
 | `src/falls.js`, `src/recovery.js` | Going down, getting up |
+| `src/fingers.js` | Hand shapes, wrists, grip, and the jokes |
 | `src/surroundings.js`, `src/hands.js` | Support from walls and rails; grabbing, carrying, tossing |
+| `src/shove.js` | Leaning on heavy things with flat palms |
+| `src/belief.js` | What he may reach for, and where he believes it is. His eyes plug in here |
 | `src/traits.js` | Who he is |
 | `src/wardrobe.js` | Hats, and the googly eyes |
 | `src/view.js`, `src/main.js`, `src/input.js` | Drawing, loop and camera, controls |
@@ -352,7 +371,9 @@ The gym also has `fall` lessons. The brain they made landed harder than the refl
 
 ## Limits
 
-- He is made of boxes with flat hands: no fingers, no soft skin. A grip is a joint that can slip.
+- He is made of boxes, fingers included: no soft skin. His palms are rubbery to make up for it.
+- He lifts things with a hand on each side. Wide or heavy ones he only pushes, and he does not pick
+  things up with his fingers.
 - His arms cannot stop much. About 5 kg at 7 m/s is what a good guard handles; past that he has to
   get out of the way or go down.
 - His eyes feel along lines of sight. They do not make a picture: he knows a box from a person because
