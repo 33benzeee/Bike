@@ -12,6 +12,7 @@ export const EARS = {
   wall: 0.3, vague: 1.6,        // what a wall leaves of the loudness, and how much worse his guesses get
   quiet: 0.5,                  // fainter than this he does not hear it
   whoosh: 13,                  // faster than this it can be heard flying (m/s)
+  whirr: 0.35,                 // a motor makes this much noise per m/s, however light the thing it moves: a lance shooting out, a bag swinging on its chain
   keep: 3,                     // how long he remembers where a noise came from (s)
 };
 
@@ -38,7 +39,7 @@ export class Ears {
     for (const o of things) {
       if (o.still || o.hat || o === held || (o.shot && !o.live)) { this.was.delete(o); continue; }
       const v = speedOf(V, o), p = [...place(V, o).p], w = this.was.get(o); this.was.set(o, { v, at: o.thrownAt }); if (!w || w.at !== o.thrownAt) continue; const sp = Math.hypot(...v), away = Math.hypot(p[0] - f.x, p[1] - f.y);
-      if (o.driven) { const go = Math.max(sp, o.spin ? o.spin(V) : 0); if (go > 0.5) noises.push([o, p, 'motor', Math.min(30, 0.016 * o.mass * go)]); continue; }
+      if (o.driven) { const go = Math.max(sp, o.spin ? o.spin(V) : 0); if (go > 0.5) noises.push([o, p, 'motor', Math.min(30, Math.max(EARS.whirr, 0.016 * o.mass) * go)]); continue; }
       const jerk = Math.hypot(v[0] - w.v[0], v[1] - w.v[1], v[2] - w.v[2] + 9.81 * dt);                // nothing touched it if only gravity changed its speed
       if (away < 0.7) continue;                                    // the clatter he makes himself
       if (jerk > 0.8) noises.push([o, p, 'bang', o.mass * jerk]);
