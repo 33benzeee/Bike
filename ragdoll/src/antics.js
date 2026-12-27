@@ -61,7 +61,7 @@ export class Antics {
   }
 
   /** a hand goes there. haste: how far ahead of the hand he reaches (m), which is how much of a hurry he is in */
-  hand(s, to, haste = 0.6, how, w = 0.9) { if (this.c.holding?.[s]) return; if (this.A.soft) haste *= (this.g.pace ??= rnd(0.5, 1.15)); const l = dist(this.palm[s], to); if (l > haste) to = mix(this.palm[s], to, haste / l); if (this.A.soft) { to = this.past(to); how ??= { elbow: (this.g.elbow ??= [-0.3, rnd(0.25, 1), -0.75]) }; } const q = this.limbs.point(this.c.V, s, to, how); for (let i = 0; i < 4; i++) this.motors.ask('gag', 15 + 4 * s + i, q[i], w); }
+  hand(s, to, haste = 0.6, how, w = 0.9) { if (this.c.holding?.[s]) return; haste *= this.g.pace ?? 1; const l = dist(this.palm[s], to); if (l > haste) to = mix(this.palm[s], to, haste / l); if (this.A.soft) to = this.past(to); if (this.g.elbow) how ??= { elbow: this.g.elbow }; const q = this.limbs.point(this.c.V, s, to, how); for (let i = 0; i < 4; i++) this.motors.ask('gag', 15 + 4 * s + i, q[i], w); }
   /** a round man's hand on its way up goes round his belly and chest, or it gets stuck under a roll */
   past(to) {
     const f = this.c.f, C = this.chest(0, 0, 0), dx = to[0] - C[0], dy = to[1] - C[1], z = to[2] - C[2], a = f.c * dx + f.s * dy, l = f.c * dy - f.s * dx, wide = (this.g.wide ??= rnd(0.8, 1.35)), [ha, hl] = BULK.map((v) => v * wide * clamp(1.3 - 2.5 * z, 0.5, 1)), k = Math.hypot(Math.max(0, a) / ha, l / hl); if (k >= 1 || a < 0 || z < -0.2 || z > 0.3) return to;
@@ -183,7 +183,7 @@ export class Antics {
   phew(g, u, c) {
     const dt = this.dt, F = this.feelings, p = this.thing(g), q = g.o && F.seen(g, 0.4), f = this.c.f; g.sweat ??= (0.3 + 0.45 * F.fear + 0.2 * g.hit) * g.dice; g.wet ??= 0; g.relief ??= 0;
     if (q && q.v[0] * (f.x - q.p[0]) + q.v[1] * (f.y - q.p[1]) > 0.5 && g.late < 1) { g.late += dt; return { see: p, doing: 'phew' }; }                         // not yet: it is still coming his way
-    const s = this.same(g, this.head(0.12, 0, 0.19)); if (s < 0) return null; const soft = this.A.soft, up = (c.hat ? 0.155 : 0.19) + (soft ? (g.low ??= rnd(-0.13, -0.03)) : 0), brow = this.head(soft ? 0.15 : 0.13, 0, up), S = g.swing[s], flick = g.wet > 0.5 || (g.sweat <= 0.04 && g.wet > 0.05); let wiping = false;
+    const s = this.same(g, this.head(0.12, 0, 0.19)); if (s < 0) return null; const soft = this.A.soft; if (soft) { g.pace ??= rnd(0.5, 1.15); g.elbow ??= [-0.3, rnd(0.25, 1), -0.75]; } const up = (c.hat ? 0.155 : 0.19) + (soft ? (g.low ??= rnd(-0.13, -0.03)) : 0), brow = this.head(soft ? 0.15 : 0.13, 0, up), S = g.swing[s], flick = g.wet > 0.5 || (g.sweat <= 0.04 && g.wet > 0.05); let wiping = false;
     this.shape(s, flick ? 'open' : 'rest', flick ? [-f.s * S1[s], f.c * S1[s], 0] : plus(this.head(1, 0, 0), this.head(0, 0, 0), -1), flick ? null : [f.s * S1[s], -f.c * S1[s], 0]);      // the back of it to his brow
     if (flick) { const to = this.chest(0.1, S1[s] * 0.52, -0.28), d = dist(this.palm[s], to); g.flick = g.flick == null ? 0.5 : g.flick + ((g.fd - d) / dt - g.flick) * Math.min(1, 9 * dt); g.fd = d; if (d < 0.14 || g.flick < GAG.slow) { g.wet = 0; g.flick = null; S.d = null; S.pace = 0.5; S.far = false; } this.hand(s, to, 0.45); }
     else if (g.sweat > 0.04) { this.hand(s, S.go(this.palm[s], this.head(0.12, -S1[s] * 0.09, up), this.head(0.1, S1[s] * 0.13, up + 0.01), 0.05, dt, 0.4), 0.2 + 0.4 * g.sweat); if (dist(this.palm[s], brow) < 0.19) { const w = Math.min(g.sweat, (S.far ? 2.8 : 1.4) * S.way); g.sweat -= w; g.wet += w; wiping = true; } }
