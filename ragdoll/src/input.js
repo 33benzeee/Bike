@@ -2,8 +2,9 @@
 export class Input {
   constructor(canvas) {
     this.k = new Set(); this.move = [0, 0]; this.look = [0, 0]; this.zoom = 0; this.taps = []; this.once = new Set(); this.touch = false; this.hold = { grab: false, crouch: false, limp: false };
-    const typing = (e) => e.target.closest?.('input,textarea') && e.target.type !== 'range';
-    addEventListener('keydown', (e) => { if (typing(e) || e.metaKey || e.ctrlKey) return; const c = e.code; if (!e.repeat) { this.k.add(c); this.once.add(c); } if (/^(Arrow|Space|Tab)/.test(c) && !e.target.closest?.('button')) e.preventDefault(); this.mode(false); });
+    // keys that belong to whatever has the focus, and not to him
+    const taken = (e) => { const t = e.target.closest?.('input,select,button'), c = e.code; if (c === 'Tab') return !!e.target.closest?.('#inspector,#scenes,#menu'); if (!t) return false; return t.tagName === 'SELECT' ? c !== 'Escape' : t.type === 'range' ? /^(Arrow|Home|End|Page)/.test(c) : /^(Space|Enter)/.test(c); };
+    addEventListener('keydown', (e) => { if (taken(e) || e.metaKey || e.ctrlKey) return; const c = e.code; if (!e.repeat) { this.k.add(c); this.once.add(c); } if (/^(Arrow|Space|Tab)/.test(c)) e.preventDefault(); this.mode(false); });
     addEventListener('keyup', (e) => this.k.delete(e.code)); addEventListener('blur', () => this.k.clear());
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     const P = new Map(); let pinch = 0;
@@ -17,7 +18,7 @@ export class Input {
     const st = document.getElementById('stick'), kn = st.firstElementChild; let id = null; this.stick = [0, 0];
     const mv = (e) => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.stick = [x, -y]; kn.style.transform = `translate(${x * 40}px,${y * 40}px)`; };
     st.addEventListener('pointerdown', (e) => { id = e.pointerId; st.setPointerCapture(id); mv(e); }); st.addEventListener('pointermove', (e) => { if (e.pointerId === id) mv(e); });
-    const off = () => { id = null; this.stick = [0, 0]; kn.style.transform = ''; }; st.addEventListener('pointerup', off); st.addEventListener('pointercancel', off);
+    const off = this.stickOff = () => { id = null; this.stick = [0, 0]; kn.style.transform = ''; }; st.addEventListener('pointerup', off); st.addEventListener('pointercancel', off);
     for (const b of document.querySelectorAll('#pads button')) {
       const a = b.dataset.act;
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (a === 'grab' || a === 'crouch') { this.hold[a] = !this.hold[a]; b.classList.toggle('on', this.hold[a]); } else if (a === 'limp') { this.hold.limp = true; b.classList.add('on'); } else this.once.add(a); });
@@ -26,7 +27,11 @@ export class Input {
     this.mode(matchMedia('(pointer: coarse)').matches);
   }
   mode(t) { if (t === this.touch && this.set) return; this.set = true; this.touch = t; document.body.classList.toggle('touch', t); this.onmode?.(t); }
+  /** let go of the stick, and of everything that was left on */
+  rest(all = true) { this.stickOff(); if (all) for (const a in this.hold) this.letGo(a); }
   letGo(a) { this.hold[a] = false; document.querySelector(`#pads [data-act=${a}]`)?.classList.remove('on'); }
+  /** a button that works while another finger is busy (a second finger makes no click), and from the keyboard */
+  static press(b, fn) { let down = false; b.addEventListener('pointerdown', (e) => { if (e.button) return; down = true; fn(); }); b.addEventListener('click', (e) => { if (e.detail && down) down = false; else fn(); }); }
   hit(...c) { let r = false; for (const x of c) if (this.once.delete(x)) r = true; return r; }
   any(...c) { return c.some((x) => this.k.has(x)); }
 

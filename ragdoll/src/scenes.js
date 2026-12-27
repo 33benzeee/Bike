@@ -141,7 +141,7 @@ export const SCENES = [
     make: () => { const n = 15, L = addRod(room({ start: [0.55, 0, 0] }), { z: n * 0.17, box: [-1.8, 0, -1.1, 1.1], from: () => Math.PI + rnd(-0.3, 0.3) }); L.block('grey', -2.2, 0.95, -1.6, 1.6, n * 0.17); for (let i = 1; i < n; i++) L.block(i % 2 ? 'white' : 'grey', 0.95 + (i - 1) * 0.3, 0.95 + i * 0.3, -1.6, 1.6, (n - i) * 0.17, { step: true }); L.drive = (sim, V) => { if (sim.time < 0.01) L.sent = false; if (!L.sent) { L.sent = true; L.poke(sim, 0, L.side, 720, 0.3, 1.32, 4, rnd(1, 1.6)); } L.moveRod(sim, V); }; return L; } },
   { id: 'wall', title: 'Low wall', say: 'It stops his legs. The rest of him has other plans.', cam: { yaw: 1.7, dist: 5 }, again: 11,
     make: () => { const L = addRod(room({ start: [-3, 0, 0] }), { from: () => Math.PI }); L.box('grey', 1.2, 0, 0.36, 0.24, 3.4, 0.72); L.drive = (sim, V) => { const w = sim.dummy.want; if (sim.time < 0.01) L.sent = false; if (!sim.steer) { w.dir = 0; w.speed = sim.dummy.f.x < 1 && sim.time < 5 ? 3 : 0; } if (!L.sent && sim.dummy.f.x > -0.6) { L.sent = true; L.poke(sim, 0, Math.PI, 520, 0.3, 1.3, 5); } L.moveRod(sim, V); }; return L; } },
-  { id: 'rail', title: 'Something to hold', say: 'A wall on one side, a rail on the other. He is not picky.', cam: { yaw: 2.2, dist: 4.4 },
+  { id: 'rail', title: 'Something to hold', say: 'A wall on one side, a rail on the other. He is not picky.', cam: { yaw: 2.58, dist: 4.4, pitch: 0.42 },
     make: () => {
       const L = addRod(room()); L.box('grey', 0, -0.72, 1.1, 2.4, 0.16, 2.2); L.box('orange', 0, 0.62, 1.0, 2.4, 0.045, 0.045); for (const x of [-1.15, 0, 1.15]) L.box('dark', x, 0.62, 0.49, 0.05, 0.05, 0.98);
       // from either end, or over the rail. In between he goes back to his place
@@ -154,9 +154,9 @@ export const SCENES = [
       [['toy_ball', 'ball', 0.25, [0.05, 0.05, 0.05], 0, 'coral'], ['toy_bar', 'box', 0.5, [0.022, 0.022, 0.13], 0.15, 'dark'], ['toy_box', 'box', 0.4, [0.045, 0.045, 0.045], -0.15, 'yellow']].forEach(([name, kind, mass, q, y, mat]) => L.loose.push({ name, kind, mass, s: q, r: q[0], p: [1.0, y, 0.892 + q[2]], yaw: 0, mat }));
       L.drive = (sim, V) => { ready(L, sim, { near: 0.35 }); every(L, sim, 3.6, (n) => L.poke(sim, 0, [1.35, -1.35, 0.2, Math.PI][n % 4] + rnd(-0.25, 0.25), rnd(230, 330), 0.2)); L.moveRod(sim, V); }; return L;
     } },
-  { id: 'up', title: 'Monday morning', say: 'Back, belly, side, sitting. Four ways to get up, none of them graceful.', cam: { yaw: 2.2, dist: 6 }, again: 10,
+  { id: 'up', title: 'Monday morning', say: 'Back, belly, side, sitting. Four ways to get up, none of them graceful.', cam: { yaw: 0.7, dist: 6, pitch: 0.24, phone: { yaw: 0.8, pitch: 0.46 } }, again: 10,
     make: () => room({ people: [[0, -2.4, 'back'], [0, -0.8, 'belly'], [0, 0.8, 'side'], [0, 2.4, 'sit']].map(([x, y, lie], i) => ({ start: [x, y, 0], lie, skin: [BLUE, 0xe8727a, 0x35a37c, 0xf0a32f][i], alert: false })) }) },
-  { id: 'drunk', title: 'One too many', say: 'Same body, worse sense of balance. He says he is fine.', cam: { yaw: 2.4, dist: 4.2 },
+  { id: 'drunk', title: 'One too many', say: 'Same body, worse sense of balance. He says he is fine.', cam: { yaw: -1.35, dist: 4.4, pitch: 0.24 },
     make: () => {
       const L = room({ people: [{ start: [0, 0, 0], traits: 'drunk' }] }); L.box('dark', 1.15, 0.75, 1.3, 0.09, 0.09, 2.6); L.box('yellow', 1.15, 0.75, 2.66, 0.34, 0.34, 0.2); L.box('grey', -1.5, 1.3, 0.24, 0.5, 1.5, 0.48);
       [[1.2, -1, 'crate'], [1.62, -1.1, 'crateLight'], [1.4, -1.05, 'crate'], [-1.1, -1.3, 'coral'], [-0.2, 1.7, 'crateLight']].forEach(([x, y, mat], i) => L.loose.push({ name: `case_${i}`, kind: 'box', mass: 6, s: [0.19, 0.15, 0.14], p: [x, y, i === 2 ? 0.43 : 0.145], yaw: i === 2 ? 0.2 : 0, mat }));
@@ -164,7 +164,7 @@ export const SCENES = [
       L.begin = () => { L.goal = pick([[2.3, 0.5], [-2.2, -0.6]]); L.go = rnd(0.6, 1.2); };
       L.drive = (sim) => { const D = sim.dummy, w = D.want, f = D.f; if (sim.steer) return; const x = L.goal[0] - f.x, y = L.goal[1] - f.y; if (Math.hypot(x, y) < 0.6) { L.goal = [-Math.sign(f.x) * rnd(1.9, 2.5), rnd(-1.2, 1.2)]; L.go = sim.time + rnd(0.4, 1.4); } w.dir = Math.atan2(y, x); w.speed = sim.time > L.go ? 0.9 : 0; }; return L;
     } },
-  { id: 'people', title: 'Six opinions', say: 'One ball each. Alert, nervous, sleepy, tough, frail, drunk.', cam: { yaw: 2.75, dist: 7.6, phone: { yaw: 2.25, wide: 2.1 } }, again: 7,
+  { id: 'people', title: 'Six opinions', say: 'One ball each. Alert, nervous, sleepy, tough, frail, drunk.', cam: { yaw: 2.75, dist: 7.6, phone: { yaw: 1.08, pitch: 0.46 } }, again: 7,
     make: () => { const names = ['alert', 'nervous', 'sleepy', 'tough', 'frail', 'drunk'], L = room({ people: names.map((t, i) => ({ start: [0, (2.5 - i) * 1.5, 0], traits: t, name: t, wear: ['tophat', 'party', 'pan', 'cone', 'duck', 'bucket'][i], skin: [0x35a37c, 0xf0a32f, 0x8f7fd6, 0x30343c, 0xe58fb0, BLUE][i] })) }); L.drive = (sim) => { if (sim.time < 0.01) L.sent = false; if (!L.sent && sim.time > 1.3) { L.sent = true; const at = rnd(1.2, 1.7); sim.dummies.forEach((_, i) => sim.throwAt(i, { a: 0, dist: 6, speed: 7, mass: 9, ball: 0.17, at })); } }; return L; } },
 ];
 for (const [i, s] of SCENES.entries()) s.no = String(i + 1).padStart(2, '0');

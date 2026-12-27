@@ -67,6 +67,15 @@ export function wear(sim) {
     V.qpos.set([0, 1, 2].map((k) => V.xpos[3 * h + k] + R[3 * k] * l[0] + R[3 * k + 1] * l[1] + R[3 * k + 2] * l[2]), o.qadr); V.qpos.set(V.xquat.subarray(4 * h, 4 * h + 4), o.qadr + 3); V.qvel.fill(0, o.dadr, o.dadr + 6);
   }
 }
+/** he changes hats where he stands: everything in the old world but the hats goes on in the new one from the same place, at the same speed */
+export function carryOver(from, to) {
+  const { mj } = from, J = mj.mjtObj.mjOBJ_JOINT.value, a = from.m, b = to.m, V = from.views(), W = to.views();
+  for (let j = 0; j < a.njnt; j++) {
+    const n = mj.mj_id2name(a, J, j), k = /^(hat|shot|ball)_/.test(n) ? -1 : mj.mj_name2id(b, J, n); if (k < 0) continue; const t = a.jnt_type[j], q = a.jnt_qposadr[j], d = a.jnt_dofadr[j];
+    W.qpos.set(V.qpos.slice(q, q + [7, 4, 1, 1][t]), b.jnt_qposadr[k]); W.qvel.set(V.qvel.slice(d, d + [6, 3, 1, 1][t]), b.jnt_dofadr[k]);
+  }
+  to.look(); wear(to); to.look(); for (const D of to.dummies) { D.clear(); D.reflect(); }
+}
 /** is it still on? Only so that he does not take his own hat for something coming at him */
 export function check(sim) {
   const V = sim.V; for (const o of sim.level.hats || []) {

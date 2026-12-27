@@ -15,6 +15,7 @@
 <div id="hud" hidden>
   <div id="state"><b id="mood">Standing</b><span id="info"></span><span id="tally"></span></div>
   <div id="corner">
+    <button id="b-sound" aria-label="Sound is on"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z" fill="currentColor" stroke-linejoin="round"/><path class="loud" d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5m0-5l-5 5"/></svg></button>
     <button id="b-senses" aria-pressed="false">Senses</button>
     <button id="b-insp" aria-pressed="false">Inspector</button>
     <button id="b-pause">Pause</button>
@@ -30,16 +31,24 @@
 </div>
 
 <section id="inspector" hidden aria-label="Inspector">
-  <header><b>Dummy</b><button id="i-close" aria-label="Close inspector">Close</button></header>
-  <h3>Who he is</h3>
-  <label class="pick">Character <select id="c-who"></select></label>
-  <label class="pick">Hat <select id="c-hat"></select></label>
-  <label class="row"><input id="c-goo" type="checkbox"> Googly eyes</label>
-  <div id="traits"></div>
+  <header><b>Inspector</b><button id="i-normal">Back to normal</button><button id="i-close" aria-label="Close inspector">Close</button></header>
+  <h3>How he looks</h3>
+  <div class="picks">
+    <!-- "Character", which body he has, goes here -->
+    <label class="pick">Hat <select id="c-hat"></select></label>
+    <label class="row"><input id="c-goo" type="checkbox"> Googly eyes</label>
+  </div>
+  <p id="n-hat">A new hat starts this scene again.</p>
   <h3>Joint motors</h3>
+  <div class="sliders">
   <label>Muscle strength <output id="o-mus"></output><input id="r-mus" type="range" min="0" max="160" value="100"></label>
   <label>Joint stiffness <output id="o-stf"></output><input id="r-stf" type="range" min="40" max="180" value="100"></label>
   <label>Muscle damping <output id="o-dmp"></output><input id="r-dmp" type="range" min="30" max="200" value="100"></label>
+  </div>
+  <h3>Who he is</h3>
+  <label class="pick">Personality <select id="c-who"></select></label>
+  <p id="n-who" hidden>He brought his own personality to this scene. Yours is back after it.</p>
+  <div id="traits"></div>
   <h3>Box Thrower</h3>
   <label>Box mass <output id="o-mass"></output><input id="r-mass" type="range" min="1" max="40" value="3"></label>
   <label>Throw speed <output id="o-spd"></output><input id="r-spd" type="range" min="3" max="16" value="8"></label>

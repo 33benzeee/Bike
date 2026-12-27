@@ -113,7 +113,7 @@ export const SILLY = [
       // starts with a jerk, then keeps speeding up until it runs out of belt
       L.drive = (sim, V) => { const f = sim.dummy.f, w = sim.dummy.want, t = Math.max(0, sim.time - 0.3), v = V.qpos[sim.joint('belt')] < -52 ? 0 : Math.min(4.4, Math.min(3 * t, L.v0) + L.more * t); V.ctrl[sim.motor('belt')] = -v; if (!sim.steer) { w.dir = Math.atan2(-f.y, 2); w.speed = Math.max(0, Math.min(3, -f.x * 1.2 + 0.2 + v * 0.4)); } }; return L;
     } },
-  { id: 'spin', group: 'silly', title: 'Roundabout', say: 'It only goes faster.', cam: { yaw: 1.9, dist: 6.8, phone: { wide: 2.1 } }, again: 15,
+  { id: 'spin', group: 'silly', title: 'Roundabout', say: 'It only goes faster.', cam: { yaw: 1.9, dist: 6.8, phone: { pitch: 0.34 } }, again: 15,
     make: () => {
       const L = room({ people: [0, 1, 2].map((i) => { const a = (i * TAU) / 3; return { start: [1.15 * Math.cos(a), 1.15 * Math.sin(a), a + 1.57, 0.32], skin: SKIN[i], traits: i ? { fear: rnd(0.2, 1), balance: 0.8 } : undefined }; }) }), r = 1.95, h = r * Math.tan(Math.PI / 8);
       build(L, 'disc', { p: [0, 0, 0.25], size: [1.75, 1.75, 0.05], still: true, deck: true, joints: '<joint name="disc" axis="0 0 1" damping="5"/>', parts: [[0, 'yellow'], [1, 'orange'], [2, 'yellow'], [3, 'orange']].map(([k, mat]) => ({ mat, s: [r, h, 0.05 - k * 0.0004], p: [0, 0, 0], yaw: (k * Math.PI) / 4, mass: 40, grip: 0.9, first: 1 })) });

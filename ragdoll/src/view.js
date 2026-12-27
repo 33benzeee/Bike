@@ -121,7 +121,7 @@ export class View {
     const floor = this.add(new THREE.Mesh(new THREE.PlaneGeometry(400, 400, 50, 50), L.slick ? this.mat.iceFloor : this.studio ? this.mat.white : this.mat.floor), false); this.floor = floor;
     for (const b of L.fixed) {
       const [w, x, y, z] = quat(b), g = new THREE.Group(); g.position.set(...b.p); g.quaternion.set(x, y, z, w); this.w.add(g);
-      const put = (mat, s, p = [0, 0, 0], c = 0.02) => { const m = new THREE.Mesh(chamferBox(...s, c), this.mat[mat]); m.position.set(...p); m.castShadow = m.receiveShadow = true; g.add(m); this.solid.push(m); if (!this.studio || s[2] > 0.3) this.walls.push(m); };      // in the lab a kerb or a beam does not push the camera into his neck
+      const put = (mat, s, p = [0, 0, 0], c = 0.02) => { const m = new THREE.Mesh(chamferBox(...s, c), this.mat[mat]); m.position.set(...p); m.castShadow = m.receiveShadow = true; g.add(m); this.solid.push(m); if ((!this.studio || s[2] > 0.3) && Math.max(s[0], s[1]) > 0.12) this.walls.push(m); };      // a post, or in the lab a kerb or a beam, does not push the camera into his neck
       if (b.cap) {                                             // tiled wall, coral lip, mint floor
         const [a, c, h] = b.s; put('tile', [a, c, h - 0.05], [0, 0, -0.05]); put('coral', [a + 0.03, c + 0.03, 0.045], [0, 0, h - 0.055]); put('mint', [a - 0.12, c - 0.12, 0.01], [0, 0, h - 0.0099], 0.002);
       } else if (b.ring) { const [a, l, t] = b.s, e = (++this.seg || (this.seg = 1)) % 2 ? 0 : 0.002; put('tile', [a - e, l, t * 0.62], [0, 0, -t * 0.38], 0.01); put('ringIn', [a * 0.86 - e, l * 0.9, t * 0.4], [0, 0, t * 0.6], 0.004); }
@@ -227,7 +227,10 @@ export class View {
     const h = this.ray.intersectObjects([...this.parts.map((p) => p.mesh), ...this.solid, this.floor], false)[0]; return { from: conv(o), dir: conv(v), hit: h ? conv(h.point) : null };
   }
 
-  resize(w, h, dpr) { this.r.setPixelRatio(Math.min(dpr, this.low ? 1.5 : 2)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 62 : 50; this.cam.updateProjectionMatrix(); }
+  /** move the middle of the picture this many pixels left and up, when something covers part of the screen */
+  shift(x, y) { const c = this.cam; if (Math.abs(x) + Math.abs(y) < 0.5) { if (c.view?.enabled) c.clearViewOffset(); } else c.setViewOffset(this.w0, this.h0, x, y, this.w0, this.h0); }
+
+  resize(w, h, dpr) { this.w0 = w; this.h0 = h; this.r.setPixelRatio(Math.min(dpr, this.low ? 1.5 : 2)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 62 : 50; this.cam.updateProjectionMatrix(); }
   draw() { this.senses(); this.r.render(this.scene, this.cam); }
 }
 
