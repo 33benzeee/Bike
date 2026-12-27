@@ -8,10 +8,11 @@ import { TRAITS, PEOPLE, traits } from './traits.js';
 import { SightView } from './sightview.js';
 import { TOASTS, pick, Mood, Tally } from './words.js';
 import { HATS, carryOver } from './wardrobe.js';
+import { BODIES, bodyOf } from './bodies.js';
 
 const $ = (id) => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const play = $('play'), snd = new Sound(), eyes = new SightView($('sight')); let sim, view, inp, mj, files, mode = 'menu', scene = null, mood = new Mood(), tally = new Tally();      // mode: menu (the title), play, paused
-const cam = { yaw: Math.PI * 0.86, pitch: 0.06, dist: 3.3, wide: 1.25, at: [0, 0, 1], off: [0, 0] }, tune = { mass: 3, speed: 8, auto: false, time: 1, slow: false, reel: false, muscle: 1, stiffness: 1, damping: 1, alert: true, who: null, as: 'normal', hat: 'random' };
+const cam = { yaw: Math.PI * 0.86, pitch: 0.06, dist: 3.3, wide: 1.25, at: [0, 0, 1], off: [0, 0] }, tune = { mass: 3, speed: 8, auto: false, time: 1, slow: false, reel: false, muscle: 1, stiffness: 1, damping: 1, alert: true, who: null, as: 'normal', hat: 'random', body: 'box' };
 const tall = () => innerWidth < innerHeight;
 
 // ---------------------------------------------------------------- loading
@@ -21,10 +22,11 @@ async function bytes(url, on) {
   for (;;) { const { done, value } = await rd.read(); if (done) break; out.push(value); n += value.length; on(n); } const b = new Uint8Array(n); let k = 0; for (const c of out) { b.set(c, k); k += c.length; } return b.buffer;
 }
 async function boot() {
+  try { tune.body = bodyOf(localStorage.getItem('justphysics.body')); } catch { /* private window */ } showBody(); for (const b of $('who').children) b.onclick = () => become(b.dataset.body);      // before anything has loaded, so that he wakes up as the right one
   const engine = import('../vendor/mujoco.js');
-  const [wasm, walk, getup, xml] = await Promise.all([bytes('vendor/mujoco.wasm', (n) => { play.textContent = `Loading physics… ${(n / 1048576).toFixed(1)} MB`; }), bytes('model/walk.bin'), bytes('model/getup.bin'), bytes('model/humanoid.xml')]);
+  const [wasm, walk, getup, xml, round] = await Promise.all([bytes('vendor/mujoco.wasm', (n) => { play.textContent = `Loading physics… ${(n / 1048576).toFixed(1)} MB`; }), bytes('model/walk.bin'), bytes('model/getup.bin'), bytes('model/humanoid.xml'), bytes('model/round.xml')]);
   play.textContent = 'Waking him up…'; mj = await (await engine).default({ wasmBinary: wasm });
-  files = { humanoid: new TextDecoder().decode(xml), walk, getup }; sim = new Sim(mj, files, { wear: tune.hat }); inp = new Input($('view'));
+  files = { humanoid: new TextDecoder().decode(xml), round: new TextDecoder().decode(round), walk, getup }; sim = new Sim(mj, files, looks()); inp = new Input($('view'));
   view = new View($('view'), sim, { low: inp.touch && Math.min(screen.width, screen.height) < 900 });
   inp.onmode = () => { $('touch').hidden = !inp.touch || mode !== 'play'; }; const fit = () => { view.resize(innerWidth, innerHeight, devicePixelRatio || 1); if (scene && cam.tall !== tall() && !cam.mine) aim(); layout(); }; addEventListener('resize', fit); fit();
   play.textContent = 'Play'; play.disabled = $('lab').disabled = false; window.game = { get sim() { return sim; }, view, inp, cam, tune, goals, start: begin, open, scenes: LAB }; ui(); requestAnimationFrame(frame);
@@ -32,9 +34,11 @@ async function boot() {
 boot().catch((e) => { console.error(e); play.textContent = 'Could not start'; $('pitch').textContent = `Something stopped the physics engine from loading: ${e.message}. Reload to try again.`; });
 
 // ---------------------------------------------------------------- worlds
+/** who he is and what he wears, for every new world. Everybody in it is the same character */
+const looks = () => ({ body: tune.body, wear: tune.hat });
 /** go to a scene of the lab, or (null) to the playground */
 function open(id) {
-  const next = id ? LAB.find((s) => s.id === id) : null, old = sim; if (!next !== !scene) { slowly(false); reel(false); } sim = new Sim(mj, files, next ? { level: next.make(), wear: tune.hat } : { wear: tune.hat }); scene = next; view.load(sim); old.free(); acc = 0; settle();
+  const next = id ? LAB.find((s) => s.id === id) : null, old = sim; if (!next !== !scene) { slowly(false); reel(false); } sim = new Sim(mj, files, { ...looks(), ...(next && { level: next.make() }) }); scene = next; view.load(sim); old.free(); acc = 0; settle();
   inp.rest(); afresh(); showWho(); hatDue = false; run2 = carried = hits = 0; lastPos = null;      // nothing left on, and nothing that happened, comes along
   document.body.classList.toggle('lab', !!scene); $('scene').hidden = $('reel').hidden = !scene; $('scenes').hidden = true; $('l-swp').hidden = !!scene;
   if (scene) { $('s-no').textContent = scene.no; $('s-title').textContent = scene.title; $('s-say').textContent = scene.say; aim(); const f = focus(); cam.at = [f[0], f[1], f[2] + 0.2]; view.pose(1); for (const b of $('l-items').querySelectorAll('[data-id]')) b.firstChild.setAttribute('aria-current', b.dataset.id === id); }
@@ -89,7 +93,8 @@ function ui() {
   $('c-alert').onchange = (e) => { tune.alert = e.target.checked; settle(); };
   for (const k in TRAITS) { const l = document.createElement('label'), o = document.createElement('output'), r = document.createElement('input'); Object.assign(r, { type: 'range', min: 0, max: 100 }); l.title = TRAITS[k].say; l.append(TRAITS[k].label + ' ', o, r); $('traits').append(l); r.oninput = () => { tune.who = { ...(tune.who || traits()), [k]: r.value / 100 }; tune.as = 'mix'; settle(); showWho(); }; rows[k] = [r, o]; }
   $('c-who').append(...Object.keys(PEOPLE).map((k) => new Option(k[0].toUpperCase() + k.slice(1), k)), new Option('His own mix', 'mix')); $('c-who').lastChild.hidden = true; $('c-who').onchange = (e) => { tune.as = e.target.value; tune.who = traits(tune.as); settle(); showWho(); }; showWho();
-  $('c-hat').append(new Option('Surprise me', 'random'), new Option('None', 'none'), ...Object.keys(HATS).map((k) => new Option(HATS[k].label, k))); $('c-hat').onchange = (e) => { tune.hat = e.target.value; newHat(); }; $('c-goo').onchange = (e) => { view.setGoogly(e.target.checked); if (e.target.checked) face(); };
+  $('c-hat').append(new Option('Surprise me', 'random'), new Option('None', 'none'), ...Object.keys(HATS).map((k) => new Option(HATS[k].label, k))); $('c-hat').onchange = (e) => { tune.hat = e.target.value; newHat(); };
+  $('c-body').onchange = (e) => become(e.target.value); $('c-goo').onchange = (e) => { view.setGoogly(e.target.checked); if (e.target.checked) face(); };
   $('l-items').append(...LAB.flatMap((q, i) => { const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'); li.dataset.id = q.id; n.textContent = q.no; b.append(n, q.title); b.onclick = () => open(q.id); li.append(b); if (q.group === LAB[i - 1]?.group || !LAB.some((s) => s.group === 'silly')) return [li]; const h = document.createElement('li'); h.className = 'group'; h.textContent = GROUPS[q.group]; return [h, li]; }));
   $('lab').onclick = () => { open(scene ? null : LAB[0].id); begin(); }; $('s-prev').onclick = () => step(-1); $('s-next').onclick = () => step(1); $('s-again').onclick = again; $('s-list').onclick = () => { $('scenes').hidden = !$('scenes').hidden; }; $('l-close').onclick = () => { $('scenes').hidden = true; }; $('l-park').onclick = () => { open(null); begin(); };
   $('s-auto').onclick = () => reel(); $('s-slow').onclick = () => slowly();
@@ -103,13 +108,20 @@ function showWho() {
   const own = sim.people[0].traits, t = own ? sim.dummy.traits : tune.who || traits(); for (const k in rows) { rows[k][0].value = rows[k][1].textContent = Math.round(t[k] * 100); rows[k][0].disabled = !!own; }
   $('c-who').value = !own ? tune.as : PEOPLE[own] ? own : 'mix'; $('c-who').disabled = !!own; $('n-who').hidden = !own;
 }
-/** every setting in the Inspector back to how it was on the first visit */
+/** every setting in the Inspector back to how it was on the first visit. Which character he is stays: that is no setting gone wrong */
 function normal() {
   const hat = $('c-hat').value !== 'random'; tune.who = null; tune.as = 'normal'; for (const e of $('inspector').querySelectorAll('input')) { if (e.closest('#traits')) continue; if (e.type === 'range') { e.value = e.defaultValue; e.oninput(); } else if (e.checked !== e.defaultChecked) { e.checked = e.defaultChecked; e.onchange({ target: e }); } }
   settle(); showWho(); if (hat) { $('c-hat').value = tune.hat = 'random'; newHat(); }
 }
 /** another hat means another world, because a hat is a thing in it. In the playground he goes on where he stands, once he does; a scene starts again (the Inspector says so) */
-function newHat() { if (scene) return open(scene.id); const D = sim.dummy; hatDue = D.state !== 'up' || D.balance.wobble > 0.3; if (hatDue) return; const old = sim; sim = new Sim(mj, files, { wear: tune.hat }); carryOver(old, sim); view.load(sim); old.free(); settle(); }
+function newHat() { if (scene) return open(scene.id); const D = sim.dummy; hatDue = D.state !== 'up' || D.balance.wobble > 0.3; if (hatDue) return; const old = sim; sim = new Sim(mj, files, looks()); move(old); }
+/** the other character: at once, whatever he is up to, in the playground right where he is and with the hat he had */
+function become(body) {
+  if (body === tune.body) return; tune.body = bodyOf(body); try { localStorage.setItem('justphysics.body', tune.body); } catch { /* private window */ } showBody(); if (!sim) return; if (scene) return open(scene.id);
+  const old = sim, hat = old.hats[0]?.hat; sim = new Sim(mj, files, { ...looks(), wear: hat || 'none' }); move(old);
+}
+function move(old) { carryOver(old, sim); view.load(sim); old.free(); settle(); }
+function showBody() { if (!$('c-body').length) $('c-body').append(...Object.keys(BODIES).map((k) => new Option(BODIES[k].label, k))); $('c-body').value = tune.body; for (const b of $('who').children) b.setAttribute('aria-pressed', b.dataset.body === tune.body); if (mode === 'menu') $('pitch').textContent = `He has no animations. None. Just ${BODIES[tune.body].made}, muscles, ten fingers and a very strong wish not to fall over.`; }
 let hatDue = false, hatSaid = -1e9;
 
 function hush() { clearTimeout(toast.t); $('toast').classList.remove('on'); }

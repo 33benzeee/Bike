@@ -197,5 +197,5 @@ XML = f'''<mujoco model="dummy">
 
 if __name__ == '__main__':
     p = os.path.join(os.path.dirname(__file__), '..', 'model', 'humanoid.xml')
-    open(p, 'w').write(XML.replace('OPT_MEMORY', '4M'))
-    print('wrote', os.path.normpath(p))
+    box = XML.replace('OPT_MEMORY', '4M'); open(p, 'w').write(box); print('wrote', os.path.normpath(p))
+    import make_round; p = p.replace('humanoid', 'round'); open(p, 'w').write(make_round.make(box)); print('wrote', os.path.normpath(p))      # the round man has the same bones

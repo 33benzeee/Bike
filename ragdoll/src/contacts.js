@@ -20,7 +20,7 @@ export class Touch {
     const { m, d } = this, b = this.A.partIds[i], G = m.geom_bodyid, R = V.xmat, X = V.xpos, r = [0, 0, 0], n = d.ncon, C = d.contact; let k = 0;         // the engine hands out copies: give them back
     for (let j = 0; j < n; j++) { const c = C.get(j); if (G[c.geom1] === b || G[c.geom2] === b) { for (let q = 0; q < 3; q++) r[q] += c.pos[q] - X[3 * b + q]; k++; } c.delete(); } C.delete();
     if (k) return [0, 1, 2].map((q) => (R[9 * b + q] * r[0] + R[9 * b + 3 + q] * r[1] + R[9 * b + 6 + q] * r[2]) / k);
-    const g = m.body_geomadr[b], D = [0, 1, 2].map((q) => R[9 * b + q] * this.dir[3 * i] + R[9 * b + 3 + q] * this.dir[3 * i + 1] + R[9 * b + 6 + q] * this.dir[3 * i + 2]), s = [0, 1, 2].map((q) => m.geom_size[3 * g + q]), t = Math.min(...s.map((v, q) => v / Math.max(1e-6, Math.abs(D[q])))); return D.map((v, q) => m.geom_pos[3 * g + q] + v * t);
+    const { mid, half } = this.A.hull[i], D = [0, 1, 2].map((q) => R[9 * b + q] * this.dir[3 * i] + R[9 * b + 3 + q] * this.dir[3 * i + 1] + R[9 * b + 6 + q] * this.dir[3 * i + 2]), r1 = half.map((v, q) => Math.abs(D[q]) / v), t = 1 / Math.max(1e-6, this.A.soft ? Math.hypot(...r1) : Math.max(...r1)); return D.map((v, q) => mid[q] + v * t);
   }
 
   /** knocks since last asked: [{ part, region, force, push, dir, by, spot }], hardest first. `dir` points back to where the blow came from. `done`: those whose whole shove is in. `shock`: the latest shove on head and chest (Ns) */

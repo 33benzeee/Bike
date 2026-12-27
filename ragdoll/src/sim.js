@@ -5,6 +5,7 @@ import { anatomy, GroundMap, SUB } from './senses.js';
 import { Brain } from './brain.js';
 import { Dummy } from './dummy.js';
 import * as wardrobe from './wardrobe.js';
+import { BODIES, bodyOf } from './bodies.js';
 
 export const DT = 0.005;
 const PARTS = ['pelvis', 'thigh_L', 'shin_L', 'foot_L', 'thigh_R', 'shin_R', 'foot_R', 'belly', 'chest', 'head', 'uparm_L', 'forearm_L', 'hand_L', 'uparm_R', 'forearm_R', 'hand_R'];
@@ -18,14 +19,15 @@ const LYING = {
 
 /**
  * One world and the people in it.
+ * opts.body: which character everybody is, see bodies.js. files: one entry per file in model/, by its name.
  * opts.level: from buildLevel() or scenes.js. level.people (or opts.people): [{ start: [x, y, yaw, height], traits, alert, name }], one by default.
  */
 export class Sim {
   constructor(mj, files, opts = {}) {
     this.mj = mj; const L = this.level = opts.level || buildLevel(); this.people = opts.people || L.people || [{}]; this.start = opts.start || L.start || [0, 0, 0];
-    this.hats = wardrobe.dress(L, this.people, opts.wear);
+    const B = BODIES[(this.body = bodyOf(opts.body))]; this.hats = wardrobe.dress(L, this.people, opts.wear, B.crown);
     const tags = this.people.map((_, i) => (i ? `p${i}_` : ''));
-    const m = this.m = mj.MjModel.from_xml_string(assemble(files.humanoid, L, PARTS, tags)); this.d = new mj.MjData(m);
+    const m = this.m = mj.MjModel.from_xml_string(assemble(files[B.model], L, PARTS, tags)); this.d = new mj.MjData(m);
     const id = this.id = (t, n) => mj.mj_name2id(m, mj.mjtObj[t].value, n); this.V = {}; this.views();
     this.ground = new GroundMap(...(L.map || [])).build((x, y) => topOf(L.fixed, x, y));
     for (const o of L.loose) { o.id = id('mjOBJ_BODY', o.name); const j = id('mjOBJ_JOINT', o.name); o.qadr = m.jnt_qposadr[j]; o.dadr = m.jnt_dofadr[j]; o.massAt = o.id; }
@@ -35,7 +37,7 @@ export class Sim {
     this.act = { sweeper: id('mjOBJ_ACTUATOR', 'sweeper'), gate: id('mjOBJ_ACTUATOR', 'gate') }; this.motor = (n) => id('mjOBJ_ACTUATOR', n);
     this.joint = (n) => m.jnt_qposadr[id('mjOBJ_JOINT', n)]; this.dof = (n) => m.jnt_dofadr[id('mjOBJ_JOINT', n)]; this.plateQ = this.joint('plate');
     const brains = { walk: new Brain(files.walk), getup: new Brain(files.getup) };
-    this.dummies = this.people.map((p, i) => new Dummy({ mj, m, d: this.d, V: this.V, ground: this.ground, brains, level: L, people: this.people.length, views: () => this.views() }, anatomy(mj, m, tags[i]), tags[i], p));
+    this.dummies = this.people.map((p, i) => new Dummy({ mj, m, d: this.d, V: this.V, ground: this.ground, brains, level: L, people: this.people.length, views: () => this.views() }, Object.assign(anatomy(mj, m, tags[i]), { girth: B.girth, eye: B.eye, crown: B.crown, soft: B.soft }), tags[i], p));
     for (const D of this.dummies) D.others = this.dummies.filter((q) => q !== D); this.dummy = this.dummies[0]; this.A = this.dummy.A; this.decks = (L.movers || []).filter((o) => o.deck);
     this.ground.extra = (x, y, eyes) => Math.max(this.looseTop(x, y, eyes), this.deckTop(x, y));
     this.shots = L.loose.filter((o) => o.shot); this.sweep = opts.sweep ?? 0.9; this.reset();

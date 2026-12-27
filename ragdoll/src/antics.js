@@ -36,6 +36,7 @@ class Swing {
 
 export class Antics {
   constructor(A, who, limbs, motors, fingers, feelings) { Object.assign(this, { A, who, limbs, motors, fingers, feelings }); motors.layer('gag', { rise: 9, fall: 4, speed: 13 }); motors.layer('leap', { rise: 40, fall: 14, speed: 30 }); this.reset(); }
+  far = [0.02, 0.022, -0.06];      // a round head is wider, its eyes are lower and a hat comes further down (m)
   reset() { this.now = null; this.scare = 0; this.whip = false; this.marks = []; }
 
   /** something hit him there: that is where it hurts */
@@ -133,7 +134,7 @@ export class Antics {
   /** Ow, ow, ow. The leg that got it will not take his weight: up it comes, and a hand goes for the spot. The other one has to do it alone, and hops. When he tips over too far the sore one has to help after all, and as soon as it does it hurts again */
   hop(g, u, c) {
     const V = c.V, f = c.f, dt = this.dt, s = (g.s ??= this.marks.findLast?.((m) => /^(thigh|shin|foot)/.test(m.part))?.part.endsWith('_R') ? 1 : Math.random() < 0.5 ? 0 : 1), j = 1 - s, W = this.A.weight, load = c.load; g.pain ??= (0.6 + 0.6 * g.hit) * g.dice * clamp(g.k, 0.7, 1.15); g.up ??= true;
-    const m = g.h && g.h.part.endsWith(s ? '_R' : '_L') ? g.h : (g.shin ??= { part: SHIN[s], spot: [0.05, 0, rnd(-0.24, -0.06)] }), { p, n } = this.limbs.spot(V, m.part, m.spot), ache = Math.min(1.1, g.pain), arm = (g.a ??= this.arm(p));
+    const m = g.h && g.h.part.endsWith(s ? '_R' : '_L') ? g.h : (g.shin ??= { part: SHIN[s], spot: this.limbs.skin(SHIN[s], [0.05, 0, rnd(-0.24, -0.06)]) }), { p, n } = this.limbs.spot(V, m.part, m.spot), ache = Math.min(1.1, g.pain), arm = (g.a ??= this.arm(p));
     g.pain -= dt * (GAG.ease[0] + (g.held ? GAG.ease[1] : 0.1)); if (g.pain < 0.15 && load[s] > 0.2 * W) return null; if (g.pain < -0.4) return null;
     if (g.up && (c.wobble > 0.55 || g.pain < 0.18)) g.up = false; else if (!g.up && load[s] > GAG.bear * W * Math.max(0, 1 - ache) * 0.6 && g.pain > 0.2 && c.wobble < 0.5) g.up = true;
     const held = arm >= 0 && dist(this.palm[arm], p) < 1.6 * GAG.touch, knee = V.qpos[this.A.qadr[KNEE[s]]], fold = 1.3 + 0.8 * ache;
@@ -149,7 +150,7 @@ export class Antics {
 
   /** Got him from behind, low down. A hand to the spot, both if it is bad, rubbing; and he gets away from there, hips first */
   seat(g, u) {
-    const dt = this.dt, V = this.c.V, f = this.c.f; g.pain ??= (0.8 + 0.7 * g.hit) * g.dice * clamp(g.k, 0.75, 1.2); const y0 = (g.y0 ??= rnd(-0.13, 0.13)), m = g.h || { part: 'pelvis', spot: [-0.082, y0, rnd(-0.06, 0.06)] }; g.h = m;
+    const dt = this.dt, V = this.c.V, f = this.c.f; g.pain ??= (0.8 + 0.7 * g.hit) * g.dice * clamp(g.k, 0.75, 1.2); const y0 = (g.y0 ??= rnd(-0.13, 0.13)), m = g.h || { part: 'pelvis', spot: this.limbs.skin('pelvis', [-0.082, y0, rnd(-0.06, 0.06)]) }; g.h = m;
     const { p, n } = this.limbs.spot(V, m.part, m.spot), a = this.same(g, p); let on = false;
     for (let s = 0; s < 2; s++) {
       if (s !== a && g.pain < 0.9) continue; const c = s === a ? plus(p, n, 0.045) : this.hip(-0.13, S1[s] * 0.1, 0.01), r = 0.03 + 0.05 * Math.min(1, g.pain), side = [-f.s * S1[s], f.c * S1[s], 0]; if (dist(this.palm[s], c) < GAG.touch + r) on = true;
@@ -174,7 +175,7 @@ export class Antics {
   phew(g, u, c) {
     const dt = this.dt, F = this.feelings, p = this.thing(g), q = g.o && F.seen(g, 0.4), f = this.c.f; g.sweat ??= (0.3 + 0.45 * F.fear + 0.2 * g.hit) * g.dice; g.wet ??= 0; g.relief ??= 0;
     if (q && q.v[0] * (f.x - q.p[0]) + q.v[1] * (f.y - q.p[1]) > 0.5 && g.late < 1) { g.late += dt; return { see: p, doing: 'phew' }; }                         // not yet: it is still coming his way
-    const s = this.same(g, this.head(0.12, 0, 0.19)); if (s < 0) return null; const up = c.hat ? 0.155 : 0.19, brow = this.head(0.13, 0, up), S = g.swing[s], flick = g.wet > 0.5 || (g.sweat <= 0.04 && g.wet > 0.05); let wiping = false;
+    const s = this.same(g, this.head(0.12, 0, 0.19)); if (s < 0) return null; const [fx, , fz] = this.A.soft ? this.far : [0, 0, 0], up = (c.hat ? 0.155 : 0.19) + fz, brow = this.head(0.13 + fx, 0, up), S = g.swing[s], flick = g.wet > 0.5 || (g.sweat <= 0.04 && g.wet > 0.05); let wiping = false;
     this.shape(s, flick ? 'open' : 'rest', flick ? [-f.s * S1[s], f.c * S1[s], 0] : plus(this.head(1, 0, 0), this.head(0, 0, 0), -1), flick ? null : [f.s * S1[s], -f.c * S1[s], 0]);      // the back of it to his brow
     if (flick) { const to = this.chest(0.1, S1[s] * 0.52, -0.28), d = dist(this.palm[s], to); g.flick = g.flick == null ? 0.5 : g.flick + ((g.fd - d) / dt - g.flick) * Math.min(1, 9 * dt); g.fd = d; if (d < 0.14 || g.flick < GAG.slow) { g.wet = 0; g.flick = null; S.d = null; S.pace = 0.5; S.far = false; } this.hand(s, to, 0.45); }
     else if (g.sweat > 0.04) { this.hand(s, S.go(this.palm[s], this.head(0.12, -S1[s] * 0.09, up), this.head(0.1, S1[s] * 0.13, up + 0.01), 0.05, dt, 0.4), 0.2 + 0.4 * g.sweat); if (dist(this.palm[s], brow) < 0.19) { const w = Math.min(g.sweat, (S.far ? 2.8 : 1.4) * S.way); g.sweat -= w; g.wet += w; wiping = true; } }
@@ -186,7 +187,7 @@ export class Antics {
   ohno(g, u) {
     const dt = this.dt, F = this.feelings, p = this.thing(g), q = g.o || g.D ? F.seen(g, 0.15) : null, sees = q || (!(g.o || g.D) && this.off(p) < 0.5 && !(g.woe > 1.05)), far = dist(p, this.head(0, 0, 0)), hat = this.c.hat; g.woe ??= 0.15; g.news ??= (0.65 + 0.5 * g.k + 0.35 * clamp(1.5 - 0.5 * far, 0, 1)) * g.dice;
     const w0 = g.woe, bad = sees ? 1 + (q ? 0.25 * Math.min(2, Math.hypot(...q.v)) : 0) : 0; g.news -= dt * (sees ? 0.3 : this.off(p) < 0.5 && w0 < 0.9 ? 1.2 : 0.15); g.woe += dt * (sees ? 3.2 * (Math.max(0, g.news) * bad - 0.55 * g.woe) : -0.75 * g.woe - 0.15); if (g.news < 0.1 && g.woe < 0.3) return null; if (g.woe < 0.05 && !sees && g.news < 0.6) return null;
-    const w = g.woe, top = hat ? [0.05, 0.115, 0.07] : [0.03, 0.12, 0.27], at = w < 0.45 ? mix([0.17, 0.05, 0.0], [0.09, 0.1, 0.1], Math.max(0, w) / 0.45) : w < 0.95 ? mix([0.09, 0.1, 0.1], top, (w - 0.45) / 0.5) : mix(top, [0.15, 0.05, hat ? 0.11 : 0.16], Math.min(1, (w - 0.95) / 0.3));      // to his mouth, his cheeks, the top of his head, his eyes. With a hat on they stay under it, fingers to the back, and to the middle over his eyes
+    const w = g.woe, top = hat ? [0.05, 0.115, 0.07] : [0.03, 0.12, 0.27], at = w < 0.45 ? mix([0.17, 0.05, 0.0], [0.09, 0.1, 0.1], Math.max(0, w) / 0.45) : w < 0.95 ? mix([0.09, 0.1, 0.1], top, (w - 0.45) / 0.5) : mix(top, [0.15, 0.05, hat ? 0.11 : 0.16], Math.min(1, (w - 0.95) / 0.3)); if (this.A.soft) at.forEach((v, k) => { at[k] = v + this.far[k]; });      // to his mouth, his cheeks, the top of his head, his eyes. With a hat on they stay under it, fingers to the back, and to the middle over his eyes
     const first = (g.s ??= this.arm(this.head(...top)));
     for (let s = 0; s < 2; s++) {
       if (s !== first && w <= 0.3) continue; const y = S1[s], o = hat ? 0.4 * Math.max(0, dist(this.palm[s], this.head(at[0], y * at[1], at[2])) - 0.06) : 0; this.hand(s, this.head(at[0] + o, y * (at[1] + 0.5 * o), at[2] - 0.5 * o), 0.1 + 0.3 * w, undefined, Math.min(0.9, 0.35 + 2 * w));      // with a hat on he comes in from below it, and gently

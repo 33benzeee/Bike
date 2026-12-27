@@ -94,8 +94,8 @@ export class Eyes {
 
   /** one look with one eye */
   look(h, R) {
-    const { m, d, N, lattice: Z, vec, which, dir, label, dist } = this, e = (this.eye ^= 1), side = e ? -1 : 1, off = e * N; this.looked = (this.looked || 0) + 1;
-    const eye = [0, 1, 2].map((k) => h[k] + 0.085 * R[3 * k] + 0.0325 * side * R[3 * k + 1] + 0.17 * R[3 * k + 2]), [r0, r1, r2, r3, r4, r5, r6, r7, r8] = R;
+    const { m, d, N, lattice: Z, vec, which, dir, label, dist } = this, e = (this.eye ^= 1), side = e ? -1 : 1, off = e * N, E = this.A.eye; this.looked = (this.looked || 0) + 1;
+    const eye = [0, 1, 2].map((k) => h[k] + E[0] * R[3 * k] + E[1] * side * R[3 * k + 1] + E[2] * R[3 * k + 2]), [r0, r1, r2, r3, r4, r5, r6, r7, r8] = R;
     const cy = Math.cos(this.gaze.yaw), sy = Math.sin(this.gaze.yaw), cp = Math.cos(this.gaze.pitch), sp = Math.sin(this.gaze.pitch), F0 = cp * cy, F1 = cp * sy, U0 = -sp * cy, U1 = -sp * sy, turn = TAU * Math.random(), ct = Math.cos(turn), st = Math.sin(turn);
     const top = Math.sin(EYES.up * D), low = -Math.sin(EYES.down * D), out = Math.cos(EYES.side * D) / Math.sin(EYES.side * D), nose = Math.tan(EYES.nose * D); this.rim = [3 * off, side, top, low, out, nose];
     const B = this.was || { t: this.time, h, f: [r0, r3, r6] }, dt = Math.max(0.01, this.time - B.t); this.sway = [Math.hypot(h[0] - B.h[0], h[1] - B.h[1], h[2] - B.h[2]) / dt, Math.hypot(r0 - B.f[0], r3 - B.f[1], r6 - B.f[2]) / dt]; this.was = { t: this.time, h: [...h], f: [r0, r3, r6] }; let n = 0;
@@ -182,7 +182,7 @@ export class Eyes {
       if (T > this.until || !this.at) { const v = Math.hypot(f.comv[0], f.comv[1]), go = v > 0.5, a = go ? Math.atan2(f.comv[1], f.comv[0]) + 0.25 * gauss() : 0.45 * gauss() * (Math.random() < 0.5 ? 0.3 : 1), l = go ? 2 + v + Math.random() * 1.5 : 3 + 3 * Math.random(), down = Math.random() < (go ? 0.7 : 0.3); this.at = [a, l, down]; this.until = T + (go ? 0.3 + 0.5 * Math.random() : 0.6 + 1.6 * Math.random()); }
       const [a, l, down] = this.at, b = f.yaw + a; to = [h[0] + l * Math.cos(b), h[1] + l * Math.sin(b), down ? f.gnd : h[2] + 0.1]; this.why = '';
     }
-    const rx = to[0] - h[0] - 0.085 * R[0], ry = to[1] - h[1] - 0.085 * R[3], rz = to[2] - h[2] - 0.17, x = R[0] * rx + R[3] * ry + R[6] * rz, y = R[1] * rx + R[4] * ry + R[7] * rz, z = R[2] * rx + R[5] * ry + R[8] * rz; let yaw = Math.atan2(y, x), pitch = Math.atan2(z, Math.hypot(x, y));
+    const [ex, , ez] = this.A.eye, rx = to[0] - h[0] - ex * R[0], ry = to[1] - h[1] - ex * R[3], rz = to[2] - h[2] - ez, x = R[0] * rx + R[3] * ry + R[6] * rz, y = R[1] * rx + R[4] * ry + R[7] * rz, z = R[2] * rx + R[5] * ry + R[8] * rz; let yaw = Math.atan2(y, x), pitch = Math.atan2(z, Math.hypot(x, y));
     const s = EYES.speed * dt, sick = Math.min(1, this.dizzy); this.turnHead = hard && (Math.abs(yaw) > 0.12 || Math.abs(pitch) > 0.15) ? { at: to, much: hard } : Math.abs(yaw) > 0.9 * EYES.turn[0] ? { at: to, much: 0.4 } : null;                                                     // the head comes after the eyes
     if (sick) { yaw += 0.6 * sick * Math.cos(EYES.spin * T); pitch += 0.4 * sick * Math.sin(EYES.spin * T); }                         // seeing stars
     this.gaze.yaw += clamp(clamp(yaw, -EYES.turn[0], EYES.turn[0]) - this.gaze.yaw, -s, s); this.gaze.pitch += clamp(clamp(pitch, -EYES.turn[1], EYES.turn[1]) - this.gaze.pitch, -s, s);

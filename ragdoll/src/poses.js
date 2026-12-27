@@ -50,11 +50,14 @@ export class Limbs {
     return best.map((q, k) => { const i = 15 + 4 * s + k, v = clamp(q, A.lo[i], A.hi[i]); I[k] = stiff ? clamp(0.97 * I[k] + 0.06 * stiff * clamp(v - now[k], -0.4, 0.4), -0.5, 0.5) : 0; return v + I[k]; });        // leans into whatever holds the arm back, its own weight included
   }
 
+  /** that spot, moved out to his skin if he is round there */
+  skin(part, at) { const A = this.A, { mid, half } = A.hull[A.parts.indexOf(part)]; if (!A.soft) return at; const r = at.map((v, k) => (v - mid[k]) / half[k]), l = Math.hypot(...r) || 1; return r.map((v, k) => mid[k] + (v / l) * half[k]); }
+
   /** a spot on his skin that he felt (contacts.js), wherever that part of him is now, and which way is out there */
   spot(V, part, at) {
-    const A = this.A, b = A.partIds[A.parts.indexOf(part)], g = 3 * this.m.body_geomadr[b], X = V.xpos, R = V.xmat, world = (v) => [0, 1, 2].map((k) => R[9 * b + 3 * k] * v[0] + R[9 * b + 3 * k + 1] * v[1] + R[9 * b + 3 * k + 2] * v[2]); at ||= [0, 1, 2].map((k) => this.m.geom_pos[g + k]);
-    let face = 0, most = -1; const r = [0, 1, 2].map((k) => (at[k] - this.m.geom_pos[g + k]) / this.m.geom_size[g + k]); r.forEach((v, k) => { if (Math.abs(v) > most) { most = Math.abs(v); face = k; } });
-    return { p: world(at).map((v, k) => X[3 * b + k] + v), n: world([0, 1, 2].map((k) => (k === face ? Math.sign(r[k]) || 1 : 0))) };
+    const A = this.A, i = A.parts.indexOf(part), b = A.partIds[i], { mid, half } = A.hull[i], X = V.xpos, R = V.xmat, world = (v) => [0, 1, 2].map((k) => R[9 * b + 3 * k] * v[0] + R[9 * b + 3 * k + 1] * v[1] + R[9 * b + 3 * k + 2] * v[2]); at ||= mid;
+    let face = 0, most = -1; const r = at.map((v, k) => (v - mid[k]) / half[k]), p = world(at).map((v, k) => X[3 * b + k] + v); if (A.soft) { const q = r.map((v, k) => v / half[k]), l = Math.hypot(...q); return { p, n: world(l > 1e-6 ? q.map((v) => v / l) : [1, 0, 0]) }; } r.forEach((v, k) => { if (Math.abs(v) > most) { most = Math.abs(v); face = k; } });
+    return { p, n: world([0, 1, 2].map((k) => (k === face ? Math.sign(r[k]) || 1 : 0))) };
   }
 
   /** neck angles that point the face at a spot in the world */

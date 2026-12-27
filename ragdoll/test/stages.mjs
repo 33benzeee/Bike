@@ -20,9 +20,9 @@ const stages = {
     ok(1, 'separate rigid bodies, each with mass and collider', col === 16, col); ok(1, 'total mass', Math.abs(A.weight / 9.81 - 68.8) < 1, n2(A.weight / 9.81) + ' kg');
   },
   async 2() {
-    const s = await make({ start: open }), D = s.dummy; ok(2, 'joint muscles', A_count(s) === 25, A_count(s)); D.want.limp = true; run(s, 4);
+    const s = await make({ start: open }), D = s.dummy; ok(2, 'joint muscles', A_count(s) === 25, A_count(s)); const rest = s.body === 'round' ? 10 : 4; D.want.limp = true; run(s, rest);      // a round man rocks for a while before he lies still; the limit is the same for both
     // no two drops are the same, and in about 4 of 30 something is still sliding or twitching after 4 s (as often before he had eyes): the middle one of three drops counts
-    const V = D.V, still = () => { let v = 0; for (let i = 0; i < NA; i++) v = Math.max(v, Math.abs(V.qvel[s.A.dadr[i]])); return v; }, t = [still()]; for (let i = 0; i < 2; i++) { s.reset(); D.want.limp = true; run(s, 4); t.push(still()); } const v = t.sort((a, b) => a - b)[1]; let pen = 0; for (let c = 0; c < s.d.ncon; c++) { const k = s.d.contact.get(c); pen = Math.max(pen, -k.dist); }
+    const V = D.V, still = () => { let v = 0; for (let i = 0; i < NA; i++) v = Math.max(v, Math.abs(V.qvel[s.A.dadr[i]])); return v; }, t = [still()]; for (let i = 0; i < 2; i++) { s.reset(); D.want.limp = true; run(s, rest); t.push(still()); } const v = t.sort((a, b) => a - b)[1]; let pen = 0; for (let c = 0; c < s.d.ncon; c++) { const k = s.d.contact.get(c); pen = Math.max(pen, -k.dist); }
     ok(2, 'muscles off: he drops like a bag', D.f.h < 0.35, 'pelvis at ' + n2(D.f.h) + ' m'); ok(2, 'and lies still, no joint jitter', v < 0.4, 'fastest joint ' + n2(v) + ' rad/s'); ok(2, 'nothing sinks into anything', pen < 0.012, (pen * 1000).toFixed(1) + ' mm');
   },
   async 3() {
