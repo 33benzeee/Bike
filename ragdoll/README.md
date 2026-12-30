@@ -4,8 +4,9 @@ A 3D game about a man who has **no animations**. No clips, keyframes, motion cap
 or scripted poses. He stands, walks, runs, stumbles, falls and gets back up because 41 joint muscles
 pull on 36 rigid bodies, and a controller that only sees his physical state decides how hard.
 
-He comes in two characters: the **box man**, made of boxes, and the **round man**, all rolls, with a belly
-that swings behind the rest of him. Pick one on the menu.
+He comes in three characters: the **box man**, made of boxes, the **round man**, all rolls, with a belly
+that swings behind the rest of him, and the **wobbly man**, long, red, loose in the waist and never quite
+sure where his eyes are. Pick one on the menu.
 
 ```bash
 npm start                     # from the repo root, then open http://localhost:8080/ragdoll/
@@ -167,7 +168,7 @@ peak. It loosens his motors for a moment. Bad ones let go completely.
 
 ## Everything you can set
 
-**Character** (`src/bodies.js`, the two buttons on the menu, `Character` in the Inspector). The round man
+**Character** (`src/bodies.js`, the three buttons on the menu, `Character` in the Inspector). The round man
 has the same bones, joints, muscles and weight as the box man, so the same brains move him. Everything
 else about him is his shape: he rolls where the box man lies still, his knees and belly keep what he holds
 further off, his fingers are as thick as sausages. The belly is 3 kg on springs. Changing him in the
@@ -178,6 +179,17 @@ and never `model/round.xml` by hand.
 
 The **wobbly man**'s body is based on a 3D model by pyke, brought in by the owner of this project and changed by
 us: put on our bones, with a new head, chest, hands and feet. `train/wobbly_skin.py` says what was done to it.
+He too has the box man's bones, joints, muscles and weight, and the same brains. He is clumsy because of what he is made of:
+- He can mind his legs or his back, not both. While he walks, his waist has 14% of its pull sideways and his arms 8%, so
+  he bends and swings by himself. Standing still or running he holds himself better.
+- He is late to pull himself together (`wake`), brakes half as hard (`halt`), a knock dazes him sooner (`sturdiness`), and whirling
+  arms confuse his legs (`heed`). His first go at getting up is half-hearted and grows with every second (`grit`).
+- His pupils are weights of 16 g on two hinges in each eye, with some oil and a springy rim. Nobody tells them where to
+  look; he sees straight ahead whatever they do.
+
+Hit by a box of 4 to 12 kg while walking he goes down about 9 times in 30, the box man 2 times. Walking and standing on flat
+ground he does not fall. All those numbers are in `src/bodies.js`. How big his eyes are is one number, `EYE` in `train/make_wobbly.py`;
+then run `python train/make_model.py`. `model/wobbly.xml` and `model/wobbly-skin.json` are made by scripts, so never change them by hand.
 
 **Hats** (`src/wardrobe.js`, `Hat` in the Inspector). Traffic cone, top hat, bucket, chef's hat,
 saucepan, party hat, rubber duck and three hats at once. Each is a loose body of blocks, 0.07 to
@@ -360,12 +372,13 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | `src/shove.js` | Leaning on heavy things with flat palms |
 | `src/belief.js` | What he may reach for and shove, and where he believes it is |
 | `src/traits.js` | Who he is |
-| `src/bodies.js`, `src/shapes.js` | The two characters; drawing the round one straight from his colliders. A character may bring a skin of his own: `cover`, see `weldPeople` in `src/view.js` |
+| `src/bodies.js`, `src/shapes.js`, `src/skin.js` | The three characters; drawing the round one straight from his colliders; the wobbly one's skin over all his bones, and his eyes |
 | `src/wardrobe.js` | Hats, and the googly eyes |
 | `src/view.js`, `src/main.js`, `src/input.js` | Drawing, loop and camera, controls |
 | `src/sightview.js`, `src/words.js` | The picture of what he sees; everything the page says about him |
 | `src/sound.js`, `src/voice.js` | Knocks, steps and squeaks out of the physics; his made-up voice |
-| `train/make_model.py`, `train/make_round.py` | Write `model/humanoid.xml` (the box man) and `model/round.xml` |
+| `train/make_model.py`, `train/make_round.py`, `train/make_wobbly.py` | Write `model/humanoid.xml` (the box man), `model/round.xml` and `model/wobbly.xml` |
+| `train/wobbly_skin.py` | Makes `model/wobbly-skin.json`. It needs the 3D model he started from, which is not in here |
 | `train/env.cpp`, `train/gym.py`, `train/ppo.py`, `train/school.py` | The gym, its lessons, and the learning |
 | `test/stages.mjs`, `test/lab.mjs`, `test/parity.mjs` | Measured checks per build stage and per situation; game senses equal training senses |
 
@@ -375,7 +388,7 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 node ragdoll/test/parity.mjs
 node ragdoll/test/stages.mjs            # or: stages.mjs 5 7  for just those stages
 node ragdoll/test/lab.mjs               # or: lab.mjs 2 3 motors gags fingers
-BODY=round node ragdoll/test/lab.mjs 4  # the same for the round man; HAT=cone puts a hat on him
+BODY=round node ragdoll/test/lab.mjs 4  # the same for the round man (or wobbly); HAT=cone puts a hat on him
 
 pip install mujoco==4.2.0 jax numpy     # training needs these and g++
 python ragdoll/train/ppo.py walk runs/walk

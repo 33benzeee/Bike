@@ -68,7 +68,7 @@ export function dress(level, people, wear, crown = BODIES.box.crown) {
     let w = wear && wear !== 'random' ? wear : p.wear ?? (p.lie ? 'none' : wear); if (w === 'random') { do w = RANDOM[Math.floor(Math.random() * RANDOM.length)]; while (w === last && RANDOM.length > 1); last = w; } const h = HATS[w]; if (!h) return; let z = 0.001 - crown.sink;
     (h.pile || [h]).forEach((q, k) => { const solid = q.solid(make), o = { name: `hat_${i}_${k}`, hat: w, by: i, kind: 'hat', mass: q.kg, seat: z, look: q.look.call ? q.look(crown) : q.look, big: crown.big || 1, s: [0.12, 0.12, 0.1], worn: false }; out.push(o); z += (q.top || 0) + 0.001;
       const vol = solid.reduce((a, g) => a + (g.r ? 4.19 * g.r ** 3 : 8 * g.s[0] * g.s[1] * g.s[2]), 0), kg = (g) => ((g.r ? 4.19 * g.r ** 3 : 8 * g.s[0] * g.s[1] * g.s[2]) / vol) * q.kg;
-      level.xml.world.push(`<body name="${o.name}" pos="${60 + i} ${70 + k} 0.2"><freejoint name="${o.name}"/>` + solid.map((g) => `<geom type="${g.r ? 'sphere' : 'box'}" size="${g.r || f(g.s)}" pos="${f(g.p)}" mass="${kg(g).toFixed(5)}" friction="1 0.02 0.002"/>`).join('') + '</body>'); });
+      level.xml.world.push(`<body name="${o.name}" pos="${60 + i} ${70 + k} 0.2"><freejoint name="${o.name}"/>` + solid.map((g) => `<geom type="${g.r ? 'sphere' : 'box'}" size="${g.r || f(g.s)}" pos="${f(g.p)}" mass="${kg(g).toFixed(5)}" friction="${crown.grip || 1} 0.02 0.002"/>`).join('') + '</body>'); });
   });
   return out;
 }
