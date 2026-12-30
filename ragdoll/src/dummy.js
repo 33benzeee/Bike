@@ -131,7 +131,7 @@ export class Dummy {
     for (let i = 0; i < NA; i++) motors.base[i] = A.neutral[i] + sc[i] * out[i];
     motors.base[NECK[0]] = up ? clamp(want.look[0], -0.9, 0.9) : 0; motors.base[NECK[1]] = up ? clamp(want.look[1] - f.up[0] * 0.5, -0.5, 0.5) : 0;
     this.fingers.fidget(f, up && !busy && !lean && !shoving && !going && !threats.length && !reflex.antics.now && !reflex.sore && !(reflex.startle > 0) && balance.wobble < 0.25 && Math.abs(want.speed) < 0.1 && !want.grab, dt);
-    motors.dangle = up && !busy && !shoving && !lean; motors.commit(V, dt); this.fingers.update(f, this.state, slack, dt);
+    motors.dangle = up && !busy && !shoving && !lean; if (A.loose) { const v = Math.hypot(f.comv[0], f.comv[1]); motors.firm = A.loose.firm[0] * clamp(1 - v / 0.5, 0, 1) + A.loose.firm[1] * clamp(v / 1.2 - 1.3, 0, 1); } motors.commit(V, dt); this.fingers.update(f, this.state, slack, dt);
 
     // he knows what his muscles were really told, and whether an arm is spoken for
     for (let i = 0; i < NA; i++) mind.act[i] = motors.taken[i] > 0.01 ? (motors.target[i] - A.neutral[i]) / sc[i] : out[i];

@@ -44,7 +44,7 @@ export class Motors {
     this.base = new Float64Array(N); this.target = new Float64Array(N); this.was = new Float64Array(N); this.taken = new Float64Array(N);        // taken: how far a layer has overruled the brain
     this.lean = new Float64Array(N);                       // extra room past a joint's end for this step's target: hands pressing on something
     this.layers = {}; this.tone = {}; this.aim = {}; this.boost = {}; for (const k in PARTS) { this.tone[k] = 1; this.aim[k] = 1; this.boost[k] = 1; }
-    this.set = new Float64Array(3 * N).fill(-1); this.dangle = false; this.idle = 0;      // dangle: he is on his feet, so a loose man (bodies.js) may let whatever has nothing to do hang
+    this.set = new Float64Array(3 * N).fill(-1); this.dangle = false; this.idle = this.firm = 0;      // dangle: he is on his feet, so a loose man (bodies.js) may let whatever has nothing to do hang. firm: how much of that his trunk and hips give up again
   }
 
   /** a voice that may talk over the brain. rise, fall: how fast it fades in and out (per second); speed: how fast its target may move (rad/s) */
@@ -70,10 +70,10 @@ export class Motors {
     }
     for (let i = 0; i < N; i++) if (this.taken[i] > 0.01) q[i] = clamp(q[i], was[i] - T.snap * dt, was[i] + T.snap * dt);
     for (const k in PARTS) this.tone[k] += clamp(this.aim[k] - this.tone[k], -T.slack * dt, T.wake * dt);
-    const m = this.m, g = m.actuator_gainprm, c = m.actuator_biasprm, r = m.actuator_forcerange, S = this.set, easy = A.loose && (this.easy ||= PART_OF.map((p, i) => A.loose[HIPS.includes(i) ? 'hips' : p])); if (easy) this.idle += clamp((this.dangle ? 1 : 0) - this.idle, -6 * dt, 2.5 * dt);
+    const m = this.m, g = m.actuator_gainprm, c = m.actuator_biasprm, r = m.actuator_forcerange, S = this.set, easy = A.loose && (this.easy ||= PART_OF.map((p, i) => A.loose[HIPS.includes(i) ? 'hips' : i < 2 ? 'sides' : p])); if (easy) this.idle += clamp((this.dangle ? 1 : 0) - this.idle, -(A.loose.wake || 6) * dt, 2.5 * dt);
     for (let i = 0; i < N; i++) {
       const over = T.over + this.lean[i]; this.lean[i] = 0; q[i] = clamp(q[i], A.lo[i] - over, A.hi[i] + over); V.ctrl[A.act0 + i] = q[i];
-      const p = PART_OF[i], tone = this.tone[p], spin = Math.abs(V.qvel[A.dadr[i]]), k = T.strength * tone, e = easy && easy[i], hang = e ? this.idle * (1 - this.taken[i] * (1 - (e[2] || 0))) : 0, kp = k * T.stiffness * this.boost[p] * (hang ? 1 - (1 - e[0]) * hang : 1);
+      const p = PART_OF[i], tone = this.tone[p], spin = Math.abs(V.qvel[A.dadr[i]]), k = T.strength * tone, e = easy && easy[i], hang = e ? this.idle * (1 - this.taken[i] * (1 - (e[2] || 0))) * (i < 15 ? 1 - this.firm : 1) : 0, kp = k * T.stiffness * this.boost[p] * (hang ? 1 - (1 - e[0]) * hang : 1);
       const kd = T.damping * (0.12 + 0.88 * tone) * Math.sqrt(this.boost[p]) * (1 + T.brake * Math.max(0, spin - T.fast)) * (hang ? 1 - (1 - e[1]) * hang : 1), top = Math.min(T.limit, k);
       if (Math.abs(S[3 * i] - kp) < 1e-3 && Math.abs(S[3 * i + 1] - kd) < 1e-3 && Math.abs(S[3 * i + 2] - top) < 1e-3) continue;
       const a = A.act0 + i; S[3 * i] = kp; S[3 * i + 1] = kd; S[3 * i + 2] = top;
