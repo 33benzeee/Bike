@@ -141,9 +141,9 @@ function throwAt(target, from) {
 function throwAtHim() { const f = sim.dummy.f, a = cam.yaw + Math.PI / 2 + (Math.random() - 0.5) * 1.6 + (Math.random() < 0.5 ? Math.PI : 0), c = sim.dummy.V.xpos, k = 3 * sim.A.chest; throwAt([c[k] + f.v[0] * 0.2 * f.c, c[k + 1] + f.v[0] * 0.2 * f.s, c[k + 2] + 0.05], [f.x + Math.cos(a) * 3.2, f.y + Math.sin(a) * 3.2, f.gnd + 1.5]); }
 
 // ---------------------------------------------------------------- the loop
-let last = 0, acc = 0, autoT = 0, slow = 0;
+let last = 0, acc = 0, autoT = 0, slow = 0, work = 0, other = 12;      // ms the physics took last time, and ms everything else takes, drawing above all
 function frame(now) {
-  requestAnimationFrame(frame); if (hatDue && mode === 'play') newHat(); const real = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; const D = sim.dummy, w = D.want, f = D.f;
+  requestAnimationFrame(frame); if (hatDue && mode === 'play') newHat(); const gone = now - last, real = Math.min(0.1, gone / 1000 || 0.016); other += (clamp(gone - work, 0, 150) - other) * 0.2; last = now; const D = sim.dummy, w = D.want, f = D.f;
   const r = inp.read();
   if (mode === 'play') {
     if (inp.hit('Escape', 'KeyP')) pause(); if (inp.hit('KeyV')) senses(); if (inp.hit('KeyI', 'Tab')) insp(); if (inp.hit('KeyR')) again(true); if (inp.hit('KeyM')) sound(); if (inp.hit('KeyT')) slowly(); if (scene && inp.hit('KeyN')) { step(1); return; }
@@ -159,8 +159,8 @@ function frame(now) {
   else { w.speed = 0; w.grab = w.limp = false; w.crouch = w.bend = 0; cam.goYaw = undefined; const lk = wrap(cam.yaw + Math.PI - f.yaw); w.look = [clamp(lk, -0.9, 0.9), 0]; if (!inp.touch) inp.once.clear(); }
   inp.look[0] = inp.look[1] = 0; inp.zoom = 0; inp.taps.length = 0;
 
-  acc += real * (mode === 'paused' ? 0 : mode === 'play' ? tune.time * (tune.slow ? 0.2 : 1) : 1); let n = 0; const t0 = performance.now(), most = Math.max(24, 500 * real);
-  while (acc >= DT && n < 20 && (!n || performance.now() - t0 < most)) { sim.step(); view.snap(); acc -= DT; n++; } if (acc > DT) acc = 0;      // too slow a machine: time stretches, physics stays true. After 24 ms of it (or half of what the last picture took) he gets drawn first, so slow motion stays smooth
+  acc += real * (mode === 'paused' ? 0 : mode === 'play' ? tune.time * (tune.slow ? 0.2 : 1) : 1); let n = 0; const t0 = performance.now(), most = clamp(2 * other, 24, 130);
+  while (acc >= DT && n < 20 && (!n || performance.now() - t0 < most)) { sim.step(); view.snap(); acc -= DT; n++; } if (acc > DT) acc = 0; work = performance.now() - t0;      // too slow a machine: time stretches, physics stays true. Where drawing is quick he gets drawn after 24 ms of it, so slow motion stays smooth; where drawing is slow, physics may take twice as long as that, or he would hardly move
   const p = view.pose(clamp(acc / DT, 0, 1));
   snd.hear(sim, view.cam, mode === 'play' ? tune.time * (tune.slow ? 0.2 : 1) : 0);
   for (const q of sim.dummies) if (q !== D) q.events.length = 0;
