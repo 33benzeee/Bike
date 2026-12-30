@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { quat } from './level.js';
 import { drawHat, Googly } from './wardrobe.js';
+import { BODIES } from './bodies.js';
+import { solid, velvet } from './shapes.js';
 
 const C = {
   skin: 0xd3b0a3, floor: 0xb3a2cf, floorLine: 0x9484b3, tile: 0xb4a9cc, tileLine: 0x9a8fb8, coral: 0xe8727a, coralLight: 0xf5aaa5, mint: 0xa7d6c2,
@@ -164,8 +166,9 @@ export class View {
   /** draw his parts one by one (for the colours of Senses), or him as a whole */
   apart(on) { for (const m of this.whole) m.visible = !on; for (const p of this.parts) p.mesh.layers.set(on ? 0 : HIDDEN); }
 
-  /** the dummy: one block per rigid body, tapered like the one in the video */
+  /** the dummy: one block per rigid body, tapered like the one in the video. A soft character is drawn straight from his colliders instead */
   people() {
+    const { soft, skin: own } = BODIES[this.sim.body], M = this.sim.m;
     const G = {
       pelvis: taper(0.086, 0.152, 0.074, 0.122, -0.068, 0.082), belly: taper(0.074, 0.12, 0.068, 0.106, -0.004, 0.14), chest: taper(0.072, 0.118, 0.1, 0.188, 0.012, 0.292),
       head: hexa([-0.062, 0.078, -0.066, 0.066, 0.045, 0.035], [-0.08, 0.1, -0.08, 0.08, 0.262]),
@@ -174,12 +177,12 @@ export class View {
       uparm: () => taper(0.037, 0.034, 0.05, 0.045, -0.272, 0.018), forearm: () => taper(0.029, 0.027, 0.041, 0.037, -0.242, -0.004), hand: (y) => taper(0.041, 0.0155, 0.031, 0.019, -0.069, 0.009, 0, -0.016 * y),
     };
     this.parts = []; this.skins = this.sim.dummies.map((D, k) => {
-      const skin = this.mat.skin.clone(); skin.color.setHex(this.sim.people[k].skin ?? (this.studio ? 0x3f7be0 : C.skin));
-      D.A.parts.forEach((n, i) => { const [b, s] = n.split('_'), g = G[b], m = this.add(new THREE.Mesh(typeof g === 'function' ? g(s === 'R' ? -1 : 1) : g, skin)), e = { mesh: m, id: D.A.partIds[i], name: n, D, skin }; this.bodies.push(e); this.parts.push(e); });
+      const skin = this.mat.skin.clone(); if (soft) velvet(skin); skin.color.setHex(this.sim.people[k].skin ?? own ?? (this.studio ? 0x3f7be0 : C.skin));
+      D.A.parts.forEach((n, i) => { const [b, s] = n.split('_'), g = G[b], m = this.add(new THREE.Mesh(soft ? solid(M, D.A.partIds[i]) : typeof g === 'function' ? g(s === 'R' ? -1 : 1) : g, skin)), e = { mesh: m, id: D.A.partIds[i], name: n, D, skin }; this.bodies.push(e); this.parts.push(e); });
       for (const n in D.A.bones) D.A.bones[n].forEach((two, s) => two.forEach((b, k) => {      // finger bones, drawn where their colliders are
         const m = this.sim.m, q = m.body_geomadr[b.body], r = m.geom_size[3 * q], half = m.geom_size[3 * q + 1], g = taper(r * 0.84, r * 0.84, r * 1.02, r * 1.02, -half - r * 0.8, half + r * 0.7).toNonIndexed(), Q = m.geom_quat, P = m.geom_pos;
         if (Q[4 * q + 1] ** 2 + Q[4 * q + 2] ** 2 > 0.5) g.rotateX(Math.PI); g.applyQuaternion(new THREE.Quaternion(Q[4 * q + 1], Q[4 * q + 2], Q[4 * q + 3], Q[4 * q])); g.translate(P[3 * q], P[3 * q + 1], P[3 * q + 2]);
-        const mesh = this.add(new THREE.Mesh(g, skin)), e = { mesh, id: b.body, name: n, D, skin, pull: () => D.fingers.effort(s, n) }; this.bodies.push(e); this.parts.push(e);
+        const mesh = this.add(new THREE.Mesh(soft ? solid(M, b.body) : g, skin)), e = { mesh, id: b.body, name: n, D, skin, pull: () => D.fingers.effort(s, n) }; this.bodies.push(e); this.parts.push(e);
       }));
       return skin;
     });

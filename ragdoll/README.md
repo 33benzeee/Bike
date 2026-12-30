@@ -1,9 +1,11 @@
 # Just Physics
 
-A 3D game about a man made of boxes who has **no animations**. No clips, keyframes, motion
-capture, walk cycles or scripted poses. He stands, walks, runs, stumbles, falls and gets back
-up because 41 joint muscles pull on 36 rigid bodies, and a controller that only sees his
-physical state decides how hard.
+A 3D game about a man who has **no animations**. No clips, keyframes, motion capture, walk cycles
+or scripted poses. He stands, walks, runs, stumbles, falls and gets back up because 41 joint muscles
+pull on 36 rigid bodies, and a controller that only sees his physical state decides how hard.
+
+He comes in two characters: the **box man**, made of boxes, and the **round man**, all rolls, with a belly
+that swings behind the rest of him. Pick one on the menu.
 
 ```bash
 npm start                     # from the repo root, then open http://localhost:8080/ragdoll/
@@ -31,8 +33,8 @@ Going to another scene starts clean: nothing left on (Crouch, Grab), no hits, al
 remembers whether the sound was on.
 
 **The Inspector** changes how he looks, his muscles, who he is and the world, while he is doing things. On
-a phone it is a low sheet and he stays in the picture above it. *Back to normal* undoes all of it. People who
-come to a scene with traits of their own keep them.
+a phone it is a low sheet and he stays in the picture above it. *Back to normal* undoes all of it, except which
+character he is. People who come to a scene with traits of their own keep them.
 
 **Senses** shows his centre of mass, where he would fall to, the push of the ground, what he expects
 to be hit by (a ring, grey until he has noticed) and how hard each part is working (blue is easy,
@@ -165,6 +167,15 @@ peak. It loosens his motors for a moment. Bad ones let go completely.
 
 ## Everything you can set
 
+**Character** (`src/bodies.js`, the two buttons on the menu, `Character` in the Inspector). The round man
+has the same bones, joints, muscles and weight as the box man, so the same brains move him. Everything
+else about him is his shape: he rolls where the box man lies still, his knees and belly keep what he holds
+further off, his fingers are as thick as sausages. The belly is 3 kg on springs. Changing him in the
+playground keeps his place, his speed and his hat; a lab scene starts again. The game remembers the choice.
+`new Sim(mj, files, { body: 'round' })` makes everybody in a world round. `train/make_model.py` writes both
+model files, the round one out of the finished box man (`train/make_round.py`), so change the box man first
+and never `model/round.xml` by hand.
+
 **Hats** (`src/wardrobe.js`, `Hat` in the Inspector). Traffic cone, top hat, bucket, chef's hat,
 saucepan, party hat, rubber duck and three hats at once. Each is a loose body of blocks, 0.07 to
 0.55 kg, that stays on because it fits over his head and falls off when physics says so. It is put
@@ -172,7 +183,8 @@ on when a run starts and never put back. Another hat is another world with him i
 (`carryOver`), but a lab scene starts again. In a scene: `{ start: [0, 0, 0], wear: 'cone' }`, or
 `'random'`, or `'none'`; `new Sim(mj, files, { wear })` sets it for everyone without one. The bucket
 comes down over his eyes, and since his eyes are lines of sight, he really cannot see in it, so
-`'random'` never picks it. Googly eyes (off by default) are in the drawing only; he sees with the real ones.
+`'random'` never picks it. Every hat is made to measure for the head it goes on (`crown` in `src/bodies.js`): on
+the round one it sits deeper and pinches a little, or it would slide off. Googly eyes (off by default) are in the drawing only; he sees with the real ones.
 
 **Who he is** (`src/traits.js`, sliders in the Inspector). All 0 to 1. `sim.dummies[0].setTraits('nervous')`
 or `setTraits({ reflexes: 1, fear: 0 })`.
@@ -345,10 +357,12 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | `src/shove.js` | Leaning on heavy things with flat palms |
 | `src/belief.js` | What he may reach for and shove, and where he believes it is |
 | `src/traits.js` | Who he is |
+| `src/bodies.js`, `src/shapes.js` | The two characters; drawing the round one straight from his colliders |
 | `src/wardrobe.js` | Hats, and the googly eyes |
 | `src/view.js`, `src/main.js`, `src/input.js` | Drawing, loop and camera, controls |
 | `src/sightview.js`, `src/words.js` | The picture of what he sees; everything the page says about him |
 | `src/sound.js`, `src/voice.js` | Knocks, steps and squeaks out of the physics; his made-up voice |
+| `train/make_model.py`, `train/make_round.py` | Write `model/humanoid.xml` (the box man) and `model/round.xml` |
 | `train/env.cpp`, `train/gym.py`, `train/ppo.py`, `train/school.py` | The gym, its lessons, and the learning |
 | `test/stages.mjs`, `test/lab.mjs`, `test/parity.mjs` | Measured checks per build stage and per situation; game senses equal training senses |
 
@@ -358,6 +372,7 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 node ragdoll/test/parity.mjs
 node ragdoll/test/stages.mjs            # or: stages.mjs 5 7  for just those stages
 node ragdoll/test/lab.mjs               # or: lab.mjs 2 3 motors gags fingers
+BODY=round node ragdoll/test/lab.mjs 4  # the same for the round man; HAT=cone puts a hat on him
 
 pip install mujoco==4.2.0 jax numpy     # training needs these and g++
 python ragdoll/train/ppo.py walk runs/walk
@@ -374,7 +389,10 @@ The gym also has `fall` lessons. The brain they made landed harder than the refl
 
 ## Limits
 
-- He is made of boxes, fingers included: no soft skin. His palms are rubbery to make up for it.
+- No soft skin: the box man is made of boxes, fingers included, and the round man of balls and rods, however
+  soft he looks. Only his belly gives, as one lump. Their palms are rubbery to make up for it.
+- The round man is moved by brains that learned to walk and get up as a box man. He catches hold of rails less
+  often, rocks for some seconds when he goes limp, and takes a second or two longer to get up from his side.
 - He lifts things with a hand on each side. Wide or heavy ones he only pushes, and he does not pick
   things up with his fingers.
 - His arms cannot stop much. About 5 kg at 7 m/s is what a good guard handles; past that he has to
