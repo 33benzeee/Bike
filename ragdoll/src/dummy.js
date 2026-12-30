@@ -116,6 +116,7 @@ export class Dummy {
       motors.flex('all', this.state === 'falling' ? FALL.soft : 1);
       if (this.state === 'falling') { motors.flex('armL', FALL.brace); motors.flex('armR', FALL.brace); motors.flex('trunk', Math.max(FALL.soft, FALL.right)); motors.flex('neck', 1.3); }
       else if (reflex.tense > 1) { const t = reflex.tense; for (const p of ['trunk', 'armL', 'armR', 'neck']) motors.flex(p, t); motors.flex('legL', 1 + 0.3 * (t - 1)); motors.flex('legR', 1 + 0.3 * (t - 1)); }
+      if (this.state === 'down' && A.ways?.grit) motors.flex('all', Math.min(1, recovery.grit + A.ways.grit[2] * recovery.down));      // a half-hearted first go at getting up. The longer he lies there, the more he means it
       if (reflex.limp > 0) motors.loosen('all', reflex.dazed);
       for (const p in reflex.give) motors.loosen(p, 1 - reflex.give[p]);
     }
@@ -125,7 +126,7 @@ export class Dummy {
     const mode = up ? 'walk' : 'getup', sc = A.scale[mode], out = this.out;
     if (up) balance.orders(want, urge, hands, f, mind, dt); else mind.cmd.fill(0);
     observe(V, A, this.alert ? eyes.known : this.ground, f, mind, this.obs);
-    if (up && reflex.wind > 0) for (const k of [24, 47, 70]) for (let i = 0; i < 8; i++) this.obs[k + i] *= REFLEX.heed;        // legs that listen to whirling arms lose their footing
+    if (up && reflex.wind > 0) for (const k of [24, 47, 70]) for (let i = 0; i < 8; i++) this.obs[k + i] *= A.ways?.heed ?? REFLEX.heed;        // legs that listen to whirling arms lose their footing
     if (up) { balance.blur(this.obs, who.wobble, dt); balance.think(this.obs, out); } else { this.obs.fill(0, 78, 83); (this.state === 'down' ? recovery : falling).think(this.obs, out); }
     for (let i = 0; i < NA; i++) motors.base[i] = A.neutral[i] + sc[i] * out[i];
     motors.base[NECK[0]] = up ? clamp(want.look[0], -0.9, 0.9) : 0; motors.base[NECK[1]] = up ? clamp(want.look[1] - f.up[0] * 0.5, -0.5, 0.5) : 0;

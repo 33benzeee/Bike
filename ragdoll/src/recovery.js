@@ -6,7 +6,7 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 export class Recovery {
   constructor(A, brain) { Object.assign(this, { A, brain, twitch: new Float64Array(NA) }); this.start(); }
-  start() { this.upFor = 0; this.stuck = 0; this.squirm = 0; this.limp = 0; this.down = 0; this.tries = 1; }
+  start() { this.upFor = 0; this.stuck = 0; this.squirm = 0; this.limp = 0; this.down = 0; this.tries = 1; const g = this.A.ways?.grit; if (g) this.grit = g[0] + (g[1] - g[0]) * Math.random(); }
 
   /** how he is lying, in plain words */
   static lying(f) { if (f.h > 0.45) return 'crouched'; if (f.up[2] > 0.55) return 'sitting'; const g = f.grav; return g[0] > 0.65 ? 'on his belly' : g[0] < -0.65 ? 'on his back' : Math.abs(g[1]) > 0.5 ? 'on his side' : 'in a heap'; }

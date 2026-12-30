@@ -16,7 +16,7 @@ import { NA } from './senses.js';
 
 export const N = NA + 2;                                       // 23 body joints and two for the neck
 export const PARTS = { trunk: [0, 1, 2], legL: [3, 4, 5, 6, 7, 8], legR: [9, 10, 11, 12, 13, 14], armL: [15, 16, 17, 18], armR: [19, 20, 21, 22], neck: [23, 24] };
-const PART_OF = []; for (const [k, v] of Object.entries(PARTS)) for (const i of v) PART_OF[i] = k;
+const PART_OF = []; for (const [k, v] of Object.entries(PARTS)) for (const i of v) PART_OF[i] = k; const HIPS = [3, 4, 5, 9, 10, 11];
 
 /** Everything about the muscles that can be tuned. Traits and the Inspector write `strength`, `stiffness` and `damping`. */
 export const MOTOR = {
@@ -70,11 +70,11 @@ export class Motors {
     }
     for (let i = 0; i < N; i++) if (this.taken[i] > 0.01) q[i] = clamp(q[i], was[i] - T.snap * dt, was[i] + T.snap * dt);
     for (const k in PARTS) this.tone[k] += clamp(this.aim[k] - this.tone[k], -T.slack * dt, T.wake * dt);
-    const m = this.m, g = m.actuator_gainprm, c = m.actuator_biasprm, r = m.actuator_forcerange, S = this.set, easy = A.loose; if (easy) this.idle += clamp((this.dangle ? 1 : 0) - this.idle, -6 * dt, 2.5 * dt);
+    const m = this.m, g = m.actuator_gainprm, c = m.actuator_biasprm, r = m.actuator_forcerange, S = this.set, easy = A.loose && (this.easy ||= PART_OF.map((p, i) => A.loose[HIPS.includes(i) ? 'hips' : p])); if (easy) this.idle += clamp((this.dangle ? 1 : 0) - this.idle, -6 * dt, 2.5 * dt);
     for (let i = 0; i < N; i++) {
       const over = T.over + this.lean[i]; this.lean[i] = 0; q[i] = clamp(q[i], A.lo[i] - over, A.hi[i] + over); V.ctrl[A.act0 + i] = q[i];
-      const p = PART_OF[i], tone = this.tone[p], spin = Math.abs(V.qvel[A.dadr[i]]), k = T.strength * tone, hang = easy?.[p] ? this.idle * (1 - this.taken[i]) : 0, kp = k * T.stiffness * this.boost[p] * (hang ? 1 - (1 - easy[p][0]) * hang : 1);
-      const kd = T.damping * (0.12 + 0.88 * tone) * Math.sqrt(this.boost[p]) * (1 + T.brake * Math.max(0, spin - T.fast)) * (hang ? 1 - (1 - easy[p][1]) * hang : 1), top = Math.min(T.limit, k);
+      const p = PART_OF[i], tone = this.tone[p], spin = Math.abs(V.qvel[A.dadr[i]]), k = T.strength * tone, e = easy && easy[i], hang = e ? this.idle * (1 - this.taken[i] * (1 - (e[2] || 0))) : 0, kp = k * T.stiffness * this.boost[p] * (hang ? 1 - (1 - e[0]) * hang : 1);
+      const kd = T.damping * (0.12 + 0.88 * tone) * Math.sqrt(this.boost[p]) * (1 + T.brake * Math.max(0, spin - T.fast)) * (hang ? 1 - (1 - e[1]) * hang : 1), top = Math.min(T.limit, k);
       if (Math.abs(S[3 * i] - kp) < 1e-3 && Math.abs(S[3 * i + 1] - kd) < 1e-3 && Math.abs(S[3 * i + 2] - top) < 1e-3) continue;
       const a = A.act0 + i; S[3 * i] = kp; S[3 * i + 1] = kd; S[3 * i + 2] = top;
       g[a * this.ng] = this.kp[i] * kp; c[a * this.nb + 1] = -this.kp[i] * kp; c[a * this.nb + 2] = -this.kd[i] * kd; r[2 * a] = -this.max[i] * top; r[2 * a + 1] = this.max[i] * top;
