@@ -393,8 +393,8 @@ The gym also has `fall` lessons. The brain they made landed harder than the refl
   soft he looks. Only his belly gives, as one lump. Their palms are rubbery to make up for it.
 - The round man is moved by brains that learned to walk and get up as a box man. He catches hold of rails less
   often, rocks for some seconds when he goes limp, and takes a second or two longer to get up from his side.
-  He picks up three crates in four and tosses two in three. When he throws his hands to his head, one hand in ten
-  stops 5 cm or more short of it. A 3 kg box to the head takes his hat off three times in four, not always.
+  He picks up three crates in four and tosses two in three. When he throws his hands to his head, one time in ten
+  both stop 5 cm or more short of it. A 3 kg box to the head takes his hat off three times in four, not always.
 - He lifts things with a hand on each side. Wide or heavy ones he only pushes, and he does not pick
   things up with his fingers.
 - His arms cannot stop much. About 5 kg at 7 m/s is what a good guard handles; past that he has to
