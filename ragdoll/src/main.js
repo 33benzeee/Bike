@@ -24,9 +24,9 @@ async function bytes(url, on) {
 async function boot() {
   try { tune.body = bodyOf(localStorage.getItem('justphysics.body')); } catch { /* private window */ } showBody(); for (const b of $('who').children) b.onclick = () => become(b.dataset.body);      // before anything has loaded, so that he wakes up as the right one
   const engine = import('../vendor/mujoco.js');
-  const [wasm, walk, getup, xml, round] = await Promise.all([bytes('vendor/mujoco.wasm', (n) => { play.textContent = `Loading physics… ${(n / 1048576).toFixed(1)} MB`; }), bytes('model/walk.bin'), bytes('model/getup.bin'), bytes('model/humanoid.xml'), bytes('model/round.xml')]);
+  const [wasm, walk, getup, xml, round, wobbly] = await Promise.all([bytes('vendor/mujoco.wasm', (n) => { play.textContent = `Loading physics… ${(n / 1048576).toFixed(1)} MB`; }), bytes('model/walk.bin'), bytes('model/getup.bin'), bytes('model/humanoid.xml'), bytes('model/round.xml'), bytes('model/wobbly.xml')]);
   play.textContent = 'Waking him up…'; mj = await (await engine).default({ wasmBinary: wasm });
-  files = { humanoid: new TextDecoder().decode(xml), round: new TextDecoder().decode(round), walk, getup }; sim = new Sim(mj, files, looks()); inp = new Input($('view'));
+  files = { humanoid: new TextDecoder().decode(xml), round: new TextDecoder().decode(round), wobbly: new TextDecoder().decode(wobbly), walk, getup }; sim = new Sim(mj, files, looks()); inp = new Input($('view'));
   view = new View($('view'), sim, { low: inp.touch && Math.min(screen.width, screen.height) < 900 });
   inp.onmode = () => { $('touch').hidden = !inp.touch || mode !== 'play'; }; const fit = () => { view.resize(innerWidth, innerHeight, devicePixelRatio || 1); if (scene && cam.tall !== tall() && !cam.mine) aim(); layout(); }; addEventListener('resize', fit); fit();
   play.textContent = 'Play'; play.disabled = $('lab').disabled = false; window.game = { get sim() { return sim; }, view, inp, cam, tune, goals, start: begin, open, scenes: LAB }; ui(); requestAnimationFrame(frame);

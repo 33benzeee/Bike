@@ -6,6 +6,7 @@ import { quat } from './level.js';
 import { drawHat, Googly } from './wardrobe.js';
 import { BODIES } from './bodies.js';
 import { solid, velvet } from './shapes.js';
+import { skinned, tint, eyes } from './skin.js';
 
 const C = {
   skin: 0xd3b0a3, floor: 0xb3a2cf, floorLine: 0x9484b3, tile: 0xb4a9cc, tileLine: 0x9a8fb8, coral: 0xe8727a, coralLight: 0xf5aaa5, mint: 0xa7d6c2,
@@ -61,6 +62,8 @@ function label(text) {
 // which muscles move which part, for showing how hard they work
 const MOVES = { pelvis: [3, 4, 5, 9, 10, 11], thigh_L: [3, 4, 5], shin_L: [6], foot_L: [7, 8], thigh_R: [9, 10, 11], shin_R: [12], foot_R: [13, 14], belly: [0, 1], chest: [2], head: [23, 24], uparm_L: [15, 16, 17], forearm_L: [18], hand_L: [], uparm_R: [19, 20, 21], forearm_R: [22], hand_R: [] };
 const HOT = new THREE.Color(0xff4a1c);
+/** rough blocks round the colliders of a body: never drawn, only there for the mouse */
+function blocks(m, b) { const g = m.body_geomadr[b], [x, y, z, a, c, h] = m.geom_aabb.subarray(6 * g, 6 * g + 6), Q = m.geom_quat.subarray(4 * g, 4 * g + 4), box = new THREE.BoxGeometry(2 * a, 2 * c, 2 * h).translate(x, y, z); return box.applyQuaternion(new THREE.Quaternion(Q[1], Q[2], Q[3], Q[0])).translate(...m.geom_pos.subarray(3 * g, 3 * g + 3)); }
 
 export class View {
   constructor(canvas, sim, { low = false } = {}) {
@@ -146,7 +149,7 @@ export class View {
 
   /** the dummy: one block per rigid body, tapered like the one in the video. A soft character is drawn straight from his colliders instead */
   people() {
-    const { soft, skin: own } = BODIES[this.sim.body], M = this.sim.m;
+    const { soft, skin: own, skinned: whole } = BODIES[this.sim.body], M = this.sim.m; if (whole) return this.wobblies(own);
     const G = {
       pelvis: taper(0.086, 0.152, 0.074, 0.122, -0.068, 0.082), belly: taper(0.074, 0.12, 0.068, 0.106, -0.004, 0.14), chest: taper(0.072, 0.118, 0.1, 0.188, 0.012, 0.292),
       head: hexa([-0.062, 0.078, -0.066, 0.066, 0.045, 0.035], [-0.08, 0.1, -0.08, 0.08, 0.262]),
@@ -162,6 +165,18 @@ export class View {
         if (Q[4 * q + 1] ** 2 + Q[4 * q + 2] ** 2 > 0.5) g.rotateX(Math.PI); g.applyQuaternion(new THREE.Quaternion(Q[4 * q + 1], Q[4 * q + 2], Q[4 * q + 3], Q[4 * q])); g.translate(P[3 * q], P[3 * q + 1], P[3 * q + 2]);
         const mesh = this.add(new THREE.Mesh(soft ? solid(M, b.body) : g, skin)), e = { mesh, id: b.body, name: n, D, skin, pull: () => D.fingers.effort(s, n) }; this.bodies.push(e); this.parts.push(e);
       }));
+      return skin;
+    });
+  }
+
+  /** the wobbly man: one skin over all his bones. His parts are only there to follow the physics, and to be clicked on */
+  wobblies(own) {
+    const { mj, m } = this.sim, white = this.mat.eyeball ||= new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, flatShading: true }), black = this.mat.pupil ||= new THREE.MeshStandardMaterial({ color: 0x120d12, roughness: 0.25 }); this.parts = [];
+    this.skins = this.sim.dummies.map((D, k) => {
+      const skin = this.mat.skin.clone(), bones = {}; skin.vertexColors = true; skin.color.setHex(this.sim.people[k].skin ?? own); const part = (name, id, pull) => { const mesh = this.add(new THREE.Mesh(blocks(m, id), skin)), e = { mesh, id, name, D, skin, pull }; mesh.visible = false; bones[name] = e; this.bodies.push(e); this.parts.push(e); };
+      D.A.parts.forEach((n, i) => part(n, D.A.partIds[i])); for (const n in D.A.bones) D.A.bones[n].forEach((two, s) => two.forEach((b, j) => part(`${n}${j ? 2 : ''}_${'LR'[s]}`, b.body, () => D.fingers.effort(s, n))));
+      const mesh = skinned(mj, m, (n) => bones[n].mesh, skin), { balls, pupils } = eyes(mj, m, D.A.head); mesh.name = 'skin'; this.w.add(mesh); D.skin = { mesh, parts: mesh.skeleton.bones.map((b) => this.parts.find((p) => p.mesh === b)) };
+      const face = new THREE.Group(); this.w.add(face); this.bodies.push({ mesh: face, id: D.A.head }); for (const g of balls) { const e = new THREE.Mesh(g, white); e.castShadow = e.receiveShadow = true; face.add(e); } for (const { body, geo } of pupils) this.bodies.push({ mesh: this.add(new THREE.Mesh(geo, black), false), id: body });
       return skin;
     });
   }

@@ -37,7 +37,9 @@ export class GroundMap {
 /** the box round everything solid on body b, in its own frame: its middle and half its size (m). For a round part that is the egg that just fits in it */
 function hull(m, b) {
   const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let g = m.body_geomadr[b], n = g + m.body_geomnum[b]; g < n; g++) if (m.geom_contype[g]) {
+    const mesh = m.geom_dataid[g];
     const [w, x, y, z] = m.geom_quat.subarray(4 * g, 4 * g + 4), R = [[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)], [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)], [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]];
+    if (mesh >= 0) { for (let i = 3 * m.mesh_vertadr[mesh], end = i + 3 * m.mesh_vertnum[mesh]; i < end; i += 3) R.forEach((r, k) => { const v = m.geom_pos[3 * g + k] + r[0] * m.mesh_vert[i] + r[1] * m.mesh_vert[i + 1] + r[2] * m.mesh_vert[i + 2]; lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); }); continue; }
     R.forEach((r, k) => { const h = r.reduce((q, v, i) => q + Math.abs(v) * m.geom_aabb[6 * g + 3 + i], 0), p = m.geom_pos[3 * g + k]; lo[k] = Math.min(lo[k], p - h); hi[k] = Math.max(hi[k], p + h); });
   } return { mid: lo.map((v, k) => (v + hi[k]) / 2), half: lo.map((v, k) => (hi[k] - v) / 2) };
 }
