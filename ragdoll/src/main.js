@@ -121,7 +121,7 @@ function become(body) {
   const old = sim, hat = old.hats[0]?.hat; sim = new Sim(mj, files, { ...looks(), wear: hat || 'none' }); move(old);
 }
 function move(old) { carryOver(old, sim); view.load(sim); old.free(); settle(); }
-function showBody() { if (!$('c-body').length) $('c-body').append(...Object.keys(BODIES).map((k) => new Option(BODIES[k].label, k))); $('c-body').value = tune.body; for (const b of $('who').children) b.setAttribute('aria-pressed', b.dataset.body === tune.body); if (mode === 'menu') $('pitch').textContent = `He has no animations. None. Just ${BODIES[tune.body].made}, muscles, ten fingers and a very strong wish not to fall over.`; }
+function showBody() { if (!$('c-body').length) $('c-body').append(...Object.keys(BODIES).map((k) => new Option(BODIES[k].label, k))); $('c-body').value = tune.body; for (const b of $('who').children) b.setAttribute('aria-pressed', b.dataset.body === tune.body); if (mode === 'menu') $('pitch').textContent = `He has no animations. None. Just ${BODIES[tune.body].made}, ${BODIES[tune.body].wish || 'muscles, ten fingers and a very strong wish not to fall over'}.`; }
 let hatDue = false, hatSaid = -1e9;
 
 function hush() { clearTimeout(toast.t); $('toast').classList.remove('on'); }

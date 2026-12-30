@@ -28,11 +28,14 @@ TRUNK = [  # heights are from the ground up, as he stands; the middle of the fro
     (1.345, .170, (.122, .116, .050, -.061, -.096, -.085), -.040, {'chest': 1}),
     (1.412, .176, (.100, .096, .046, -.059, -.091, -.083), 0, {'chest': 1}),
     (1.464, .148, (.060, .060, .036, -.050, -.074, -.069), .010, {'chest': 1}),
-    (1.498, .053, (.054, .048, .026, -.030, -.049, -.052), -.006, {'chest': 1}),
+    (1.490, .057, (.054, .048, .026, -.030, -.050, -.053), -.006, {'chest': .94, 'head': .06}),
 ]
 CROTCH = (-.008, 0, .836)
 HEAD = [  # in his own frame. The numbers after the x row: how much higher the ring is at the back than at the front, how much of the width the front is
-    (.040, .050, (.060, .054, .030, -.030, -.050, -.054), 0, .5, {'head': .7, 'chest': .3}),
+    (-.003, .051, (.053, .048, .027, -.029, -.049, -.052), 0, .53, {'head': .25, 'chest': .75}),      # his neck: the turn of his head is spread over four rings
+    (.010, .049, (.054, .049, .028, -.029, -.048, -.052), 0, .52, {'head': .44, 'chest': .56}),
+    (.023, .049, (.056, .051, .029, -.029, -.048, -.052), 0, .51, {'head': .63, 'chest': .37}),
+    (.036, .050, (.059, .053, .030, -.030, -.049, -.053), 0, .50, {'head': .82, 'chest': .18}),
     (.046, .056, (.116, .108, .044, -.034, -.060, -.064), .034, .70, {'head': 1}),
     (.108, .088, (.136, .126, .068, -.044, -.080, -.088), .018, .76, {'head': 1}),
     (.136, .100, (.110, .108, .080, -.056, -.090, -.100), .004, .80, {'head': 1}),
@@ -57,8 +60,8 @@ LIMBS = {
     'uparm': lambda y: [rod((0, 0, -.004), (0, 0, -.270), .045, .045)],
     'forearm': lambda y: [rod((0, 0, -.010), (0, 0, -.110), .040, .040), rod((0, 0, -.110), (0, 0, -.225), .033, .033)],
 }
-# his eyes: where, how big, how heavy. down: how far below straight ahead the pupil rests (rad), out: where a very weak spring pulls it; drag: how fast it stops swinging (there is oil in it as well: the faster, the harder it brakes)
-EYES = {'L': dict(at=(.092, .042, .171), r=.041, pupil=.0190, down=.10, out=.34, drag=2.2e-5), 'R': dict(at=(.095, -.043, .164), r=.036, pupil=.0170, down=.42, out=-.10, drag=6.5e-5)}
+# his eyes: where, how big, how heavy. down: how far below straight ahead the pupil rests (rad), out: how far outwards a very weak spring pulls it; drag: how fast it stops swinging (there is oil in it as well: the faster, the harder it brakes)
+EYES = {'L': dict(at=(.112, .053, .174), r=.051, pupil=.0205, down=-.26, out=.42, drag=2.2e-5), 'R': dict(at=(.113, -.051, .160), r=.045, pupil=.0182, down=.44, out=.24, drag=6.5e-5)}
 RIM = .74                           # as far as a pupil can turn from the middle (rad)
 
 
@@ -113,6 +116,11 @@ def ten(z, w, x, tip, k, tilt=0):
     return [(f, 0, lift(f) + tip)] + [(u, v, lift(u)) for u, v in side] + [(m, 0, lift(m))] + [(u, -v, lift(u)) for u, v in reversed(side)]
 
 
+def sole(z, toe, x, w, heel, hw):
+    """seven points round a left foot, from the inside of his big toe"""
+    return [(toe * .84, -w * .86, z), (x, -w, z), (heel * .72, -hw * .86, z), (heel, 0, z), (heel * .72, hw * .86, z), (x * 1.3, w, z), (toe, w * .22, z)]
+
+
 def build(b):
     S = Skin(b); trunk = [S.loop(None, ten(z, w, x, tip, .56), hold) for z, w, x, tip, hold in TRUNK]
     # his hips give a little when a leg swings, his chest when an arm does
@@ -134,7 +142,7 @@ def build(b):
             pts = [(cx + (f if math.cos(a) > 0 else bk) * math.cos(a) * 1.05, cy + w * math.sin(a) * 1.05, z) for a in (math.radians(d) for d in (-48, -92, -142, 178, 122, 66, 8))]
             new = S.loop(f'{bone}_{side}', out(pts), {f'{bone}_{side}': .5, f'{more[0]}_{side}': .5} if more else None); S.join(last, new); last = new
         for z, toe, x, w, heel, hw in FOOT:
-            new = S.loop(f'foot_{side}', out([(toe * .84, -w * .86, z), (x, -w, z), (heel * .72, -hw * .86, z), (heel, 0, z), (heel * .72, hw * .86, z), (x * 1.3, w, z), (toe, w * .22, z)])); S.join(last, new); last = new
+            new = S.loop(f'foot_{side}', out(sole(z, toe, x, w, heel, hw))); S.join(last, new); last = new
         S.close(last, (.05, 0, FOOT[-1][0]), f'foot_{side}')
         # an arm: six, out of the hole in the side of his chest
         last = turn([T(6, 3), T(7, 3), T(8, 3), T(8, 2), T(7, 2), T(6, 2)]); six = [math.radians(d) for d in (240, 180, 120, 60, 0, 300)]
@@ -176,14 +184,15 @@ def make(box_xml):
                 if 'roll' in j.get('name'): j.set('stiffness', '10'); j.set('springref', '0.35')      # springy armpits: his arms dangle beside him, not in front of him
         light = sum(WEIGHT.values()) * 2 if part == 'head' else 0
         b.insert(k, ET.Element('inertial', pos=text(tuple(m.body_ipos[i])), quat=text(tuple(m.body_iquat[i])), mass=text(float(m.body_mass[i]) - light), diaginertia=text(tuple(m.body_inertia[i]))))
-        if part == 'foot': add(b, k + 2, [rod((-.012, 0, -.004), (.070, 0, -.034), .032, .026)], part, side, 2)      # his sole stays as it was: he learned to walk on it. On top of it, his instep
+        if part == 'foot':                                       # his sole stays as it was: he learned to walk on it. On top of it, his instep
+            assets.append(ET.Element('mesh', name='instep_' + side, vertex=' '.join(text((x, v * y, z)) for ring in FOOT[:2] for x, v, z in sole(*ring)) + ' ' + ' '.join(text((x, v, .030)) for x in (-.036, .032) for v in (-.028, .028)))); b.insert(k + 2, ET.Element('geom', name='instep_' + side, type='mesh', mesh='instep_' + side))
         elif part == 'hand': grow(old[0], BIG); old[0].set('size', text((*PALM, .039 * BIG))); spot = b.find('site'); u, v, w = map(float, spot.get('pos').split()); spot.set('pos', text((u, v + math.copysign(PALM[1] - .017, v), w)))
         elif digits: finger(b, old[0], part.rstrip('2'), part.endswith('2'))
         else:
             for g in old: b.remove(g)
             if part in LIMBS: add(b, k + 1, LIMBS[part](y), part, side, 1)
             else:
-                pts = [q for r in TRUNK[slice(*HULLS[part])] for q in ten(*r[:4], .56)] if part in HULLS else [q for r in HEAD[1:] for q in ten(r[0], r[1], r[2], 0, r[4], r[3])] + [CROWN]
+                pts = [q for r in TRUNK[slice(*HULLS[part])] for q in ten(*r[:4], .56)] if part in HULLS else [q for r in HEAD[4:] for q in ten(r[0], r[1], r[2], 0, r[4], r[3])] + [CROWN]
                 pts = [sub(q, at[name][0]) for q in pts + {'pelvis': [CROTCH, *((x, y * .056, .845) for x in (-.084, .062) for y in (1, -1))], 'chest': [(x, y * .205, 1.447) for x in (-.03, .02) for y in (1, -1)]}.get(part, [])] if part in HULLS else pts
                 assets.append(ET.Element('mesh', name=part, vertex=' '.join(text(q) for q in pts))); b.insert(k + 1, ET.Element('geom', name=part, type='mesh', mesh=part))
                 if part == 'head': add(b, k + 2, [rod((0, 0, 0), (0, 0, .060), .050, .050)] + [ball(e['at'], e['r'], user=(9, 0, 0)) for e in EYES.values()], part, '', 2); b.extend([x for s, e in EYES.items() for x in eye(s, e)])

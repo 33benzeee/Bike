@@ -61,7 +61,7 @@ function label(text) {
 
 // which muscles move which part, for showing how hard they work
 const MOVES = { pelvis: [3, 4, 5, 9, 10, 11], thigh_L: [3, 4, 5], shin_L: [6], foot_L: [7, 8], thigh_R: [9, 10, 11], shin_R: [12], foot_R: [13, 14], belly: [0, 1], chest: [2], head: [23, 24], uparm_L: [15, 16, 17], forearm_L: [18], hand_L: [], uparm_R: [19, 20, 21], forearm_R: [22], hand_R: [] };
-const HOT = new THREE.Color(0xff4a1c);
+const HOT = new THREE.Color(0xff4a1c), WHITE = new THREE.Color(0xffffff);
 /** rough blocks round the colliders of a body: never drawn, only there for the mouse */
 function blocks(m, b) { const g = m.body_geomadr[b], [x, y, z, a, c, h] = m.geom_aabb.subarray(6 * g, 6 * g + 6), Q = m.geom_quat.subarray(4 * g, 4 * g + 4), box = new THREE.BoxGeometry(2 * a, 2 * c, 2 * h).translate(x, y, z); return box.applyQuaternion(new THREE.Quaternion(Q[1], Q[2], Q[3], Q[0])).translate(...m.geom_pos.subarray(3 * g, 3 * g + 3)); }
 
@@ -176,7 +176,7 @@ export class View {
       const skin = this.mat.skin.clone(), bones = {}; skin.vertexColors = true; skin.color.setHex(this.sim.people[k].skin ?? own); skin.emissive.copy(skin.color); skin.emissiveIntensity = 0.12; const part = (name, id, pull) => { const mesh = this.add(new THREE.Mesh(blocks(m, id), skin)), e = { mesh, id, name, D, skin, pull }; mesh.visible = false; bones[name] = e; this.bodies.push(e); this.parts.push(e); };
       D.A.parts.forEach((n, i) => part(n, D.A.partIds[i])); for (const n in D.A.bones) D.A.bones[n].forEach((two, s) => two.forEach((b, j) => part(`${n}${j ? 2 : ''}_${'LR'[s]}`, b.body, () => D.fingers.effort(s, n))));
       const mesh = skinned(mj, m, (n) => bones[n].mesh, skin), { balls, pupils } = eyes(mj, m, D.A.head); mesh.name = 'skin'; this.w.add(mesh); D.skin = { mesh, parts: mesh.skeleton.bones.map((b) => this.parts.find((p) => p.mesh === b)) };
-      const face = new THREE.Group(); this.w.add(face); this.bodies.push({ mesh: face, id: D.A.head }); for (const g of balls) { const e = new THREE.Mesh(g, white); e.castShadow = e.receiveShadow = true; face.add(e); } for (const { body, geo } of pupils) this.bodies.push({ mesh: this.add(new THREE.Mesh(geo, black), false), id: body });
+      const face = (bones.head.face = new THREE.Group()); this.w.add(face); this.bodies.push({ mesh: face, id: D.A.head }); for (const g of balls) { const e = new THREE.Mesh(g, white); e.castShadow = e.receiveShadow = true; face.add(e); } for (const { body, geo } of pupils) this.bodies.push({ mesh: this.add(new THREE.Mesh(geo, black), false), id: body });
       return skin;
     });
   }
@@ -219,7 +219,7 @@ export class View {
   senses() {
     if (!this.x.visible) return; const V = this.sim.V;
     for (const p of this.parts) { let e = p.pull ? p.pull() : 0; for (const i of MOVES[p.name] || []) e = Math.max(e, p.D.motors.effort(V, i)); p.heat = (p.heat || 0) + (e - (p.heat || 0)) * 0.35; p.mesh.material.color.copy(p.skin.color).lerp(HOT, p.heat); }      // redder: pulling closer to the most it can
-    for (const D of this.sim.dummies) if (D.skin) { const { mesh, parts } = D.skin, c = parts[0].skin.color; mesh.material.color.copy(c); tint(mesh, (k) => parts[k].heat, [HOT.r / c.r, HOT.g / c.g, HOT.b / c.b]); }
+    for (const D of this.sim.dummies) if (D.skin) { const { mesh, parts } = D.skin, c = (this.pale ||= new THREE.Color()).copy(parts[0].skin.color).lerp(WHITE, 0.7); mesh.material.color.copy(c); mesh.material.emissive.copy(c); tint(mesh, (k) => parts[k].heat, [HOT.r / c.r, HOT.g / c.g, HOT.b / c.b]); }
     this.xT.forEach((q, i) => {                                 // what he expects: where it is going, and where it will hit him. Grey until he has noticed
       const t = this.sim.dummy.eyes.threats?.[i], on = !!t && t.eta > 0.01; q.ring.visible = q.dot.visible = q.path.visible = on; if (!on) return; const fall = !t.o.driven, at = [t.p[0] + t.v[0] * t.eta, t.p[1] + t.v[1] * t.eta, t.z];
       q.c.color.setHex(t.seen ? 0xff6a2b : 0x8a93a1); q.path.material.color.copy(q.c.color); q.ring.position.set(...at); q.dot.position.set(...at); q.ring.rotation.set(Math.PI / 2, Math.atan2(t.v[1], t.v[0]) + Math.PI / 2, 0, 'XYZ'); q.ring.scale.setScalar(1 + 0.8 * t.eta);
