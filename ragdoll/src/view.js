@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { quat } from './level.js';
 import { drawHat, Googly } from './wardrobe.js';
 import { BODIES } from './bodies.js';
-import { solid, velvet } from './shapes.js';
+import { solid, velvet, around } from './shapes.js';
 
 const C = {
   skin: 0xd3b0a3, floor: 0xb3a2cf, floorLine: 0x9484b3, tile: 0xb4a9cc, tileLine: 0x9a8fb8, coral: 0xe8727a, coralLight: 0xf5aaa5, mint: 0xa7d6c2,
@@ -45,9 +45,12 @@ function hexa(b, t) {
 }
 /** many blocks drawn in one go: a phone pays for every separate thing it has to draw, hardly for the triangles. bone: the number of the block a vertex moves with */
 function weld(parts, bones = false) {
-  let n = 0; for (const { geo } of parts) n += (geo.index || geo.attributes.position).count; const keys = parts.every((p) => p.geo.attributes.uv) ? ['position', 'normal', 'uv'] : ['position', 'normal'], g = new THREE.BufferGeometry(), idx = bones && new Uint16Array(4 * n), w = bones && new Float32Array(4 * n);
-  for (const k of keys) { const q = parts[0].geo.attributes[k].itemSize, out = new Float32Array(q * n); let at = 0; for (const { geo, mat } of parts) { const a = (geo.index ? geo.toNonIndexed() : geo.clone()); if (mat) a.applyMatrix4(mat); out.set(a.attributes[k].array, at); at += q * a.attributes[k].count; } g.setAttribute(k, new THREE.BufferAttribute(out, q)); }
-  if (bones) { let v = 0; parts.forEach(({ geo }, b) => { for (let c = (geo.index || geo.attributes.position).count; c-- > 0; v++) { idx[4 * v] = b; w[4 * v] = 1; } }); g.setAttribute('skinIndex', new THREE.BufferAttribute(idx, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4)); }
+  const size = (geo) => geo.attributes.position.count, all = parts.reduce((n, p) => n + size(p.geo), 0), g = new THREE.BufferGeometry(), order = [];
+  for (const k of parts.every((p) => p.geo.attributes.uv) ? ['position', 'normal', 'uv'] : ['position', 'normal']) {
+    const q = k === 'uv' ? 2 : 3, out = new Float32Array(q * all); let at = 0; for (const { geo, mat } of parts) { const a = mat ? geo.clone().applyMatrix4(mat) : geo; out.set(a.attributes[k].array, at); at += q * size(geo); } g.setAttribute(k, new THREE.BufferAttribute(out, q));
+  }
+  let v = 0; for (const { geo } of parts) { const n = size(geo); if (geo.index) for (const i of geo.index.array) order.push(v + i); else for (let i = 0; i < n; i++) order.push(v + i); v += n; } g.setIndex(order);
+  if (bones) { const own = new Uint16Array(4 * all), w = new Float32Array(4 * all); v = 0; parts.forEach(({ geo }, b) => { for (let c = size(geo); c-- > 0; v++) { own[4 * v] = b; w[4 * v] = 1; } }); g.setAttribute('skinIndex', new THREE.BufferAttribute(own, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4)); }
   return g;
 }
 const HIDDEN = 1;                                              // layer of what is there to be aimed at and to say where things are, but is drawn as part of something bigger
@@ -87,7 +90,8 @@ export class View {
   load(sim) {
     const seen = this.x?.visible; this.sim = sim; if (this.w) { this.scene.remove(this.w); this.w.traverse((o) => { o.geometry?.dispose(); o.skeleton?.dispose(); }); }
     this.w = new THREE.Group(); this.w.rotation.x = -Math.PI / 2; this.scene.add(this.w);          // physics is z-up, three.js is y-up
-    this.theme(sim.level.theme || 'park'); this.level(); this.people(); this.overlay(); if (this.wobbly) this.setGoogly(true);
+    this.fine = 0.001 * Math.min(3, Math.max(1, sim.dummies.length / 2)); this.theme(sim.level.theme || 'park');      // how far a round thing may be off (m): the more people, the further away the camera
+    this.level(); this.people(); this.overlay(); if (this.wobbly) this.setGoogly(true);
     this.prev = new Float64Array(7 * sim.m.nbody); this.cur = new Float64Array(7 * sim.m.nbody); this.snap(); this.snap(); if (seen) this.showSenses(true);
   }
 
@@ -139,7 +143,7 @@ export class View {
     }
     this.weldLevel();
     for (const o of L.loose) {
-      const m = this.add(new THREE.Mesh(o.kind === 'ball' ? new THREE.SphereGeometry(1, 28, 18) : chamferBox(1, 1, 1, 0.09), this.mat[o.mat]));
+      const m = this.add(new THREE.Mesh(o.kind === 'ball' ? new THREE.SphereGeometry(1, around(o.s[0], this.fine), around(o.s[0], this.fine) / 2) : chamferBox(1, 1, 1, 0.09), this.mat[o.mat]));
       if (o.kind === 'ball') { const q = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.035, 6, 40), this.mat.coral); m.add(q); }
       if (o.kind === 'box' && !o.shot && Math.max(...o.s) / Math.min(...o.s) > 1.5) { m.geometry = chamferBox(...o.s, 0.025); o.unit = true; }
       if (o.tag) for (const [p, e] of [[[0, 0, 1.002], [0, 0, 0]], [[1.002, 0, 0], [Math.PI / 2, Math.PI / 2, 0]], [[-1.002, 0, 0], [Math.PI / 2, -Math.PI / 2, 0]], [[0, 1.002, 0], [-Math.PI / 2, Math.PI, 0]], [[0, -1.002, 0], [Math.PI / 2, 0, 0]]]) {
@@ -159,16 +163,23 @@ export class View {
     for (const [mat, parts] of by) this.add(new THREE.Mesh(weld(parts), mat));
   }
 
-  /** everybody in one piece each. His blocks still go where the physics puts them, one by one; they are the bones of this mesh, and each corner belongs to one block */
+  /**
+   * Everybody in one piece each. His parts still go where the physics puts them, one by one; they are the bones of
+   * this mesh, and each corner belongs to one part. A character may bring a skin of its own instead: `cover(own, sim)`
+   * in bodies.js, given his parts in order (16 parts, then the finger bones; each { name, id, mesh }), returns { geo, rest }.
+   * geo has skinIndex (numbers in `own`) and skinWeight, as smooth as you like, in the pose it was made in; rest[i] is a
+   * Matrix4 from that pose to the frame of own[i]. For Senses and for aiming at him the separate parts stay.
+   */
   weldPeople() {
-    this.whole = this.sim.dummies.map((D, k) => { const own = this.parts.filter((p) => p.D === D), m = this.add(new THREE.SkinnedMesh(weld(own.map((p) => ({ geo: p.mesh.geometry })), true), this.skins[k])); m.frustumCulled = false; m.bind(new THREE.Skeleton(own.map((p) => p.mesh), own.map(() => new THREE.Matrix4())), new THREE.Matrix4()); return m; }); this.apart(false);
+    const { cover } = BODIES[this.sim.body], of = (D) => this.parts.filter((p) => p.D === D), one = of(this.sim.dummies[0]), { geo, rest } = cover?.(one, this.sim) || { geo: weld(one.map((p) => ({ geo: p.mesh.geometry })), true), rest: one.map(() => new THREE.Matrix4()) };
+    this.whole = this.sim.dummies.map((D, k) => { const m = this.add(new THREE.SkinnedMesh(geo, this.skins[k])); m.frustumCulled = false; m.bind(new THREE.Skeleton(of(D).map((p) => p.mesh), rest), new THREE.Matrix4()); return m; }); this.apart(false);
   }
   /** draw his parts one by one (for the colours of Senses), or him as a whole */
   apart(on) { for (const m of this.whole) m.visible = !on; for (const p of this.parts) p.mesh.layers.set(on ? 0 : HIDDEN); }
 
   /** the dummy: one block per rigid body, tapered like the one in the video. A soft character is drawn straight from his colliders instead */
   people() {
-    const { soft, skin: own } = BODIES[this.sim.body], M = this.sim.m;
+    const { soft, skin: own } = BODIES[this.sim.body], M = this.sim.m, fine = this.fine, made = {}, once = (key, make) => (made[key] ||= make());      // everybody has the same shapes
     const G = {
       pelvis: taper(0.086, 0.152, 0.074, 0.122, -0.068, 0.082), belly: taper(0.074, 0.12, 0.068, 0.106, -0.004, 0.14), chest: taper(0.072, 0.118, 0.1, 0.188, 0.012, 0.292),
       head: hexa([-0.062, 0.078, -0.066, 0.066, 0.045, 0.035], [-0.08, 0.1, -0.08, 0.08, 0.262]),
@@ -178,11 +189,11 @@ export class View {
     };
     this.parts = []; this.skins = this.sim.dummies.map((D, k) => {
       const skin = this.mat.skin.clone(); if (soft) velvet(skin); skin.color.setHex(this.sim.people[k].skin ?? own ?? (this.studio ? 0x3f7be0 : C.skin));
-      D.A.parts.forEach((n, i) => { const [b, s] = n.split('_'), g = G[b], m = this.add(new THREE.Mesh(soft ? solid(M, D.A.partIds[i]) : typeof g === 'function' ? g(s === 'R' ? -1 : 1) : g, skin)), e = { mesh: m, id: D.A.partIds[i], name: n, D, skin }; this.bodies.push(e); this.parts.push(e); });
+      D.A.parts.forEach((n, i) => { const [b, s] = n.split('_'), g = G[b], m = this.add(new THREE.Mesh(once(n, () => (soft ? solid(M, D.A.partIds[i], fine) : typeof g === 'function' ? g(s === 'R' ? -1 : 1) : g)), skin)), e = { mesh: m, id: D.A.partIds[i], name: n, D, skin }; this.bodies.push(e); this.parts.push(e); });
       for (const n in D.A.bones) D.A.bones[n].forEach((two, s) => two.forEach((b, k) => {      // finger bones, drawn where their colliders are
-        const m = this.sim.m, q = m.body_geomadr[b.body], r = m.geom_size[3 * q], half = m.geom_size[3 * q + 1], g = taper(r * 0.84, r * 0.84, r * 1.02, r * 1.02, -half - r * 0.8, half + r * 0.7).toNonIndexed(), Q = m.geom_quat, P = m.geom_pos;
-        if (Q[4 * q + 1] ** 2 + Q[4 * q + 2] ** 2 > 0.5) g.rotateX(Math.PI); g.applyQuaternion(new THREE.Quaternion(Q[4 * q + 1], Q[4 * q + 2], Q[4 * q + 3], Q[4 * q])); g.translate(P[3 * q], P[3 * q + 1], P[3 * q + 2]);
-        const mesh = this.add(new THREE.Mesh(soft ? solid(M, b.body) : g, skin)), e = { mesh, id: b.body, name: n, D, skin, pull: () => D.fingers.effort(s, n) }; this.bodies.push(e); this.parts.push(e);
+        const shape = () => { if (soft) return solid(M, b.body, fine); const m = this.sim.m, q = m.body_geomadr[b.body], r = m.geom_size[3 * q], half = m.geom_size[3 * q + 1], g = taper(r * 0.84, r * 0.84, r * 1.02, r * 1.02, -half - r * 0.8, half + r * 0.7), Q = m.geom_quat, P = m.geom_pos;
+        if (Q[4 * q + 1] ** 2 + Q[4 * q + 2] ** 2 > 0.5) g.rotateX(Math.PI); g.applyQuaternion(new THREE.Quaternion(Q[4 * q + 1], Q[4 * q + 2], Q[4 * q + 3], Q[4 * q])); g.translate(P[3 * q], P[3 * q + 1], P[3 * q + 2]); return g; };
+        const mesh = this.add(new THREE.Mesh(once(n + s + k, shape), skin)), e = { mesh, id: b.body, name: n, D, skin, pull: () => D.fingers.effort(s, n) }; this.bodies.push(e); this.parts.push(e);
       }));
       return skin;
     });
