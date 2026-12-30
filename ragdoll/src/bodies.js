@@ -8,9 +8,10 @@
 // The rest is in the frame of his head (m). eye: where he looks from, the left one. goggle: where a googly
 // eye goes, how big, and how far it is tipped; in the middle (0) there is one only. crown: what a hat has to fit (wardrobe.js): the middle of its top, half its size,
 // the air a hat leaves round it, and for a round one how far a hat comes down over it and how low its rim is at least.
+// The wobbly man's body is based on a 3D model by pyke, brought in by the owner of this project and changed by us.
 export const BODIES = {
   box: { label: 'Box man', model: 'humanoid', made: 'boxes', girth: 0, eye: [0.085, 0.0325, 0.17], goggle: [0.099, 0.038, 0.178, 1], crown: { top: [0.012, 0, 0.26], half: [0.088, 0.078], gap: 0.005, sink: 0 } },
   round: { label: 'Round man', model: 'round', made: 'belly', soft: true, skin: 0x8398f5, girth: 0.045, eye: [0.1, 0.039, 0.134], goggle: [0.12, 0.042, 0.138, 1.15], crown: { top: [0.011, 0, 0.258], half: [0.101, 0.101], gap: -0.0004, sink: 0.035, low: 0.095 } },
-  wobbly: { label: 'Wobbly man', model: 'wobbly', made: 'noodles', wish: 'ten fingers and a vague idea of how walking works', skinned: 'wobblySkin', skin: 0xe8341c, girth: 0, loose: { armL: [0.08, 0.06], armR: [0.08, 0.06], trunk: [0.45, 0.1], neck: [0.8, 0.02], hands: 0.25 }, bent: { reflexes: -0.15, intensity: 0.35, coordination: -0.25, fear: 0.1, sturdiness: -0.1 }, eye: [0.163, 0.053, 0.174], goggle: [0.119, 0, 0.268, 0.9, -0.28], crown: { top: [0, 0, 0.312], half: [0.082, 0.08], gap: 0.004, sink: 0 } },
+  wobbly: { label: 'Wobbly man', model: 'wobbly', made: 'noodles', wish: 'ten fingers and a vague idea of how walking works', skinned: 'wobblySkin', skin: 0xff453c, girth: 0, loose: { armL: [0.08, 0.06], armR: [0.08, 0.06], trunk: [0.45, 0.1], neck: [0.8, 0.02], hands: 0.25 }, bent: { reflexes: -0.15, intensity: 0.35, coordination: -0.25, fear: 0.1, sturdiness: -0.1 }, eye: [0.163, 0.053, 0.174], goggle: [0.119, 0, 0.268, 0.9, -0.28], crown: { top: [0, 0, 0.312], half: [0.082, 0.08], gap: 0.004, sink: 0 } },
 };
 export const bodyOf = (name) => (BODIES[name] ? name : 'box');

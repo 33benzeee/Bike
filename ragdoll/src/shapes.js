@@ -3,7 +3,7 @@
 // the engine does not know is a taper of a few millimetres: that is in the model file's `user` numbers.
 import * as THREE from 'three';
 
-const CAPSULE = 3, ELLIPSOID = 4, BOX = 6, TAU = Math.PI * 2;
+const CAPSULE = 3, ELLIPSOID = 4, BOX = 6, MESH = 7, TAU = Math.PI * 2;
 
 /** a closed skin round the z axis. at(s, t): point for s 0..1 from bottom to top and angle t; its normals come from how it bends */
 function skin(at, rows, round) {
@@ -51,7 +51,7 @@ function hull(m, k) {
 export function solid(m, b, k = 1) {
   const all = [], T = m.geom_type, S = m.geom_size, U = m.geom_user, nu = m.nuser_geom;
   for (let g = m.body_geomadr[b], end = g + m.body_geomnum[b]; g < end; g++) {
-    const s = [S[3 * g], S[3 * g + 1], S[3 * g + 2]], u = [0, 1, 2].map((i) => (i < nu ? U[nu * g + i] : 0)), fine = k * Math.min(1, Math.max(0.5, 0.35 + 9 * s[0])); if (u[0] < 0 && T[g] === BOX) continue;
+    const s = [S[3 * g], S[3 * g + 1], S[3 * g + 2]], u = [0, 1, 2].map((i) => (i < nu ? U[nu * g + i] : 0)), fine = k * Math.min(1, Math.max(0.5, 0.35 + 9 * s[0])); if ((u[0] < 0 && T[g] === BOX) || u[0] === 9) continue;      // 9: an eyeball (skin.js)
     const shape = T[g] === MESH ? hull(m, m.geom_dataid[g]) : T[g] === CAPSULE ? rod(u[1] || s[0], u[0] || s[0], s[1], fine) : T[g] === BOX ? pillow(s, u[0] || 0.004, u[1], u[2]) : egg(T[g] === ELLIPSOID ? s : [s[0], s[0], s[0]], fine);
     const q = 4 * g, p = 3 * g, Q = m.geom_quat, P = m.geom_pos; shape.applyQuaternion(new THREE.Quaternion(Q[q + 1], Q[q + 2], Q[q + 3], Q[q])); shape.translate(P[p], P[p + 1], P[p + 2]); all.push(shape);
   }

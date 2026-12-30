@@ -176,6 +176,9 @@ playground keeps his place, his speed and his hat; a lab scene starts again. The
 model files, the round one out of the finished box man (`train/make_round.py`), so change the box man first
 and never `model/round.xml` by hand.
 
+The **wobbly man**'s body is based on a 3D model by pyke, brought in by the owner of this project and changed by
+us: put on our bones, with a new head, chest, hands and feet. `train/wobbly_skin.py` says what was done to it.
+
 **Hats** (`src/wardrobe.js`, `Hat` in the Inspector). Traffic cone, top hat, bucket, chef's hat,
 saucepan, party hat, rubber duck and three hats at once. Each is a loose body of blocks, 0.07 to
 0.55 kg, that stays on because it fits over his head and falls off when physics says so. It is put
