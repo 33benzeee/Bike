@@ -6,7 +6,7 @@ other from his hips to his crown and out along his arms and legs. Two things are
   the skin       one closed surface over all rings. A ring at a joint belongs half to either bone, so the
                  skin bends there. It is only for the eye, and goes into the file as the engine's own <skin>
   the colliders  the hull of the same rings for his head and trunk, capsules inside the limbs. They are
-                 what bumps into things, never more than about a centimetre from the skin (check() measures it)
+                 what bumps into things, mostly within 7 mm of the skin, 2 cm at the worst places (ankles, crotch, small of the back)
 His eyes are two hollow balls. In each hangs a weight with a pupil on it, free to swing every way until
 it meets the rim. Nobody tells it where to look.
 """

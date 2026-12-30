@@ -29,7 +29,7 @@ export function eyes(mj, m, head) {
   for (let b = head; b < m.nbody; b++) {
     if (b !== head && m.body_parentid[b] !== head) continue; for (let g = m.body_geomadr[b], end = g + m.body_geomnum[b]; g < end; g++) {
       const [mark, wide, r] = m.geom_user.subarray(own * g, own * g + 3), P = m.geom_pos.subarray(3 * g, 3 * g + 3); if (mark !== 9) continue;
-      if (b === head) balls.push(new THREE.IcosahedronGeometry(m.geom_size[3 * g], 2).translate(...P)); else if (wide) pupils.push({ body: b, geo: cap(r * 1.012, wide / r) });
+      if (b === head) balls.push(new THREE.IcosahedronGeometry(m.geom_size[3 * g], 2).translate(...P)); else if (wide) pupils.push({ body: b, geo: cap(r * 1.045, wide / r) });
     }
   } return { balls, pupils };
 }
