@@ -1,0 +1,184 @@
+<mujoco model="wobbly">
+  <compiler angle="radian" autolimits="true"/>
+  <option noslip_iterations="10" timestep="0.005" integrator="implicitfast" cone="pyramidal" iterations="25" ls_iterations="12"/>
+  <size memory="4M" nuser_geom="3"/>
+  <default>
+    <joint armature="0.012" damping="0.6" solreflimit="0.02 1"/>
+    <geom friction="0.9 0.02 0.002" condim="3" solref="0.012 1" solimp="0.9 0.96 0.002" contype="1" conaffinity="1"/>
+    <default class="foot"><geom friction="1.0 0.02 0.002"/></default>
+  </default>
+  <asset>
+    <!--ASSETS-->
+  <mesh name="pelvis" vertex="0.0561 0.134 -0.0368 0.0885 0.0794 -0.0581 -0.0549 0.0096 -0.0951 -0.1188 0.0421 -0.0727 -0.1101 0.059 0.0771 -0.0756 0.1119 0.0713 -0.1289 0.0641 0.0102 -0.0957 0.1218 -0.0161 -0.0689 0 -0.0746 0.0689 0.0142 -0.1056 0.0852 0 -0.076 -0.1315 0 -0.0335 -0.1288 0.0259 -0.0486 0.0994 0.062 0.1149 0.0613 0.1145 0.1269 0.0636 0.1209 0.0535 0.0977 0.0725 0.0247 -0.0118 0.1323 0.0654 -0.129 0 0.027 -0.115 0 0.0813 -0.0186 0.147 -0.0259 0.1104 0 0.114 0.1051 0 0.0166 0.0561 -0.134 -0.0368 0.0885 -0.0794 -0.0581 -0.0549 -0.0096 -0.0951 -0.1188 -0.0421 -0.0727 -0.1101 -0.059 0.0771 -0.0756 -0.1119 0.0713 -0.1289 -0.0641 0.0102 -0.0957 -0.1218 -0.0161 0.0689 -0.0142 -0.1056 -0.1288 -0.0259 -0.0486 0.0994 -0.062 0.1149 0.0613 -0.1145 0.1269 0.0636 -0.1209 0.0535 0.0977 -0.0725 0.0247 -0.0118 -0.1323 0.0654 -0.0186 -0.147 -0.0259"/><mesh name="instep_L" vertex="-0.0343 -0.0432 -0.0381 -0.0128 -0.0379 0.0033 -0.0386 -0.0044 0.001 -0.0667 -0.0044 -0.0353 0.0451 0.0021 -0.0137 0.0379 -0.0024 0.0119 0.0195 -0.0306 0.0073 0.0067 -0.0434 -0.0012 0.097 0.0265 -0.0243 0.0123 0.0301 0.0004 0.0955 -0.0022 -0.0237 0.1532 0.0064 -0.0447 0.1383 0.0036 -0.0393 0.1427 -0.0212 -0.0409 -0.0549 0.032 -0.0399 -0.0171 0.043 -0.0077 0.1421 0.0252 -0.0407 0.1525 0.0174 -0.0445 0.0968 -0.0375 -0.0242 0.0229 0.0261 0.0071 -0.008 0.031 0.0067 0.0966 0.0467 -0.0241 -0.0312 0.0224 0.0011"/><mesh name="instep_R" vertex="-0.0343 0.0432 -0.0381 -0.0128 0.0379 0.0033 -0.0386 0.0044 0.001 -0.0667 0.0044 -0.0353 0.0451 -0.0021 -0.0137 0.0379 0.0024 0.0119 0.0195 0.0306 0.0073 0.0067 0.0434 -0.0012 0.097 -0.0265 -0.0243 0.0123 -0.0301 0.0004 0.0955 0.0022 -0.0237 0.1532 -0.0064 -0.0447 0.1383 -0.0036 -0.0393 0.1427 0.0212 -0.0409 -0.0549 -0.032 -0.0399 -0.0171 -0.043 -0.0077 0.1421 -0.0252 -0.0407 0.1525 -0.0174 -0.0445 0.0968 0.0375 -0.0242 0.0229 -0.0261 0.0071 -0.008 -0.031 0.0067 0.0966 -0.0467 -0.0241 -0.0312 -0.0224 0.0011"/><mesh name="belly" vertex="0.0687 0.1119 0.1179 0.0073 0.1274 0.1209 -0.1101 0.059 -0.0129 -0.0912 0.0568 0.0613 -0.0605 0.1009 0.0568 -0.0756 0.1119 -0.0187 0.1221 0 0.1111 0.1056 0.0625 0.1088 0.119 0 0.141 -0.0499 0.102 0.1294 -0.0821 0.0582 0.131 -0.0033 0.1257 0.0453 0.0994 0.062 0.0249 0.0613 0.1145 0.0369 -0.0118 0.1323 -0.0246 -0.0974 0 0.0624 -0.0877 0 0.1342 -0.115 0 -0.0087 0.1104 0 0.024 0.0687 -0.1119 0.1179 0.0073 -0.1274 0.1209 -0.1101 -0.059 -0.0129 -0.0912 -0.0568 0.0613 -0.0605 -0.1009 0.0568 -0.0756 -0.1119 -0.0187 0.1056 -0.0625 0.1088 -0.0499 -0.102 0.1294 -0.0821 -0.0582 0.131 -0.0033 -0.1257 0.0453 0.0994 -0.062 0.0249 0.0613 -0.1145 0.0369 -0.0118 -0.1323 -0.0246"/><mesh name="chest" vertex="0.0687 0.1119 -0.0121 0.0073 0.1274 -0.0091 0.0095 0.1411 0.0635 0.069 0.127 0.099 0.067 0 0.308 0.055 0.036 0.309 0.058 0.17 0.2352 0.0037 0.1768 0.16 0.0214 0.2118 0.1722 0.1221 0 -0.0189 0.1056 0.0625 -0.0212 0.104 0.07 0.051 0.119 0 0.011 -0.0522 0.2473 0.2116 -0.0323 0.2493 0.2728 -0.0498 0.14 0.308 -0.0438 0.0921 0.3166 0.0154 0.1054 0.3099 0.0142 0.1522 0.3028 -0.0496 0.1175 0.0661 -0.0499 0.102 -0.0006 -0.0821 0.0582 0.001 -0.0806 0.069 0.0678 0.11 0 0.2 0.134 0 0.065 0.117 0.09 0.125 0.095 0.104 0.217 0.0124 0.1994 0.2865 -0.0479 0.1873 0.2876 -0.039 0.0383 0.317 0.017 0.058 0.3122 -0.0712 0 0.2832 -0.0631 0 0.2994 -0.0964 0.1017 0.2398 0.0645 0.0684 0.2638 0.0857 0 0.2608 -0.0877 0 0.0042 -0.051 0 0.318 -0.0856 0 0.0713 -0.0333 0.2111 0.1813 -0.0615 0.1681 0.1716 -0.0798 0.1927 0.2386 0.02 0.2582 0.2648 0.0039 0.1556 0.1143 -0.0589 0.1383 0.1189 -0.094 0 0.1803 -0.0924 0 0.2439 -0.0993 0.094 0.1823 -0.0923 0.0826 0.1266 0.053 0.0536 0.2863 0.078 0.1577 0.1875 0.0724 0 0.283 -0.0899 0 0.1298 0.061 0 0.324 0.054 0.031 0.3243 0.013 0.05 0.3258 -0.037 0.033 0.3276 -0.047 0 0.328 0.062 0 0.34 0.055 0.0304 0.3403 0.012 0.049 0.3418 -0.037 0.0323 0.3436 -0.047 0 0.344 0.0687 -0.1119 -0.0121 0.0073 -0.1274 -0.0091 0.0095 -0.1411 0.0635 0.069 -0.127 0.099 0.055 -0.036 0.309 0.058 -0.17 0.2352 0.0037 -0.1768 0.16 0.0214 -0.2118 0.1722 0.1056 -0.0625 -0.0212 0.104 -0.07 0.051 -0.0522 -0.2473 0.2116 -0.0323 -0.2493 0.2728 -0.0498 -0.14 0.308 -0.0438 -0.0921 0.3166 0.0154 -0.1054 0.3099 0.0142 -0.1522 0.3028 -0.0496 -0.1175 0.0661 -0.0499 -0.102 -0.0006 -0.0821 -0.0582 0.001 -0.0806 -0.069 0.0678 0.117 -0.09 0.125 0.095 -0.104 0.217 0.0124 -0.1994 0.2865 -0.0479 -0.1873 0.2876 -0.039 -0.0383 0.317 0.017 -0.058 0.3122 -0.0964 -0.1017 0.2398 0.0645 -0.0684 0.2638 -0.0333 -0.2111 0.1813 -0.0615 -0.1681 0.1716 -0.0798 -0.1927 0.2386 0.02 -0.2582 0.2648 0.0039 -0.1556 0.1143 -0.0589 -0.1383 0.1189 -0.0993 -0.094 0.1823 -0.0923 -0.0826 0.1266 0.053 -0.0536 0.2863 0.078 -0.1577 0.1875 0.054 -0.031 0.3243 0.013 -0.05 0.3258 -0.037 -0.033 0.3276 0.055 -0.0304 0.3403 0.012 -0.049 0.3418 -0.037 -0.0323 0.3436"/><mesh name="head" vertex="0.054 0.0316 0.0348 0.062 0 0.034 0.121 0.0781 0.1166 0.128 0 0.1 -0.074 0.0653 0.166 -0.068 0.0614 0.132 -0.092 0 0.134 -0.101 0 0.166 0.007 0.051 0.0396 0.022 0.093 0.1247 0.004 0 0.321 0.103 0 0.304 0.1 0.0748 0.2979 0.012 0.089 0.2951 -0.044 0.0337 0.0449 0.016 0.099 0.166 -0.074 0.066 0.212 0.015 0.1 0.212 -0.062 0.0587 0.2928 0.108 0.085 0.212 0.11 0.0842 0.166 0.113 0 0.166 -0.086 0 0.292 -0.103 0 0.212 -0.055 0 0.046 0.111 0 0.212 0.056 0 0.004 0.049 0.031 0.0043 0.008 0.05 0.0058 -0.042 0.033 0.0076 -0.052 0 0.008 0.057 0 0.02 0.05 0.0304 0.0203 0.007 0.049 0.0218 -0.042 0.0323 0.0236 -0.052 0 0.024 0.112 0 0.04 0.105 0.0471 0.0414 0.016 0.062 0.059 -0.054 0.0409 0.0728 -0.07 0 0.076 0.123 0 0.234 0.119 0.085 0.234 0.015 0.1 0.234 -0.072 0.066 0.234 -0.101 0 0.234 0.054 -0.0316 0.0348 0.121 -0.0781 0.1166 -0.074 -0.0653 0.166 -0.068 -0.0614 0.132 0.007 -0.051 0.0396 0.022 -0.093 0.1247 0.1 -0.0748 0.2979 0.012 -0.089 0.2951 -0.044 -0.0337 0.0449 0.016 -0.099 0.166 -0.074 -0.066 0.212 0.015 -0.1 0.212 -0.062 -0.0587 0.2928 0.108 -0.085 0.212 0.11 -0.0842 0.166 0.049 -0.031 0.0043 0.008 -0.05 0.0058 -0.042 -0.033 0.0076 0.05 -0.0304 0.0203 0.007 -0.049 0.0218 -0.042 -0.0323 0.0236 0.105 -0.0471 0.0414 0.016 -0.062 0.059 -0.054 -0.0409 0.0728 0.119 -0.085 0.234 0.015 -0.1 0.234 -0.072 -0.066 0.234"/></asset>
+  <worldbody>
+    <!--LEVEL-->
+    <body name="pelvis" pos="0 0 0.965">
+      <freejoint name="root"/>
+      <inertial pos="0 0 0.01" quat="1 0 0 0" mass="10" diaginertia="0.088833 0.041163 0.092497"/><geom name="pelvis" type="mesh" mesh="pelvis"/><body name="thigh_L" pos="0 0.092 -0.04">
+        <joint name="hip_yaw_L" axis="0 0 1" range="-0.7 0.8"/>
+        <joint name="hip_roll_L" axis="1 0 0" range="-0.35 0.9"/>
+        <joint name="hip_pitch_L" axis="0 1 0" range="-2.2 0.8"/>
+        <inertial pos="0 0.004 -0.215" quat="1 0 0 0" mass="7" diaginertia="0.093203 0.094397 0.019133"/><geom name="thigh_L" type="capsule" fromto="-0.004 -0.008 -0.05 0 -0.004 -0.22" size="0.07" user="0.07 0.07 0"/><geom name="thigh2_L" type="capsule" fromto="0 -0.004 -0.26 0.004 -0.005 -0.41" size="0.056" user="0.056 0.056 0"/><geom name="thigh3_L" type="capsule" fromto="-0.036 -0.012 -0.085 0.022 -0.004 -0.085" size="0.062" user="0.062 0.062 0"/><body name="shin_L" pos="0 0 -0.43">
+          <joint name="knee_L" axis="0 1 0" range="0 2.5"/>
+          <inertial pos="-0.004 0 -0.2" quat="1 0 0 0" mass="3.2" diaginertia="0.038764 0.039173 0.0049237"/><geom name="shin_L" type="capsule" fromto="-0.002 -0.005 -0.02 0 -0.007 -0.18" size="0.054" user="0.054 0.054 0"/><geom name="shin2_L" type="capsule" fromto="0 -0.006 -0.2 0 -0.005 -0.37" size="0.042" user="0.042 0.042 0"/><body name="foot_L" pos="0 0 -0.42">
+            <joint name="ankle_pitch_L" axis="0 1 0" range="-0.75 0.9"/>
+            <joint name="ankle_roll_L" axis="1 0 0" range="-0.45 0.45"/>
+            <inertial pos="0.055 0 -0.045" quat="1 0 0 0" mass="1.1" diaginertia="0.0012467 0.0063375 0.0069241"/><geom name="foot_L" type="box" pos="0.044 0 -0.045" size="0.11 0.045 0.03" class="foot"/>
+            <geom name="instep_L" type="mesh" mesh="instep_L"/><site name="sole_L" pos="0.04 0 -0.075"/>
+          </body>
+        </body>
+      </body>
+      <body name="thigh_R" pos="0 -0.092 -0.04">
+        <joint name="hip_yaw_R" axis="0 0 -1" range="-0.7 0.8"/>
+        <joint name="hip_roll_R" axis="-1 0 0" range="-0.35 0.9"/>
+        <joint name="hip_pitch_R" axis="0 1 0" range="-2.2 0.8"/>
+        <inertial pos="0 -0.004 -0.215" quat="1 0 0 0" mass="7" diaginertia="0.093203 0.094397 0.019133"/><geom name="thigh_R" type="capsule" fromto="-0.004 0.008 -0.05 0 0.004 -0.22" size="0.07" user="0.07 0.07 0"/><geom name="thigh2_R" type="capsule" fromto="0 0.004 -0.26 0.004 0.005 -0.41" size="0.056" user="0.056 0.056 0"/><geom name="thigh3_R" type="capsule" fromto="-0.036 0.012 -0.085 0.022 0.004 -0.085" size="0.062" user="0.062 0.062 0"/><body name="shin_R" pos="0 0 -0.43">
+          <joint name="knee_R" axis="0 1 0" range="0 2.5"/>
+          <inertial pos="-0.004 0 -0.2" quat="1 0 0 0" mass="3.2" diaginertia="0.038764 0.039173 0.0049237"/><geom name="shin_R" type="capsule" fromto="-0.002 0.005 -0.02 0 0.007 -0.18" size="0.054" user="0.054 0.054 0"/><geom name="shin2_R" type="capsule" fromto="0 0.006 -0.2 0 0.005 -0.37" size="0.042" user="0.042 0.042 0"/><body name="foot_R" pos="0 0 -0.42">
+            <joint name="ankle_pitch_R" axis="0 1 0" range="-0.75 0.9"/>
+            <joint name="ankle_roll_R" axis="-1 0 0" range="-0.45 0.45"/>
+            <inertial pos="0.055 0 -0.045" quat="1 0 0 0" mass="1.1" diaginertia="0.0012467 0.0063375 0.0069241"/><geom name="foot_R" type="box" pos="0.044 0 -0.045" size="0.11 0.045 0.03" class="foot"/>
+            <geom name="instep_R" type="mesh" mesh="instep_R"/><site name="sole_R" pos="0.04 0 -0.075"/>
+          </body>
+        </body>
+      </body>
+      <body name="belly" pos="0 0 0.09">
+        <joint name="waist_yaw" axis="0 0 1" range="-0.8 0.8"/>
+        <joint name="waist_roll" axis="1 0 0" range="-0.5 0.5"/>
+        <inertial pos="0 0 0.065" quat="1 0 0 0" mass="7" diaginertia="0.040703 0.023529 0.041365"/><geom name="belly" type="mesh" mesh="belly"/><body name="chest" pos="0 0 0.13">
+          <joint name="waist_pitch" axis="0 1 0" range="-0.45 1.25"/>
+          <inertial pos="0 0 0.155" quat="1 0 0 0" mass="17" diaginertia="0.25755 0.15442 0.20542"/><geom name="chest" type="mesh" mesh="chest"/><body name="head" pos="0.005 0 0.32">
+            <joint name="neck_yaw" axis="0 0 1" range="-1.2 1.2" armature="0.006" damping="0.1"/>
+            <joint name="neck_pitch" axis="0 1 0" range="-0.7 0.7" armature="0.006" damping="0.1"/>
+            <inertial pos="0.012 0 0.15" quat="1 0 0 0" mass="4.468" diaginertia="0.027276 0.029766 0.020742"/><geom name="head" type="mesh" mesh="head"/><geom name="head2" type="capsule" fromto="0 0 0 0 0 0.06" size="0.05" user="0.05 0.05 0"/><geom name="head3" type="sphere" pos="0.1005 0.054 0.172" size="0.0312" user="9 0 0"/><geom name="head4" type="sphere" pos="0.1005 -0.054 0.167" size="0.0288" user="9 0 0"/><site name="iris_L" pos="0.1317 0.054 0.172"/><body name="pupil_L" pos="0.1005 0.054 0.172"><joint name="roll_L" axis="0 0 1" armature="1e-05" damping="6.9e-06 4e-06 0" stiffness="3.1e-05 0 .08" springref="0.42"/><joint name="nod_L" axis="0 1 0" armature="1e-05" stiffness="0 0 .08" damping="1.2e-05 4e-06 0"/><geom name="pupil_L" type="sphere" size="0.00702" pos="0.0312 0 0" mass="0.004" contype="0" conaffinity="0" user="9 0.01404 0.0312"/><geom name="lead_L" type="sphere" size="0.006" pos="-0.014124 0 -0.013999" mass="0.012" contype="0" conaffinity="0" user="9 0 0"/><site name="pupil_L" pos="0.0312 0 0"/></body><site name="iris_R" pos="0.1293 -0.054 0.167"/><body name="pupil_R" pos="0.1005 -0.054 0.167"><joint name="roll_R" axis="0 0 1" armature="1e-05" damping="1.8e-05 4e-06 0" stiffness="2.8e-05 0 .08" springref="-0.38"/><joint name="nod_R" axis="0 1 0" armature="1e-05" stiffness="0 0 .08" damping="3e-05 4e-06 0"/><geom name="pupil_R" type="sphere" size="0.00648" pos="0.0288 0 0" mass="0.004" contype="0" conaffinity="0" user="9 0.01296 0.0288"/><geom name="lead_R" type="sphere" size="0.006" pos="-0.0011114 0 -0.018031" mass="0.012" contype="0" conaffinity="0" user="9 0 0"/><site name="pupil_R" pos="0.0288 0 0"/></body></body>
+          <body name="uparm_L" pos="0 0.222 0.235">
+            <joint name="shoulder_pitch_L" axis="0 1 0" range="-3.0 1.0" damping="0.1"/>
+            <joint name="shoulder_roll_L" axis="1 0 0" range="-0.25 2.6" damping="0.1" stiffness="10" springref="0.35"/>
+            <joint name="shoulder_yaw_L" axis="0 0 1" range="-1.5 1.5" damping="0.1"/>
+            <inertial pos="0 0 -0.125" quat="1 0 0 0" mass="2" diaginertia="0.014133 0.014417 0.0024167"/><geom name="uparm_L" type="capsule" fromto="0 0 -0.02 0 0 -0.26" size="0.051" user="0.051 0.051 0"/><body name="forearm_L" pos="0 0 -0.28">
+              <joint name="elbow_L" axis="0 1 0" range="-2.5 0" damping="0.1"/>
+              <inertial pos="0 0 -0.11862" quat="0.70711 0 0 0.70711" mass="1.3" diaginertia="0.0062357 0.0061394 0.00091603"/><geom name="forearm_L" type="capsule" fromto="0 0 -0.01 0 0 -0.11" size="0.043" user="0.043 0.043 0"/><geom name="forearm2_L" type="capsule" fromto="0 0 -0.12 0 0 -0.225" size="0.03" user="0.03 0.03 0"/><body name="hand_L" pos="0 0 -0.25">
+                <joint name="wrist_L" axis="0 1 0" range="-1.1 0.9" armature="0.004" damping="0.1"/>
+                <joint name="twist_L" axis="0 0 1" range="-1.7 1.7" armature="0.004" damping="0.1"/>
+                <joint name="bend_L" axis="-1 0 0" range="-1.35 1.3" armature="0.004" damping="0.1"/>
+                <inertial pos="0 -0.016 -0.03" quat="1 0 0 0" mass="0.36" diaginertia="0.0002172 0.00038424 0.0002364"/><geom name="hand_L" type="box" pos="0 -0.016 -0.024" size="0.0355 0.0155 0.0312" friction="2.2" solimp="0.96 0.99 0.001" priority="1"/>
+                <site name="palm_L" pos="0 -0.0175 -0.048"/>
+                <body name="index_L" pos="0.029 -0.02 -0.0536" euler="0 -0.17 0"><joint name="index_L" axis="-1 0 0" range="-0.35 1.65" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.022" quat="1 0 0 0" mass="0.021" diaginertia="6.2905e-06 6.2905e-06 9.6224e-07"/><geom name="index_L" type="capsule" fromto="0 0 0 0 0 -0.0352" size="0.0078" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/><body name="index2_L" pos="0 0 -0.0352"><joint name="index2_L" axis="-1 0 0" range="-0.05 1.75" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.018" quat="1 0 0 0" mass="0.013" diaginertia="2.8077e-06 2.8077e-06 5.0236e-07"/><geom name="index2_L" type="capsule" fromto="0 0 0 0 0 -0.0288" size="0.007488" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/></body></body>
+                <body name="middle_L" pos="0.01 -0.02 -0.0536" euler="0 -0.06 0"><joint name="middle_L" axis="-1 0 0" range="-0.35 1.65" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.0235" quat="1 0 0 0" mass="0.021" diaginertia="6.9067e-06 6.9067e-06 9.6455e-07"/><geom name="middle_L" type="capsule" fromto="0 0 0 0 0 -0.0376" size="0.0078" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/><body name="middle2_L" pos="0 0 -0.0376"><joint name="middle2_L" axis="-1 0 0" range="-0.05 1.75" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.0195" quat="1 0 0 0" mass="0.013" diaginertia="3.1305e-06 3.1305e-06 5.0391e-07"/><geom name="middle2_L" type="capsule" fromto="0 0 0 0 0 -0.0312" size="0.007488" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/></body></body>
+                <body name="ring_L" pos="-0.009 -0.02 -0.0536" euler="0 0.06 0"><joint name="ring_L" axis="-1 0 0" range="-0.35 1.65" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.022" quat="1 0 0 0" mass="0.021" diaginertia="6.2905e-06 6.2905e-06 9.6224e-07"/><geom name="ring_L" type="capsule" fromto="0 0 0 0 0 -0.0352" size="0.0078" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/><body name="ring2_L" pos="0 0 -0.0352"><joint name="ring2_L" axis="-1 0 0" range="-0.05 1.75" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.018" quat="1 0 0 0" mass="0.013" diaginertia="2.8077e-06 2.8077e-06 5.0236e-07"/><geom name="ring2_L" type="capsule" fromto="0 0 0 0 0 -0.0288" size="0.007488" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/></body></body>
+                <body name="little_L" pos="-0.0275 -0.02 -0.0536" euler="0 0.2 0"><joint name="little_L" axis="-1 0 0" range="-0.35 1.65" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.018" quat="1 0 0 0" mass="0.021" diaginertia="4.8006e-06 4.8006e-06 9.5471e-07"/><geom name="little_L" type="capsule" fromto="0 0 0 0 0 -0.0288" size="0.0078" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/><body name="little2_L" pos="0 0 -0.0288"><joint name="little2_L" axis="-1 0 0" range="-0.05 1.75" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.015" quat="1 0 0 0" mass="0.013" diaginertia="2.2204e-06 2.2204e-06 4.9858e-07"/><geom name="little2_L" type="capsule" fromto="0 0 0 0 0 -0.024" size="0.007488" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/></body></body>
+                <body name="thumb_L" pos="0.0288 -0.02 -0.0096"><joint name="thumb_L" axis="-0.6222 -0 -0.7828" range="-0.5 1.465" stiffness="0.06" springref="0" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0.01516 0 -0.01453" quat="0.91977 0 -0.39246 0" mass="0.024" diaginertia="7.3597e-06 7.3597e-06 1.4263e-06"/><geom name="thumb_L" type="capsule" fromto="0 0 0 0.024256 0 -0.023248" size="0.0088" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/><body name="thumb2_L" pos="0.024256 0 -0.023248"><joint name="thumb2_L" axis="0.4973 0.6971 0.5165" range="-0.1 1.5" stiffness="0.5" springref="0" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0.012275 0 -0.01176" quat="0.91973 0 -0.39256 0" mass="0.014" diaginertia="3.0889e-06 3.0889e-06 6.999e-07"/><geom name="thumb2_L" type="capsule" fromto="0 0 0 0.01964 0 -0.018816" size="0.008448" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/></body></body>
+              </body>
+            </body>
+          </body>
+          <body name="uparm_R" pos="0 -0.222 0.235">
+            <joint name="shoulder_pitch_R" axis="0 1 0" range="-3.0 1.0" damping="0.1"/>
+            <joint name="shoulder_roll_R" axis="-1 0 0" range="-0.25 2.6" damping="0.1" stiffness="10" springref="0.35"/>
+            <joint name="shoulder_yaw_R" axis="0 0 -1" range="-1.5 1.5" damping="0.1"/>
+            <inertial pos="0 0 -0.125" quat="1 0 0 0" mass="2" diaginertia="0.014133 0.014417 0.0024167"/><geom name="uparm_R" type="capsule" fromto="0 0 -0.02 0 0 -0.26" size="0.051" user="0.051 0.051 0"/><body name="forearm_R" pos="0 0 -0.28">
+              <joint name="elbow_R" axis="0 1 0" range="-2.5 0" damping="0.1"/>
+              <inertial pos="0 0 -0.11862" quat="0.70711 0 0 0.70711" mass="1.3" diaginertia="0.0062357 0.0061394 0.00091603"/><geom name="forearm_R" type="capsule" fromto="0 0 -0.01 0 0 -0.11" size="0.043" user="0.043 0.043 0"/><geom name="forearm2_R" type="capsule" fromto="0 0 -0.12 0 0 -0.225" size="0.03" user="0.03 0.03 0"/><body name="hand_R" pos="0 0 -0.25">
+                <joint name="wrist_R" axis="0 1 0" range="-1.1 0.9" armature="0.004" damping="0.1"/>
+                <joint name="twist_R" axis="0 0 -1" range="-1.7 1.7" armature="0.004" damping="0.1"/>
+                <joint name="bend_R" axis="1 0 0" range="-1.35 1.3" armature="0.004" damping="0.1"/>
+                <inertial pos="0 0.016 -0.03" quat="1 0 0 0" mass="0.36" diaginertia="0.0002172 0.00038424 0.0002364"/><geom name="hand_R" type="box" pos="0 0.016 -0.024" size="0.0355 0.0155 0.0312" friction="2.2" solimp="0.96 0.99 0.001" priority="1"/>
+                <site name="palm_R" pos="0 0.0175 -0.048"/>
+                <body name="index_R" pos="0.029 0.02 -0.0536" euler="0 -0.17 0"><joint name="index_R" axis="1 0 0" range="-0.35 1.65" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.022" quat="1 0 0 0" mass="0.021" diaginertia="6.2905e-06 6.2905e-06 9.6224e-07"/><geom name="index_R" type="capsule" fromto="0 0 0 0 0 -0.0352" size="0.0078" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/><body name="index2_R" pos="0 0 -0.0352"><joint name="index2_R" axis="1 0 0" range="-0.05 1.75" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.018" quat="1 0 0 0" mass="0.013" diaginertia="2.8077e-06 2.8077e-06 5.0236e-07"/><geom name="index2_R" type="capsule" fromto="0 0 0 0 0 -0.0288" size="0.007488" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/></body></body>
+                <body name="middle_R" pos="0.01 0.02 -0.0536" euler="0 -0.06 0"><joint name="middle_R" axis="1 0 0" range="-0.35 1.65" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.0235" quat="1 0 0 0" mass="0.021" diaginertia="6.9067e-06 6.9067e-06 9.6455e-07"/><geom name="middle_R" type="capsule" fromto="0 0 0 0 0 -0.0376" size="0.0078" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/><body name="middle2_R" pos="0 0 -0.0376"><joint name="middle2_R" axis="1 0 0" range="-0.05 1.75" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.0195" quat="1 0 0 0" mass="0.013" diaginertia="3.1305e-06 3.1305e-06 5.0391e-07"/><geom name="middle2_R" type="capsule" fromto="0 0 0 0 0 -0.0312" size="0.007488" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/></body></body>
+                <body name="ring_R" pos="-0.009 0.02 -0.0536" euler="0 0.06 0"><joint name="ring_R" axis="1 0 0" range="-0.35 1.65" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.022" quat="1 0 0 0" mass="0.021" diaginertia="6.2905e-06 6.2905e-06 9.6224e-07"/><geom name="ring_R" type="capsule" fromto="0 0 0 0 0 -0.0352" size="0.0078" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/><body name="ring2_R" pos="0 0 -0.0352"><joint name="ring2_R" axis="1 0 0" range="-0.05 1.75" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.018" quat="1 0 0 0" mass="0.013" diaginertia="2.8077e-06 2.8077e-06 5.0236e-07"/><geom name="ring2_R" type="capsule" fromto="0 0 0 0 0 -0.0288" size="0.007488" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/></body></body>
+                <body name="little_R" pos="-0.0275 0.02 -0.0536" euler="0 0.2 0"><joint name="little_R" axis="1 0 0" range="-0.35 1.65" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.018" quat="1 0 0 0" mass="0.021" diaginertia="4.8006e-06 4.8006e-06 9.5471e-07"/><geom name="little_R" type="capsule" fromto="0 0 0 0 0 -0.0288" size="0.0078" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/><body name="little2_R" pos="0 0 -0.0288"><joint name="little2_R" axis="1 0 0" range="-0.05 1.75" stiffness="0.12" springref="0.15" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0 0 -0.015" quat="1 0 0 0" mass="0.013" diaginertia="2.2204e-06 2.2204e-06 4.9858e-07"/><geom name="little2_R" type="capsule" fromto="0 0 0 0 0 -0.024" size="0.007488" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/></body></body>
+                <body name="thumb_R" pos="0.0288 0.02 -0.0096"><joint name="thumb_R" axis="0.6222 0 0.7828" range="-0.5 1.465" stiffness="0.06" springref="0" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0.01516 0 -0.01453" quat="0.91977 0 -0.39246 0" mass="0.024" diaginertia="7.3597e-06 7.3597e-06 1.4263e-06"/><geom name="thumb_R" type="capsule" fromto="0 0 0 0.024256 0 -0.023248" size="0.0088" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/><body name="thumb2_R" pos="0.024256 0 -0.023248"><joint name="thumb2_R" axis="-0.4973 0.6971 -0.5165" range="-0.1 1.5" stiffness="0.5" springref="0" armature="0.0012" damping="0.012" solreflimit="0.012 1"/><inertial pos="0.012275 0 -0.01176" quat="0.91973 0 -0.39256 0" mass="0.014" diaginertia="3.0889e-06 3.0889e-06 6.999e-07"/><geom name="thumb2_R" type="capsule" fromto="0 0 0 0.01964 0 -0.018816" size="0.008448" friction="2.2" solimp="0.96 0.99 0.001" priority="1" contype="2" conaffinity="1"/></body></body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <contact>
+    <exclude body1="pelvis" body2="chest"/>
+    <exclude body1="belly" body2="thigh_L"/>
+    <exclude body1="belly" body2="thigh_R"/>
+    <exclude body1="thigh_L" body2="thigh_R"/>
+    <exclude body1="belly" body2="uparm_L"/>
+    <exclude body1="belly" body2="uparm_R"/>
+    <exclude body1="hand_L" body2="index2_L"/>
+    <exclude body1="forearm_L" body2="index_L"/>
+    <exclude body1="hand_L" body2="middle2_L"/>
+    <exclude body1="forearm_L" body2="middle_L"/>
+    <exclude body1="hand_L" body2="ring2_L"/>
+    <exclude body1="forearm_L" body2="ring_L"/>
+    <exclude body1="hand_L" body2="little2_L"/>
+    <exclude body1="forearm_L" body2="little_L"/>
+    <exclude body1="hand_L" body2="thumb2_L"/>
+    <exclude body1="forearm_L" body2="thumb_L"/>
+    <exclude body1="hand_R" body2="index2_R"/>
+    <exclude body1="forearm_R" body2="index_R"/>
+    <exclude body1="hand_R" body2="middle2_R"/>
+    <exclude body1="forearm_R" body2="middle_R"/>
+    <exclude body1="hand_R" body2="ring2_R"/>
+    <exclude body1="forearm_R" body2="ring_R"/>
+    <exclude body1="hand_R" body2="little2_R"/>
+    <exclude body1="forearm_R" body2="little_R"/>
+    <exclude body1="hand_R" body2="thumb2_R"/>
+    <exclude body1="forearm_R" body2="thumb_R"/>
+  </contact>
+  <tendon>
+    <fixed name="index_L"><joint joint="index_L" coef="1"/><joint joint="index2_L" coef="0.8"/></fixed>
+    <fixed name="middle_L"><joint joint="middle_L" coef="1"/><joint joint="middle2_L" coef="0.8"/></fixed>
+    <fixed name="ring_L"><joint joint="ring_L" coef="1"/><joint joint="ring2_L" coef="0.8"/></fixed>
+    <fixed name="little_L"><joint joint="little_L" coef="1"/><joint joint="little2_L" coef="0.8"/></fixed>
+    <fixed name="thumb_L"><joint joint="thumb_L" coef="1"/><joint joint="thumb2_L" coef="0.8"/></fixed>
+    <fixed name="index_R"><joint joint="index_R" coef="1"/><joint joint="index2_R" coef="0.8"/></fixed>
+    <fixed name="middle_R"><joint joint="middle_R" coef="1"/><joint joint="middle2_R" coef="0.8"/></fixed>
+    <fixed name="ring_R"><joint joint="ring_R" coef="1"/><joint joint="ring2_R" coef="0.8"/></fixed>
+    <fixed name="little_R"><joint joint="little_R" coef="1"/><joint joint="little2_R" coef="0.8"/></fixed>
+    <fixed name="thumb_R"><joint joint="thumb_R" coef="1"/><joint joint="thumb2_R" coef="0.8"/></fixed>
+  <spatial name="rim_L" springlength="0 0.0226" stiffness="500"><site site="iris_L"/><site site="pupil_L"/></spatial><spatial name="rim_R" springlength="0 0.0208" stiffness="500"><site site="iris_R"/><site site="pupil_R"/></spatial></tendon>
+  <equality>
+    <!--EQUALITY-->
+  </equality>
+  <actuator>
+    <position name="waist_yaw" joint="waist_yaw" kp="150" kv="6" forcerange="-90 90"/>
+    <position name="waist_roll" joint="waist_roll" kp="250" kv="10" forcerange="-160 160"/>
+    <position name="waist_pitch" joint="waist_pitch" kp="250" kv="10" forcerange="-180 180"/>
+    <position name="hip_yaw_L" joint="hip_yaw_L" kp="100" kv="4" forcerange="-80 80"/>
+    <position name="hip_roll_L" joint="hip_roll_L" kp="180" kv="7" forcerange="-150 150"/>
+    <position name="hip_pitch_L" joint="hip_pitch_L" kp="200" kv="7" forcerange="-200 200"/>
+    <position name="knee_L" joint="knee_L" kp="220" kv="7" forcerange="-220 220"/>
+    <position name="ankle_pitch_L" joint="ankle_pitch_L" kp="90" kv="3.5" forcerange="-130 130"/>
+    <position name="ankle_roll_L" joint="ankle_roll_L" kp="50" kv="2" forcerange="-50 50"/>
+    <position name="hip_yaw_R" joint="hip_yaw_R" kp="100" kv="4" forcerange="-80 80"/>
+    <position name="hip_roll_R" joint="hip_roll_R" kp="180" kv="7" forcerange="-150 150"/>
+    <position name="hip_pitch_R" joint="hip_pitch_R" kp="200" kv="7" forcerange="-200 200"/>
+    <position name="knee_R" joint="knee_R" kp="220" kv="7" forcerange="-220 220"/>
+    <position name="ankle_pitch_R" joint="ankle_pitch_R" kp="90" kv="3.5" forcerange="-130 130"/>
+    <position name="ankle_roll_R" joint="ankle_roll_R" kp="50" kv="2" forcerange="-50 50"/>
+    <position name="shoulder_pitch_L" joint="shoulder_pitch_L" kp="70" kv="3" forcerange="-70 70"/>
+    <position name="shoulder_roll_L" joint="shoulder_roll_L" kp="70" kv="3" forcerange="-70 70"/>
+    <position name="shoulder_yaw_L" joint="shoulder_yaw_L" kp="40" kv="1.6" forcerange="-40 40"/>
+    <position name="elbow_L" joint="elbow_L" kp="55" kv="2.2" forcerange="-55 55"/>
+    <position name="shoulder_pitch_R" joint="shoulder_pitch_R" kp="70" kv="3" forcerange="-70 70"/>
+    <position name="shoulder_roll_R" joint="shoulder_roll_R" kp="70" kv="3" forcerange="-70 70"/>
+    <position name="shoulder_yaw_R" joint="shoulder_yaw_R" kp="40" kv="1.6" forcerange="-40 40"/>
+    <position name="elbow_R" joint="elbow_R" kp="55" kv="2.2" forcerange="-55 55"/>
+    <position name="neck_yaw" joint="neck_yaw" kp="12" kv="0.8" forcerange="-12 12"/>
+    <position name="neck_pitch" joint="neck_pitch" kp="18" kv="1.0" forcerange="-16 16"/>
+    <position name="wrist_L" joint="wrist_L" kp="6" kv="0.4" forcerange="-12 12"/>
+    <position name="twist_L" joint="twist_L" kp="24" kv="0.8" forcerange="-16 16"/>
+    <position name="bend_L" joint="bend_L" kp="22" kv="0.8" forcerange="-18 18"/>
+    <position name="index_L" tendon="index_L" kp="5" kv="0.16" forcerange="-2.1 4.2"/>
+    <position name="middle_L" tendon="middle_L" kp="5" kv="0.16" forcerange="-2.1 4.2"/>
+    <position name="ring_L" tendon="ring_L" kp="5" kv="0.16" forcerange="-2.1 4.2"/>
+    <position name="little_L" tendon="little_L" kp="5" kv="0.16" forcerange="-2.1 4.2"/>
+    <position name="thumb_L" tendon="thumb_L" kp="5" kv="0.16" forcerange="-2.1 4.2"/>
+    <position name="wrist_R" joint="wrist_R" kp="6" kv="0.4" forcerange="-12 12"/>
+    <position name="twist_R" joint="twist_R" kp="24" kv="0.8" forcerange="-16 16"/>
+    <position name="bend_R" joint="bend_R" kp="22" kv="0.8" forcerange="-18 18"/>
+    <position name="index_R" tendon="index_R" kp="5" kv="0.16" forcerange="-2.1 4.2"/>
+    <position name="middle_R" tendon="middle_R" kp="5" kv="0.16" forcerange="-2.1 4.2"/>
+    <position name="ring_R" tendon="ring_R" kp="5" kv="0.16" forcerange="-2.1 4.2"/>
+    <position name="little_R" tendon="little_R" kp="5" kv="0.16" forcerange="-2.1 4.2"/>
+    <position name="thumb_R" tendon="thumb_R" kp="5" kv="0.16" forcerange="-2.1 4.2"/>
+  </actuator>
+</mujoco>
