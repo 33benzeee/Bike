@@ -96,13 +96,27 @@ export const TOASTS = {
 };
 
 let last = '';
+/** some of them have more to say for themselves (bodies.js) */
+export const ALSO = {
+  wobbly: {
+    'Standing': ['Standing, more or less', 'Holding very still', 'Both eyes on it. Somewhere'],
+    'Walking': ['Wobbling along', 'Swaying in a forward direction', 'Legs first, the rest follows', 'Going that way. Probably'],
+    'Running': ['All limbs for themselves', 'Running, in several directions', 'Brakes sold separately'],
+    'Losing his balance': ['Wibble', 'Too many arms', 'Bending like a reed'],
+    'Falling': ['Folding up', 'Noodle down'],
+    'Limp': ['Overcooked'],
+    'Getting up': ['Collecting his limbs', 'Half an effort', 'One bit at a time'],
+    'Carrying': ['Carrying it, sort of'],
+  },
+};
+
 /** one of a few, but not the same one twice in a row */
 export function pick(list) { let t; do t = list[Math.floor(Math.random() * list.length)]; while (list.length > 1 && t === last); return (last = t); }
 
 /** keeps one way of putting it for as long as he keeps at it, and long enough to be read */
 export class Mood {
   constructor() { this.plain = ''; this.text = ''; this.age = 9; }
-  of(plain, dt) { this.age += dt; if (plain !== this.plain && (this.age > 0.7 || plain === 'Falling')) { this.plain = plain; this.age = 0; this.text = pick(MOODS[plain] || [plain]); } return this.text; }
+  of(plain, dt, who) { this.age += dt; if (plain !== this.plain && (this.age > 0.7 || plain === 'Falling')) { this.plain = plain; this.age = 0; this.text = pick([...(MOODS[plain] || [plain]), ...(ALSO[who]?.[plain] || [])]); } return this.text; }
 }
 
 /** what this session has cost him so far. Dignity grows back, slowly, while nothing happens to him */

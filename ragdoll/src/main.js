@@ -193,5 +193,5 @@ function frame(now) {
 let hudT = 0;
 function hud(dt) {
   if ((hudT -= dt) > 0) return; hudT = 0.12; const D = sim.dummy, f = D.f, v = Math.hypot(f.comv[0], f.comv[1]);
-  $('mood').textContent = mood.of(D.mood(), 0.12); $('info').textContent = `${v.toFixed(1)} m/s · ${Math.round(D.mind.load[0] + D.mind.load[1])} N on his feet`; $('tally').textContent = tally.say();
+  $('mood').textContent = mood.of(D.mood(), 0.12, sim.body); $('info').textContent = `${v.toFixed(1)} m/s · ${Math.round(D.mind.load[0] + D.mind.load[1])} N on his feet`; $('tally').textContent = tally.say();
 }

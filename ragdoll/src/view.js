@@ -220,7 +220,7 @@ export class View {
     this.aim = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.115, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false })); this.aim.visible = false; this.aim.renderOrder = 9; this.w.add(this.aim);
   }
 
-  showSenses(on) { this.x.visible = on; if (this.sim.hide) for (const w of this.whole) bare(w, on); else this.apart(on); for (const p of this.parts) { if (on && !p.glow) { p.glow = p.skin.clone(); p.glow.transparent = true; p.glow.opacity = 0.62; } p.mesh.material = on ? p.glow : p.skin; } if (this.sim.hide) for (const w of this.whole) w.material = on ? w.own[0].glow : w.own[0].skin; }
+  showSenses(on) { this.x.visible = on; if (this.sim.hide) for (const w of this.whole) bare(w, on); else this.apart(on); for (const p of this.parts) { if (on && !p.glow) { p.glow = p.skin.clone(); p.glow.transparent = true; p.glow.opacity = 0.62; if (this.sim.hide) { p.glow.vertexColors = true; p.glow.emissiveIntensity = 0; } } p.mesh.material = on ? p.glow : p.skin; } if (this.sim.hide) for (const w of this.whole) w.material = on ? w.own[0].glow : w.own[0].skin; }
 
   /** googly eyes on or off (wardrobe.js); only a picture */
   setGoogly(on) { this.wobbly = on; this.goo?.remove(); this.goo = on ? new Googly(THREE, this) : null; }
@@ -246,7 +246,7 @@ export class View {
   senses() {
     if (!this.x.visible) return; const V = this.sim.V;
     for (const p of this.parts) { let e = p.pull ? p.pull() : 0; for (const i of MOVES[p.name] || []) e = Math.max(e, p.D.motors.effort(V, i)); p.heat = (p.heat || 0) + (e - (p.heat || 0)) * 0.35; p.mesh.material.color.copy(p.skin.color).lerp(HOT, p.heat); }      // redder: pulling closer to the most it can
-    if (this.sim.hide) for (const w of this.whole) { const c = (this.pale ||= new THREE.Color()).copy(w.own[0].skin.color).lerp(WHITE, 0.7); w.material.color.copy(c); w.material.emissive.copy(c); tint(w, (k) => w.own[k].heat, [HOT.r / c.r, HOT.g / c.g, HOT.b / c.b]); }
+    if (this.sim.hide) for (const w of this.whole) { const c = (this.pale ||= new THREE.Color()).copy(w.own[0].skin.color).lerp(WHITE, 0.7); w.material.color.copy(c); tint(w, (k) => w.own[k].heat, [HOT.r / c.r, HOT.g / c.g, HOT.b / c.b]); }
     this.xT.forEach((q, i) => {                                 // what he expects: where it is going, and where it will hit him. Grey until he has noticed
       const t = this.sim.dummy.eyes.threats?.[i], on = !!t && t.eta > 0.01; q.ring.visible = q.dot.visible = q.path.visible = on; if (!on) return; const fall = !t.o.driven, at = [t.p[0] + t.v[0] * t.eta, t.p[1] + t.v[1] * t.eta, t.z];
       q.c.color.setHex(t.seen ? 0xff6a2b : 0x8a93a1); q.path.material.color.copy(q.c.color); q.ring.position.set(...at); q.dot.position.set(...at); q.ring.rotation.set(Math.PI / 2, Math.atan2(t.v[1], t.v[0]) + Math.PI / 2, 0, 'XYZ'); q.ring.scale.setScalar(1 + 0.8 * t.eta);
@@ -255,7 +255,7 @@ export class View {
     const f = this.sim.dummy.f, D = this.sim.dummy, g = this.sim.ground;
     this.xCom.position.set(...f.com); const z = f.gnd + 0.01, h = Math.max(0.01, f.com[2] - z); this.xDrop.scale.z = h; this.xDrop.position.set(f.com[0], f.com[1], z + h / 2);
     this.xFall.position.set(f.fallTo[0], f.fallTo[1], g.at(...f.fallTo) + 0.012);
-    const pts = []; for (let s = 0; s < 2; s++) if (D.touching[s]) { const b = this.sim.A.feet[s], P = D.V.xpos, R = D.V.xmat; for (const x of [-0.073, 0.183]) for (const y of [-0.05, 0.05]) pts.push([0, 1, 2].map((i) => P[3 * b + i] + R[9 * b + 3 * i] * x + R[9 * b + 3 * i + 1] * y - R[9 * b + 3 * i + 2] * 0.075)); }
+    const pts = []; for (let s = 0; s < 2; s++) if (D.touching[s]) { const b = this.sim.A.feet[s], g = 3 * this.sim.m.body_geomadr[b], p = this.sim.m.geom_pos, h = this.sim.m.geom_size, P = D.V.xpos, R = D.V.xmat; for (const i of [-1, 1]) for (const j of [-1, 1]) pts.push([0, 1, 2].map((k) => P[3 * b + k] + R[9 * b + 3 * k] * (p[g] + i * h[g]) + R[9 * b + 3 * k + 1] * (p[g + 1] + j * h[g + 1]) + R[9 * b + 3 * k + 2] * (p[g + 2] - h[g + 2]))); }      // the corners of his sole, the first shape of his foot
     const H = hull(pts), a = this.xArea.geometry.attributes.position; let n = 0; for (let i = 1; i + 1 < H.length && n < 18; i++) for (const p of [H[0], H[i], H[i + 1]]) a.setXYZ(n++, p[0], p[1], p[2] + 0.008);
     this.xArea.geometry.setDrawRange(0, n); a.needsUpdate = true;
     const inside = H.length > 2 && within(H, f.fallTo); this.xFall.material.color.setHex(inside ? 0x57e39a : 0xffd23f);
