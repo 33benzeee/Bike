@@ -13,9 +13,10 @@ import { gauss } from './balance.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), rnd = (a, b) => a + (b - a) * Math.random(), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), S1 = [1, -1];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), plus = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
 const BULK = [0.24, 0.34];       // how far off the middle of a round man's chest a hand has to stay to get past it: ahead, to the side (m)
-// his palms when he holds his head, in the frame of the head (m): at his mouth, his cheeks, the top of it, his eyes. Bare, and with a hat on. The box man, and the round one
-const HOLDS = [[[[0.17, 0.05, 0], [0.09, 0.1, 0.1], [0.03, 0.12, 0.27], [0.15, 0.05, 0.16]], [[0.17, 0.05, 0], [0.09, 0.1, 0.1], [0.05, 0.115, 0.07], [0.15, 0.05, 0.11]]],
-  [[[0.18, 0.05, -0.03], [0.1, 0.12, 0.06], [0.03, 0.14, 0.24], [0.15, 0.05, 0.13]], [[0.18, 0.05, -0.04], [0.11, 0.11, 0.02], [0.05, 0.125, -0.02], [0.11, 0.05, 0.045]]]];
+// his palms when he holds his head, in the frame of the head (m): at his mouth, his cheeks, the top of it, his eyes. Bare, and with a hat on
+const HOLDS = { box: [[[0.17, 0.05, 0], [0.09, 0.1, 0.1], [0.03, 0.12, 0.27], [0.15, 0.05, 0.16]], [[0.17, 0.05, 0], [0.09, 0.1, 0.1], [0.05, 0.115, 0.07], [0.15, 0.05, 0.11]]],
+  round: [[[0.18, 0.05, -0.03], [0.1, 0.12, 0.06], [0.03, 0.14, 0.24], [0.15, 0.05, 0.13]], [[0.18, 0.05, -0.04], [0.11, 0.11, 0.02], [0.05, 0.125, -0.02], [0.11, 0.05, 0.045]]],
+  wobbly: [[[0.2, 0.05, 0.03], [0.11, 0.12, 0.13], [0.03, 0.135, 0.3], [0.18, 0.055, 0.17]], [[0.2, 0.05, 0.03], [0.11, 0.12, 0.12], [0.05, 0.13, 0.13], [0.18, 0.055, 0.14]]] };
 const HIP = [5, 11], KNEE = [6, 12], ANKLE = [7, 13], SHIN = ['shin_L', 'shin_R'];
 
 export const GAG = {
@@ -195,7 +196,7 @@ export class Antics {
   ohno(g, u) {
     const dt = this.dt, F = this.feelings, p = this.thing(g), q = g.o || g.D ? F.seen(g, 0.15) : null, sees = q || (!(g.o || g.D) && this.off(p) < 0.5 && !(g.woe > 1.05)), far = dist(p, this.head(0, 0, 0)), hat = this.c.hat; g.woe ??= 0.15; g.news ??= (0.65 + 0.5 * g.k + 0.35 * clamp(1.5 - 0.5 * far, 0, 1)) * g.dice;
     const w0 = g.woe, bad = sees ? 1 + (q ? 0.25 * Math.min(2, Math.hypot(...q.v)) : 0) : 0; g.news -= dt * (sees ? 0.3 : this.off(p) < 0.5 && w0 < 0.9 ? 1.2 : 0.15); g.woe += dt * (sees ? 3.2 * (Math.max(0, g.news) * bad - 0.55 * g.woe) : -0.75 * g.woe - 0.15); if (g.news < 0.1 && g.woe < 0.3) return null; if (g.woe < 0.05 && !sees && g.news < 0.6) return null;
-    const w = g.woe, [mouth, cheek, top, eyes] = HOLDS[this.A.soft ? 1 : 0][hat ? 1 : 0], at = w < 0.45 ? mix(mouth, cheek, Math.max(0, w) / 0.45) : w < 0.95 ? mix(cheek, top, (w - 0.45) / 0.5) : mix(top, eyes, Math.min(1, (w - 0.95) / 0.3));      // to his mouth, his cheeks, the top of his head, his eyes. With a hat on they stay under it, fingers to the back, and to the middle over his eyes
+    const w = g.woe, [mouth, cheek, top, eyes] = HOLDS[this.A.body][hat ? 1 : 0], at = w < 0.45 ? mix(mouth, cheek, Math.max(0, w) / 0.45) : w < 0.95 ? mix(cheek, top, (w - 0.45) / 0.5) : mix(top, eyes, Math.min(1, (w - 0.95) / 0.3));      // to his mouth, his cheeks, the top of his head, his eyes. With a hat on they stay under it, fingers to the back, and to the middle over his eyes
     const first = (g.s ??= this.arm(this.head(...top)));
     for (let s = 0; s < 2; s++) {
       if (s !== first && w <= 0.3) continue; const y = S1[s], o = hat ? (this.A.soft ? 0.3 : 0.4) * Math.max(0, dist(this.palm[s], this.head(at[0], y * at[1], at[2])) - 0.06) : 0; this.hand(s, this.head(at[0] + o, y * (at[1] + 0.5 * o), at[2] - 0.5 * o), 0.1 + 0.3 * w, undefined, Math.min(0.9, 0.35 + 2 * w));      // with a hat on he comes in from below it, and gently

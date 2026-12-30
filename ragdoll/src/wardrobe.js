@@ -8,24 +8,27 @@
 // past it on all four sides, with 5 mm to spare: the deeper the rim, the longer it stays on. On the
 // round man's head, a ball 20 cm across, the same rim would only touch the slope and slide off. His hats
 // come 3.5 cm further down until the rim is where he is widest, and they are a hair too small:
-// they pinch, and that is all that holds them.
+// they pinch, and that is all that holds them. The wobbly man's head comes to a blunt point: the lid of his
+// hats is open in the middle, or they would seesaw on it.
 import { BODIES } from './bodies.js';
 const T = 0.007;       // half the thickness of a hat (m)
 
 /** the tools for making a hat, for a head like this (bodies.js) */
-function tools({ half: [a, b], sink, low = 0, gap: GAP }) {
+function tools({ half: [a0, b0], flare = [0, 0], sink, low = 0, gap: GAP, over = 0.115, least = 0, brow, hole }) {
   /** a cap that fits over the head: a lid and four sides reaching `deep` below the hat's own zero, with `air` to spare. On a round head the sides are short, unless they have to be `shut` all round, and hug it */
   const cap = (deep, air = GAP, shut = !sink) => {
-    if (sink) { deep = Math.max(deep, low - sink); air = shut ? 0.004 : GAP; } const x = a + air + 2 * T, y = b + air + 2 * T, z = (sink + deep) / 2, m = (sink - deep) / 2, lid = sink ? 0.72 : 1; return [
-    { s: [x * lid, y * lid, T], p: [0, 0, sink + T] },
+    if (sink) { deep = Math.max(deep, low - sink); air = shut ? 0.004 : GAP; } deep = Math.max(deep, least); const a = a0 + flare[0] * deep, b = b0 + flare[1] * deep, x = a + air + 2 * T, y = b + air + 2 * T, z = (sink + deep) / 2, m = (sink - deep) / 2, lid = sink ? 0.72 : 1; return [
+    ...(hole ? [1, -1].flatMap((k) => { const h = hole * a, w = hole * b; return [slab((x - h) / 2, y, T, k * (x + h) / 2, 0, T), slab(h, (y - w) / 2, T, 0, k * (y + w) / 2, T)]; }) : [slab(x * lid, y * lid, T, 0, 0, sink + T)]),
     ...[1, -1].map((k) => ({ s: [T, shut ? y : 0.05, z], p: [k * (x - T), 0, m] })), ...[1, -1].map((k) => ({ s: [shut ? a + air : 0.05, T, z], p: [0, k * (y - T), m] })),
   ];
   };
   /** a rim round the outside, `out` wide, at height z */
-  const rim = (out, z, h = 0.006) => { const x = a + GAP + 2 * T, y = b + GAP + 2 * T; return [...[1, -1].map((k) => slab(out / 2, sink ? 0.7 * (y + out) : y + out * 0.8, h, k * (x + out / 2), 0, z)), ...[1, -1].map((k) => slab(x, out / 2, h, 0, k * (y + out / 2), z))]; };
+  const rim = (out, z, h = 0.006) => { const a = a0 - flare[0] * z, b = b0 - flare[1] * z, x = a + GAP + 2 * T, y = b + GAP + 2 * T; return [...[1, -1].map((k) => slab(out / 2, sink ? 0.7 * (y + out) : y + out * 0.8, h, k * (x + out / 2), 0, z)), ...[1, -1].map((k) => slab(x, out / 2, h, 0, k * (y + out / 2), z))]; };
   /** what sits on top of the lid: the part of it that would be inside a round head is left out */
   const top = (...blocks) => blocks.map((g) => { const lo = sink + 2 * T, z = g.p[2]; if (!sink || g.r || z - g.s[2] >= lo) return g; const hi = z + g.s[2]; return { s: [g.s[0], g.s[1], (hi - lo) / 2], p: [g.p[0], g.p[1], (hi + lo) / 2] }; });
-  return { cap, rim, top };
+  /** the same for what comes down over his eyes: wide enough for his brow, and as deep as they are far down */
+  const mask = (air) => (brow ? tools({ half: brow, sink, low, gap: GAP, hole }).cap(over, 0, true) : cap(over, air, true));
+  return { cap, rim, top, mask };
 }
 const slab = (x, y, z, px, py, pz) => ({ s: [x, y, z], p: [px, py, pz] }), ball = (r, x, y, z) => ({ r, p: [x, y, z] });
 
@@ -36,8 +39,8 @@ export const HATS = {
     look: [{ box: [0.15, 0.14, 0.008], p: [0, 0, -0.045], mat: 'orange' }, { tube: [0.142, 0.104, 0.09], p: [0, 0, 0.005], mat: 'orange' }, { tube: [0.105, 0.073, 0.075], p: [0, 0, 0.0875], mat: 'white' }, { tube: [0.073, 0.027, 0.155], p: [0, 0, 0.2025], mat: 'orange' }] },
   tophat: { label: 'Top hat', kg: 0.2, solid: ({ cap, rim, top }) => [...cap(0.045), ...rim(0.06, -0.04), ...top(slab(0.088, 0.088, 0.085, 0, 0, 0.098))],
     look: [{ tube: [0.185, 0.185, 0.012], p: [0, 0, -0.04], mat: 'dark' }, { tube: [0.126, 0.126, 0.045], p: [0, 0, -0.012], mat: 'coral' }, { tube: [0.123, 0.135, 0.172], p: [0, 0, 0.096], mat: 'dark' }] },
-  bucket: { label: 'Bucket', kg: 0.45, blind: true, solid: ({ cap, top }) => [...cap(0.115, 0.014, true), ...top(slab(0.075, 0.075, 0.04, 0, 0, 0.055))],                                                               // comes down over his eyes, and then he really cannot see
-    look: [{ tube: [0.154, 0.118, 0.215], p: [0, 0, -0.012], mat: 'metal' }, { loop: [0.155, 0.007], p: [0, 0, -0.118], mat: 'metal' }, { loop: [0.152, 0.005], p: [0, 0, -0.1], half: true, mat: 'dark' }] },
+  bucket: { label: 'Bucket', kg: 0.45, blind: true, solid: ({ mask, top }) => [...mask(0.014), ...top(slab(0.075, 0.075, 0.04, 0, 0, 0.055))],      // comes down over his eyes, and then he really cannot see
+    look: ({ over = 0.115 }) => [{ tube: [0.154, 0.118, 0.1 + over], p: [0, 0, (0.091 - over) / 2], mat: 'metal' }, { loop: [0.155, 0.007], p: [0, 0, -0.003 - over], mat: 'metal' }, { loop: [0.152, 0.005], p: [0, 0, 0.015 - over], half: true, mat: 'dark' }] },
   chef: { label: "Chef's hat", kg: 0.15, solid: ({ cap, top }) => [...cap(0.055), ...top(slab(0.085, 0.085, 0.045, 0, 0, 0.058), slab(0.11, 0.11, 0.05, 0, 0, 0.15))],
     look: [{ tube: [0.127, 0.123, 0.15], p: [0, 0, 0.022], mat: 'white' }, { egg: [0.165, 0.165, 0.085], p: [0, 0, 0.145], mat: 'white' }, { egg: [0.09, 0.09, 0.06], p: [0.05, 0.05, 0.19], mat: 'white' }, { egg: [0.1, 0.09, 0.06], p: [-0.04, -0.04, 0.195], mat: 'white' }] },
   pan: { label: 'Saucepan', kg: 0.55, solid: ({ cap }) => [...cap(0.04, 0.008), slab(0.012, 0.1, 0.007, 0, -0.21, -0.03)],
@@ -63,7 +66,7 @@ export function dress(level, people, wear, crown = BODIES.box.crown) {
   const make = tools(crown); if (level.hats) return level.hats; const out = (level.hats = []);
   people.forEach((p, i) => {
     let w = wear && wear !== 'random' ? wear : p.wear ?? (p.lie ? 'none' : wear); if (w === 'random') { do w = RANDOM[Math.floor(Math.random() * RANDOM.length)]; while (w === last && RANDOM.length > 1); last = w; } const h = HATS[w]; if (!h) return; let z = 0.001 - crown.sink;
-    (h.pile || [h]).forEach((q, k) => { const solid = q.solid(make), o = { name: `hat_${i}_${k}`, hat: w, by: i, kind: 'hat', mass: q.kg, seat: z, look: q.look, s: [0.12, 0.12, 0.1], worn: false }; out.push(o); z += (q.top || 0) + 0.001;
+    (h.pile || [h]).forEach((q, k) => { const solid = q.solid(make), o = { name: `hat_${i}_${k}`, hat: w, by: i, kind: 'hat', mass: q.kg, seat: z, look: q.look.call ? q.look(crown) : q.look, big: crown.big || 1, s: [0.12, 0.12, 0.1], worn: false }; out.push(o); z += (q.top || 0) + 0.001;
       const vol = solid.reduce((a, g) => a + (g.r ? 4.19 * g.r ** 3 : 8 * g.s[0] * g.s[1] * g.s[2]), 0), kg = (g) => ((g.r ? 4.19 * g.r ** 3 : 8 * g.s[0] * g.s[1] * g.s[2]) / vol) * q.kg;
       level.xml.world.push(`<body name="${o.name}" pos="${60 + i} ${70 + k} 0.2"><freejoint name="${o.name}"/>` + solid.map((g) => `<geom type="${g.r ? 'sphere' : 'box'}" size="${g.r || f(g.s)}" pos="${f(g.p)}" mass="${kg(g).toFixed(5)}" friction="1 0.02 0.002"/>`).join('') + '</body>'); });
   });
@@ -112,7 +115,7 @@ export function drawHat(THREE, o, mat) {
   const g = new THREE.Group(); for (const p of o.look) {
     let m; if (p.tube) m = new THREE.CylinderGeometry(p.tube[1], p.tube[0], p.tube[2], 20).rotateX(Math.PI / 2); else if (p.egg) m = new THREE.SphereGeometry(1, 18, 12).scale(...p.egg); else if (p.loop) m = new THREE.TorusGeometry(p.loop[0], p.loop[1], 6, 24, p.half ? Math.PI : 2 * Math.PI); else m = new THREE.BoxGeometry(...p.box.map((v) => 2 * v));
     const q = new THREE.Mesh(m, mat[p.mat]); q.position.set(...p.p); if (p.half) q.rotation.set(0.5, 0, 0); q.castShadow = q.receiveShadow = true; g.add(q);
-  } return g;
+  } g.scale.set(o.big, o.big, 1); return g;
 }
 
 /**
