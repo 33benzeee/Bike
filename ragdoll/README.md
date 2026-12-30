@@ -411,6 +411,14 @@ The gym also has `fall` lessons. The brain they made landed harder than the refl
   often, rocks for some seconds when he goes limp, and takes a second or two longer to get up from his side.
   He picks up three crates in four and tosses two in three. When he throws his hands to his head, one time in ten
   both stop 5 cm or more short of it. A 3 kg box to the head takes his hat off three times in four, not always.
+- The wobbly man is one skin over the same kind of colliders, and it does not give. Standing, the two agree within 9 mm nearly
+  everywhere and 19 mm at worst; at the crotch of a raised leg it is up to 50 mm, so thin things can sink in a little there.
+  His brains learned to walk as a box man too. He never fell in 36 minutes of standing, walking and running on flat ground, but
+  running with sharp turns he now and then does. He turns about as fast as the box man, and needs about 3.5 m to stop from a run.
+  He picks up the 10 kg crate 9 times in 10 and the 4 kg one 8 times in 10 (the box man 14 times in 15 and always).
+  One time in four he needs a second go at getting up, 15 s at the longest. Hats come off him while he walks: about
+  half of them are still on after 12 s, three at once last 5 s. Half of the boxes he sees coming get past his arms, and a 5 kg one
+  at 7 m/s puts him down one time in three.
 - He lifts things with a hand on each side. Wide or heavy ones he only pushes, and he does not pick
   things up with his fingers.
 - His arms cannot stop much. About 5 kg at 7 m/s is what a good guard handles; past that he has to
