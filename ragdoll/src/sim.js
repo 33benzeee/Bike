@@ -25,7 +25,7 @@ const LYING = {
 export class Sim {
   constructor(mj, files, opts = {}) {
     this.mj = mj; const L = this.level = opts.level || buildLevel(); this.people = opts.people || L.people || [{}]; this.start = opts.start || L.start || [0, 0, 0];
-    const B = BODIES[(this.body = bodyOf(opts.body))]; this.hats = wardrobe.dress(L, this.people, opts.wear, B.crown);
+    const B = BODIES[(this.body = bodyOf(opts.body))]; this.hide = B.skinned && files[B.skinned]; this.hats = wardrobe.dress(L, this.people, opts.wear, B.crown);
     const tags = this.people.map((_, i) => (i ? `p${i}_` : ''));
     const m = this.m = mj.MjModel.from_xml_string(assemble(files[B.model], L, PARTS, tags)); this.d = new mj.MjData(m);
     const id = this.id = (t, n) => mj.mj_name2id(m, mj.mjtObj[t].value, n); this.V = {}; this.views();

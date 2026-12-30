@@ -169,13 +169,13 @@ export class View {
     });
   }
 
-  /** the wobbly man: one skin over all his bones. His parts are only there to follow the physics, and to be clicked on */
+  /** the wobbly man: one skin over all his bones. His parts are only there to follow the physics, and to be clicked on; if his skin did not load, they are what you see */
   wobblies(own) {
-    const { mj, m } = this.sim, white = this.mat.eyeball ||= new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, flatShading: true }), black = this.mat.pupil ||= new THREE.MeshStandardMaterial({ color: 0x120d12, roughness: 0.25 }); this.parts = [];
+    const { mj, m, hide } = this.sim, white = this.mat.eyeball ||= new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, flatShading: true }), black = this.mat.pupil ||= new THREE.MeshStandardMaterial({ color: 0x120d12, roughness: 0.25 }); this.parts = [];
     this.skins = this.sim.dummies.map((D, k) => {
-      const skin = this.mat.skin.clone(), bones = {}; skin.vertexColors = true; skin.color.setHex(this.sim.people[k].skin ?? own); skin.emissive.copy(skin.color); skin.emissiveIntensity = 0.12; const part = (name, id, pull) => { const mesh = this.add(new THREE.Mesh(blocks(m, id), skin)), e = { mesh, id, name, D, skin, pull }; mesh.visible = false; bones[name] = e; this.bodies.push(e); this.parts.push(e); };
+      const skin = this.mat.skin.clone(), bones = {}; skin.vertexColors = !!hide; skin.color.setHex(this.sim.people[k].skin ?? own); skin.emissive.copy(skin.color); skin.emissiveIntensity = 0.12; const part = (name, id, pull) => { const mesh = this.add(new THREE.Mesh(hide ? blocks(m, id) : solid(m, id), skin)), e = { mesh, id, name, D, skin, pull }; mesh.visible = !hide; bones[name] = e; this.bodies.push(e); this.parts.push(e); };
       D.A.parts.forEach((n, i) => part(n, D.A.partIds[i])); for (const n in D.A.bones) D.A.bones[n].forEach((two, s) => two.forEach((b, j) => part(`${n}${j ? 2 : ''}_${'LR'[s]}`, b.body, () => D.fingers.effort(s, n))));
-      const mesh = skinned(mj, m, (n) => bones[n].mesh, skin), { balls, pupils } = eyes(mj, m, D.A.head); mesh.name = 'skin'; this.w.add(mesh); D.skin = { mesh, parts: mesh.skeleton.bones.map((b) => this.parts.find((p) => p.mesh === b)) };
+      const { balls, pupils } = eyes(mj, m, D.A.head); if (hide) { const mesh = skinned(hide, (n) => bones[n].mesh, skin); mesh.name = 'skin'; this.w.add(mesh); D.skin = { mesh, parts: mesh.skeleton.bones.map((b) => this.parts.find((p) => p.mesh === b)) }; }
       const face = (bones.head.face = new THREE.Group()); this.w.add(face); this.bodies.push({ mesh: face, id: D.A.head }); for (const g of balls) { const e = new THREE.Mesh(g, white); e.castShadow = e.receiveShadow = true; face.add(e); } for (const { body, geo } of pupils) this.bodies.push({ mesh: this.add(new THREE.Mesh(geo, black), false), id: body });
       return skin;
     });

@@ -42,12 +42,17 @@ function pillow([hx, hy, hz], r, drop = 0, hang = 0) {
   return g;
 }
 
+/** a hull the way the engine has it */
+function hull(m, k) {
+  const g = new THREE.BufferGeometry(), v = 3 * m.mesh_vertadr[k], f = 3 * m.mesh_faceadr[k]; g.setAttribute('position', new THREE.Float32BufferAttribute(m.mesh_vert.slice(v, v + 3 * m.mesh_vertnum[k]), 3)); g.setIndex([...m.mesh_face.subarray(f, f + 3 * m.mesh_facenum[k])]); g.computeVertexNormals(); return g;
+}
+
 /** one mesh for everything solid on body b of model m, in the body's own frame. k: how fine */
 export function solid(m, b, k = 1) {
   const all = [], T = m.geom_type, S = m.geom_size, U = m.geom_user, nu = m.nuser_geom;
   for (let g = m.body_geomadr[b], end = g + m.body_geomnum[b]; g < end; g++) {
     const s = [S[3 * g], S[3 * g + 1], S[3 * g + 2]], u = [0, 1, 2].map((i) => (i < nu ? U[nu * g + i] : 0)), fine = k * Math.min(1, Math.max(0.5, 0.35 + 9 * s[0])); if (u[0] < 0 && T[g] === BOX) continue;
-    const shape = T[g] === CAPSULE ? rod(u[1] || s[0], u[0] || s[0], s[1], fine) : T[g] === BOX ? pillow(s, u[0] || 0.004, u[1], u[2]) : egg(T[g] === ELLIPSOID ? s : [s[0], s[0], s[0]], fine);
+    const shape = T[g] === MESH ? hull(m, m.geom_dataid[g]) : T[g] === CAPSULE ? rod(u[1] || s[0], u[0] || s[0], s[1], fine) : T[g] === BOX ? pillow(s, u[0] || 0.004, u[1], u[2]) : egg(T[g] === ELLIPSOID ? s : [s[0], s[0], s[0]], fine);
     const q = 4 * g, p = 3 * g, Q = m.geom_quat, P = m.geom_pos; shape.applyQuaternion(new THREE.Quaternion(Q[q + 1], Q[q + 2], Q[q + 3], Q[q])); shape.translate(P[p], P[p + 1], P[p + 2]); all.push(shape);
   }
   const out = new THREE.BufferGeometry(), pos = [], nor = [], idx = []; let n = 0;
