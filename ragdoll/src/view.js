@@ -205,7 +205,7 @@ export class View {
   /** the wobbly man's eyes: the balls sit on his head, the pupils go where their loose weights are. One thing to draw for the two of them */
   eyes(D) {
     const paint = (this.mat.eyes ||= new THREE.MeshStandardMaterial({ roughness: 0.3, flatShading: true, vertexColors: true })), { geo, ids } = (this.w.look ||= eyes(this.sim.m, D.A.head)), more = D.A.head - this.sim.dummies[0].A.head;
-    const bones = ids.map((id) => { const mesh = new THREE.Object3D(); this.w.add(mesh); this.bodies.push({ mesh, id: id + more }); return mesh; }), m = this.add(new THREE.SkinnedMesh(geo, paint)); m.frustumCulled = false; m.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
+    const bones = ids.map((id) => { const mesh = new THREE.Object3D(); this.w.add(mesh); this.bodies.push({ mesh, id: id + more }); return mesh; }), m = this.add(new THREE.SkinnedMesh(geo, paint), false); m.frustumCulled = false; m.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
   }
 
   /** what he is sensing: centre of mass, where he would fall to, his support area, foot forces */

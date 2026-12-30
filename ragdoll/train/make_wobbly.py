@@ -28,7 +28,7 @@ FINGERS = {'index': (.0290, -.17), 'middle': (.0100, -.06), 'ring': (-.0090, .06
 SOLE = (-.066, .154, .045)          # his soles: from the heel to the toes, measured from the ankle, and half as wide. The box man's are (-.073, .183, .050)
 HULLS = ('pelvis', 'belly', 'chest', 'head')      # these are the hull of the points that hang on them
 LIMBS = {
-    'thigh': lambda y: [rod((-.004, -.008 * y, -.050), (0, -.004 * y, -.220), .070, .070), rod((0, -.004 * y, -.260), (.004, -.005 * y, -.410), .056, .056)],
+    'thigh': lambda y: [rod((-.004, -.008 * y, -.050), (0, -.004 * y, -.220), .070, .070), rod((0, -.004 * y, -.260), (.004, -.005 * y, -.410), .056, .056), rod((-.036, -.012 * y, -.085), (.022, -.004 * y, -.085), .062, .062)],      # the last lies across the top: his behind, and the fold of his hip
     'shin': lambda y: [rod((-.002, -.005 * y, -.020), (0, -.007 * y, -.180), .054, .054), rod((0, -.006 * y, -.200), (0, -.005 * y, -.370), .042, .042)],
     'uparm': lambda y: [rod((0, 0, -.020), (0, 0, -.260), .051, .051)],
     'forearm': lambda y: [rod((0, 0, -.010), (0, 0, -.110), .043, .043), rod((0, 0, -.120), (0, 0, -.225), .030, .030)],
