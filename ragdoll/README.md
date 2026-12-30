@@ -360,7 +360,7 @@ throws things and `addRod`, `addDeck` and `addCar` add machines.
 | `src/shove.js` | Leaning on heavy things with flat palms |
 | `src/belief.js` | What he may reach for and shove, and where he believes it is |
 | `src/traits.js` | Who he is |
-| `src/bodies.js`, `src/shapes.js` | The two characters; drawing the round one straight from his colliders |
+| `src/bodies.js`, `src/shapes.js` | The two characters; drawing the round one straight from his colliders. A character may bring a skin of his own: `cover`, see `weldPeople` in `src/view.js` |
 | `src/wardrobe.js` | Hats, and the googly eyes |
 | `src/view.js`, `src/main.js`, `src/input.js` | Drawing, loop and camera, controls |
 | `src/sightview.js`, `src/words.js` | The picture of what he sees; everything the page says about him |
@@ -396,6 +396,8 @@ The gym also has `fall` lessons. The brain they made landed harder than the refl
   soft he looks. Only his belly gives, as one lump. Their palms are rubbery to make up for it.
 - The round man is moved by brains that learned to walk and get up as a box man. He catches hold of rails less
   often, rocks for some seconds when he goes limp, and takes a second or two longer to get up from his side.
+  He picks up three crates in four and tosses two in three. When he throws his hands to his head, one time in ten
+  both stop 5 cm or more short of it. A 3 kg box to the head takes his hat off three times in four, not always.
 - He lifts things with a hand on each side. Wide or heavy ones he only pushes, and he does not pick
   things up with his fingers.
 - His arms cannot stop much. About 5 kg at 7 m/s is what a good guard handles; past that he has to
@@ -405,6 +407,6 @@ The gym also has `fall` lessons. The brain they made landed harder than the refl
 - He reaches for a thing where he believes it is, but how big it is and how it is turned he always gets right.
 - Which reaction he picks is a rule with chance in it. How his legs and body carry it out is learned.
 - Every person costs about as much as the first one. Six at once is fine on a laptop and heavy on an
-  old phone.
+  old phone. When a phone cannot keep up, the game runs slower than real time; the physics stays the same.
 
 MuJoCo is Apache-2.0 (`vendor/MUJOCO-LICENSE`).

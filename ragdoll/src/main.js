@@ -21,11 +21,16 @@ async function bytes(url, on) {
   if (!r.body || !on) return r.arrayBuffer(); const rd = r.body.getReader(), out = []; let n = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; out.push(value); n += value.length; on(n); } const b = new Uint8Array(n); let k = 0; for (const c of out) { b.set(c, k); k += c.length; } return b.buffer;
 }
+/** the engine, compiled while it comes in. Handed over like this (and not as a pile of bytes) the browser keeps the fast version it makes of it, and the next visit starts with that */
+async function engineCode(on) {
+  const url = new URL('../vendor/mujoco.wasm', import.meta.url), r = await fetch(url); if (!r.ok) throw new Error(`the engine did not load (${r.status})`); const copy = r.clone().body?.getReader(); let n = 0;
+  const count = (async () => { while (copy) { const { done, value } = await copy.read(); if (done) break; on(n += value.length); } })(); try { return await WebAssembly.compileStreaming(r); } catch { await count; return WebAssembly.compile(await (await fetch(url)).arrayBuffer()); }      // a server that calls it something else than application/wasm
+}
 async function boot() {
   try { tune.body = bodyOf(localStorage.getItem('justphysics.body')); } catch { /* private window */ } showBody(); for (const b of $('who').children) b.onclick = () => become(b.dataset.body);      // before anything has loaded, so that he wakes up as the right one
   const engine = import('../vendor/mujoco.js');
-  const [wasm, walk, getup, xml, round, wobbly, wobblySkin] = await Promise.all([bytes('vendor/mujoco.wasm', (n) => { play.textContent = `Loading physics… ${(n / 1048576).toFixed(1)} MB`; }), bytes('model/walk.bin'), bytes('model/getup.bin'), bytes('model/humanoid.xml'), bytes('model/round.xml'), bytes('model/wobbly.xml'), bytes('model/wobbly-skin.json').then((b) => JSON.parse(new TextDecoder().decode(b))).catch(() => null)]);      // he can do without his skin: then you see what he is made of
-  play.textContent = 'Waking him up…'; mj = await (await engine).default({ wasmBinary: wasm });
+  const [wasm, walk, getup, xml, round, wobbly, wobblySkin] = await Promise.all([engineCode((n) => { play.textContent = `Loading physics… ${(n / 1048576).toFixed(1)} MB`; }), bytes('model/walk.bin'), bytes('model/getup.bin'), bytes('model/humanoid.xml'), bytes('model/round.xml'), bytes('model/wobbly.xml'), bytes('model/wobbly-skin.json').then((b) => JSON.parse(new TextDecoder().decode(b))).catch(() => null)]);      // he can do without his skin: then you see what he is made of
+  play.textContent = 'Waking him up…'; mj = await (await engine).default({ instantiateWasm: (needs, ready) => { WebAssembly.instantiate(wasm, needs).then((i) => ready(i, wasm)); return {}; } });
   files = { humanoid: new TextDecoder().decode(xml), round: new TextDecoder().decode(round), wobbly: new TextDecoder().decode(wobbly), wobblySkin, walk, getup }; sim = new Sim(mj, files, looks()); inp = new Input($('view'));
   view = new View($('view'), sim, { low: inp.touch && Math.min(screen.width, screen.height) < 900 });
   inp.onmode = () => { $('touch').hidden = !inp.touch || mode !== 'play'; }; const fit = () => { view.resize(innerWidth, innerHeight, devicePixelRatio || 1); if (scene && cam.tall !== tall() && !cam.mine) aim(); layout(); }; addEventListener('resize', fit); fit();
@@ -148,9 +153,9 @@ function throwAt(target, from) {
 function throwAtHim() { const f = sim.dummy.f, a = cam.yaw + Math.PI / 2 + (Math.random() - 0.5) * 1.6 + (Math.random() < 0.5 ? Math.PI : 0), c = sim.dummy.V.xpos, k = 3 * sim.A.chest; throwAt([c[k] + f.v[0] * 0.2 * f.c, c[k + 1] + f.v[0] * 0.2 * f.s, c[k + 2] + 0.05], [f.x + Math.cos(a) * 3.2, f.y + Math.sin(a) * 3.2, f.gnd + 1.5]); }
 
 // ---------------------------------------------------------------- the loop
-let last = 0, acc = 0, autoT = 0, slow = 0;
+let last = 0, acc = 0, autoT = 0, slow = 0, work = 0, other = 12;      // ms the physics took last time, and ms everything else takes, drawing above all
 function frame(now) {
-  requestAnimationFrame(frame); if (hatDue && mode === 'play') newHat(); const real = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; const D = sim.dummy, w = D.want, f = D.f;
+  requestAnimationFrame(frame); if (hatDue && mode === 'play') newHat(); const gone = now - last, real = Math.min(0.1, gone / 1000 || 0.016); other += (clamp(gone - work, 0, 150) - other) * 0.2; last = now; const D = sim.dummy, w = D.want, f = D.f;
   const r = inp.read();
   if (mode === 'play') {
     if (inp.hit('Escape', 'KeyP')) pause(); if (inp.hit('KeyV')) senses(); if (inp.hit('KeyI', 'Tab')) insp(); if (inp.hit('KeyR')) again(true); if (inp.hit('KeyM')) sound(); if (inp.hit('KeyT')) slowly(); if (scene && inp.hit('KeyN')) { step(1); return; }
@@ -166,8 +171,8 @@ function frame(now) {
   else { w.speed = 0; w.grab = w.limp = false; w.crouch = w.bend = 0; cam.goYaw = undefined; const lk = wrap(cam.yaw + Math.PI - f.yaw); w.look = [clamp(lk, -0.9, 0.9), 0]; if (!inp.touch) inp.once.clear(); }
   inp.look[0] = inp.look[1] = 0; inp.zoom = 0; inp.taps.length = 0;
 
-  acc += real * (mode === 'paused' ? 0 : mode === 'play' ? tune.time * (tune.slow ? 0.2 : 1) : 1); let n = 0;
-  while (acc >= DT && n < 14) { sim.step(); view.snap(); acc -= DT; n++; } if (acc > DT) acc = 0;      // too slow a machine: time stretches, physics stays true
+  acc += real * (mode === 'paused' ? 0 : mode === 'play' ? tune.time * (tune.slow ? 0.2 : 1) : 1); let n = 0; const t0 = performance.now(), most = clamp(2 * other, 24, 130);
+  while (acc >= DT && n < 20 && (!n || performance.now() - t0 < most)) { sim.step(); view.snap(); acc -= DT; n++; } if (acc > DT) acc = 0; work = performance.now() - t0;      // too slow a machine: time stretches, physics stays true. Where drawing is quick he gets drawn after 24 ms of it, so slow motion stays smooth; where drawing is slow, physics may take twice as long as that, or he would hardly move
   const p = view.pose(clamp(acc / DT, 0, 1));
   snd.hear(sim, view.cam, mode === 'play' ? tune.time * (tune.slow ? 0.2 : 1) : 0);
   for (const q of sim.dummies) if (q !== D) q.events.length = 0;

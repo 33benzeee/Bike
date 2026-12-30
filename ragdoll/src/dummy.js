@@ -7,7 +7,7 @@
 // The only things written into the simulation are muscle targets, muscle gains and limits.
 // Positions, velocities and outside forces are never touched, and nothing is ever glued to his hands.
 
-import { NA, NOBS, SUB, H_STAND, feel, observe } from './senses.js';
+import { NA, NOBS, SUB, PRESS, H_STAND, feel, observe } from './senses.js';
 import { Motors } from './motors.js';
 import { Limbs, NECK } from './poses.js';
 import { Hands, CARRY } from './hands.js';
@@ -65,7 +65,7 @@ export class Dummy {
   /** bring the measured quantities up to date with the last physics step */
   reflect() {
     feel(this.V, this.A, this.ground, this.f); const s = this.V.sensordata, a = this.A.press0, m = this.mind;
-    m.load[0] = Math.abs(s[a + 3 * 3 + 2]); m.load[1] = Math.abs(s[a + 3 * 6 + 2]);
+    m.load[0] = Math.abs(s[a + PRESS * 3 + 2]); m.load[1] = Math.abs(s[a + PRESS * 6 + 2]);
     for (let k = 0; k < 2; k++) { const t = m.load[k] > 15; if (t && !this.touching[k]) { this.steps++; this.events.push({ type: 'step', side: k, force: m.load[k] }); } this.touching[k] = t; }
   }
 

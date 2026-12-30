@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { quat } from './level.js';
 import { drawHat, Googly } from './wardrobe.js';
 import { BODIES } from './bodies.js';
-import { solid, velvet } from './shapes.js';
-import { skinned, tint, eyes } from './skin.js';
+import { solid, velvet, around } from './shapes.js';
+import { cover, bare, tint, eyes, facets } from './skin.js';
 
 const C = {
   skin: 0xd3b0a3, floor: 0xb3a2cf, floorLine: 0x9484b3, tile: 0xb4a9cc, tileLine: 0x9a8fb8, coral: 0xe8727a, coralLight: 0xf5aaa5, mint: 0xa7d6c2,
@@ -44,6 +44,17 @@ function hexa(b, t) {
   for (const [a, c, d, e] of F) for (const i of [a, c, d, a, d, e]) pos.push(...P[i]);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
 }
+/** many blocks drawn in one go: a phone pays for every separate thing it has to draw, hardly for the triangles. bone: the number of the block a vertex moves with */
+function weld(parts, bones = false) {
+  const size = (geo) => geo.attributes.position.count, all = parts.reduce((n, p) => n + size(p.geo), 0), g = new THREE.BufferGeometry(), order = [];
+  for (const k of parts.every((p) => p.geo.attributes.uv) ? ['position', 'normal', 'uv'] : ['position', 'normal']) {
+    const q = k === 'uv' ? 2 : 3, out = new Float32Array(q * all); let at = 0; for (const { geo, mat } of parts) { const a = mat ? geo.clone().applyMatrix4(mat) : geo; out.set(a.attributes[k].array, at); at += q * size(geo); } g.setAttribute(k, new THREE.BufferAttribute(out, q));
+  }
+  let v = 0; for (const { geo } of parts) { const n = size(geo); if (geo.index) for (const i of geo.index.array) order.push(v + i); else for (let i = 0; i < n; i++) order.push(v + i); v += n; } g.setIndex(order);
+  if (bones) { const own = new Uint16Array(4 * all), w = new Float32Array(4 * all); v = 0; parts.forEach(({ geo }, b) => { for (let c = size(geo); c-- > 0; v++) { own[4 * v] = b; w[4 * v] = 1; } }); g.setAttribute('skinIndex', new THREE.BufferAttribute(own, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4)); }
+  return g;
+}
+const HIDDEN = 1;                                              // layer of what is there to be aimed at and to say where things are, but is drawn as part of something bigger
 const taper = (bx, by, tx, ty, z0, z1, ox = 0, oy = 0) => hexa([ox - bx, ox + bx, oy - by, oy + by, z0], [ox - tx, ox + tx, oy - ty, oy + ty, z1]);
 
 function tileTexture(base, line, n = 2, px = 512) {
@@ -75,14 +86,15 @@ export class View {
     this.hemi = new THREE.HemisphereLight(0xe6e4ff, 0xe0b6cc, 2.35); s.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight(0xffe3c6, 2.9); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
     const k = sun.shadow.camera; k.left = k.bottom = -9; k.right = k.top = 9; k.near = 1; k.far = 60; s.add(sun, sun.target);
-    this.sky(); this.mats(); this.ray = new THREE.Raycaster(); this.load(sim);
+    this.sky(); this.mats(); this.ray = new THREE.Raycaster(); this.ray.layers.enable(HIDDEN); this.load(sim);
   }
 
   /** draw another world */
   load(sim) {
-    const seen = this.x?.visible; this.sim = sim; if (this.w) { this.scene.remove(this.w); this.w.traverse((o) => o.geometry?.dispose()); }
+    const seen = this.x?.visible; this.sim = sim; if (this.w) { this.scene.remove(this.w); this.w.traverse((o) => { o.geometry?.dispose(); o.skeleton?.dispose(); }); }
     this.w = new THREE.Group(); this.w.rotation.x = -Math.PI / 2; this.scene.add(this.w);          // physics is z-up, three.js is y-up
-    this.theme(sim.level.theme || 'park'); this.level(); this.people(); this.overlay(); if (this.wobbly) this.setGoogly(true);
+    this.fine = 0.001 * Math.min(3, Math.max(1, sim.dummies.length / 2)); this.theme(sim.level.theme || 'park');      // how far a round thing may be off (m): the more people, the further away the camera
+    this.level(); this.people(); this.overlay(); if (this.wobbly) this.setGoogly(true);
     this.prev = new Float64Array(7 * sim.m.nbody); this.cur = new Float64Array(7 * sim.m.nbody); this.snap(); this.snap(); if (seen) this.showSenses(true);
   }
 
@@ -132,8 +144,9 @@ export class View {
       } else if (b.ring) { const [a, l, t] = b.s, e = (++this.seg || (this.seg = 1)) % 2 ? 0 : 0.002; put('tile', [a - e, l, t * 0.62], [0, 0, -t * 0.38], 0.01); put('ringIn', [a * 0.86 - e, l * 0.9, t * 0.4], [0, 0, t * 0.6], 0.004); }
       else put(b.mat, b.s, [0, 0, 0], b.step ? 0.03 : 0.02);
     }
+    this.weldLevel();
     for (const o of L.loose) {
-      const m = this.add(new THREE.Mesh(o.kind === 'ball' ? new THREE.SphereGeometry(1, 28, 18) : chamferBox(1, 1, 1, 0.09), this.mat[o.mat]));
+      const m = this.add(new THREE.Mesh(o.kind === 'ball' ? new THREE.SphereGeometry(1, around(o.s[0], this.fine), around(o.s[0], this.fine) / 2) : chamferBox(1, 1, 1, 0.09), this.mat[o.mat]));
       if (o.kind === 'ball') { const q = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.035, 6, 40), this.mat.coral); m.add(q); }
       if (o.kind === 'box' && !o.shot && Math.max(...o.s) / Math.min(...o.s) > 1.5) { m.geometry = chamferBox(...o.s, 0.025); o.unit = true; }
       if (o.tag) for (const [p, e] of [[[0, 0, 1.002], [0, 0, 0]], [[1.002, 0, 0], [Math.PI / 2, Math.PI / 2, 0]], [[-1.002, 0, 0], [Math.PI / 2, -Math.PI / 2, 0]], [[0, 1.002, 0], [-Math.PI / 2, Math.PI, 0]], [[0, -1.002, 0], [Math.PI / 2, 0, 0]]]) {
@@ -147,9 +160,27 @@ export class View {
     for (const k of L.machines) { const g = new THREE.Group(); this.w.add(g); for (const p of k.parts) { const m = new THREE.Mesh(p.wheel ? new THREE.CylinderGeometry(p.wheel, p.wheel, p.w, 24) : p.ball ? new THREE.SphereGeometry(p.ball, 28, 18) : chamferBox(...p.s, 0.02), this.mat[p.mat]); m.position.set(...p.p); m.rotation.set(p.roll || 0, p.pitch || 0, p.yaw || 0, 'ZYX'); m.castShadow = m.receiveShadow = true; g.add(m); } this.bodies.push({ mesh: g, id: k.id }); if (k.body === 'plate') this.plate = g.children[0]; }
   }
 
+  /** what never moves, one mesh per colour */
+  weldLevel() {
+    this.w.updateMatrixWorld(true); const back = this.w.matrixWorld.clone().invert(), by = new Map(); for (const m of this.solid) { if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push({ geo: m.geometry, mat: back.clone().multiply(m.matrixWorld) }); m.layers.set(HIDDEN); }
+    for (const [mat, parts] of by) this.add(new THREE.Mesh(weld(parts), mat));
+  }
+
+  /**
+   * Everybody in one piece each. His parts still go where the physics puts them, one by one; they are the bones of
+   * this mesh, and each corner belongs to one part. A character may bring a skin of its own instead, in a file (`skinned`
+   * in bodies.js, skin.js): that one hangs on up to four parts at a time. Aiming at him goes by the separate parts.
+   */
+  weldPeople() {
+    const of = (D) => this.parts.filter((p) => p.D === D), one = of(this.sim.dummies[0]), { geo, rest } = this.sim.hide ? cover(this.sim.hide, one) : { geo: weld(one.map((p) => ({ geo: p.mesh.geometry })), true), rest: one.map(() => new THREE.Matrix4()) };
+    this.whole = this.sim.dummies.map((D, k) => { const m = this.add(new THREE.SkinnedMesh(geo, this.skins[k])); m.own = of(D); m.frustumCulled = false; m.bind(new THREE.Skeleton(m.own.map((p) => p.mesh), rest), new THREE.Matrix4()); return m; }); this.apart(false);
+  }
+  /** draw his parts one by one (for the colours of Senses), or him as a whole */
+  apart(on) { for (const m of this.whole) m.visible = !on; for (const p of this.parts) p.mesh.layers.set(on ? 0 : HIDDEN); }
+
   /** the dummy: one block per rigid body, tapered like the one in the video. A soft character is drawn straight from his colliders instead */
   people() {
-    const { soft, skin: own, skinned: whole } = BODIES[this.sim.body], M = this.sim.m; if (whole) return this.wobblies(own);
+    const { soft, skin: own, skinned } = BODIES[this.sim.body], { m: M, hide } = this.sim, fine = this.fine, made = {}, once = (key, make) => (made[key] ||= make()), round = (b) => (hide ? blocks(M, b) : solid(M, b, fine));      // everybody has the same shapes
     const G = {
       pelvis: taper(0.086, 0.152, 0.074, 0.122, -0.068, 0.082), belly: taper(0.074, 0.12, 0.068, 0.106, -0.004, 0.14), chest: taper(0.072, 0.118, 0.1, 0.188, 0.012, 0.292),
       head: hexa([-0.062, 0.078, -0.066, 0.066, 0.045, 0.035], [-0.08, 0.1, -0.08, 0.08, 0.262]),
@@ -158,27 +189,23 @@ export class View {
       uparm: () => taper(0.037, 0.034, 0.05, 0.045, -0.272, 0.018), forearm: () => taper(0.029, 0.027, 0.041, 0.037, -0.242, -0.004), hand: (y) => taper(0.041, 0.0155, 0.031, 0.019, -0.069, 0.009, 0, -0.016 * y),
     };
     this.parts = []; this.skins = this.sim.dummies.map((D, k) => {
-      const skin = this.mat.skin.clone(); if (soft) velvet(skin); skin.color.setHex(this.sim.people[k].skin ?? own ?? (this.studio ? 0x3f7be0 : C.skin));
-      D.A.parts.forEach((n, i) => { const [b, s] = n.split('_'), g = G[b], m = this.add(new THREE.Mesh(soft ? solid(M, D.A.partIds[i]) : typeof g === 'function' ? g(s === 'R' ? -1 : 1) : g, skin)), e = { mesh: m, id: D.A.partIds[i], name: n, D, skin }; this.bodies.push(e); this.parts.push(e); });
+      const skin = this.mat.skin.clone(); if (soft) velvet(skin); if (skinned) facets(skin); skin.color.setHex(this.sim.people[k].skin ?? own ?? (this.studio ? 0x3f7be0 : C.skin));
+      D.A.parts.forEach((n, i) => { const [b, s] = n.split('_'), g = G[b], m = this.add(new THREE.Mesh(once(n, () => (soft || skinned ? round(D.A.partIds[i]) : typeof g === 'function' ? g(s === 'R' ? -1 : 1) : g)), skin)), e = { mesh: m, id: D.A.partIds[i], name: n, D, skin }; this.bodies.push(e); this.parts.push(e); });
       for (const n in D.A.bones) D.A.bones[n].forEach((two, s) => two.forEach((b, k) => {      // finger bones, drawn where their colliders are
-        const m = this.sim.m, q = m.body_geomadr[b.body], r = m.geom_size[3 * q], half = m.geom_size[3 * q + 1], g = taper(r * 0.84, r * 0.84, r * 1.02, r * 1.02, -half - r * 0.8, half + r * 0.7).toNonIndexed(), Q = m.geom_quat, P = m.geom_pos;
-        if (Q[4 * q + 1] ** 2 + Q[4 * q + 2] ** 2 > 0.5) g.rotateX(Math.PI); g.applyQuaternion(new THREE.Quaternion(Q[4 * q + 1], Q[4 * q + 2], Q[4 * q + 3], Q[4 * q])); g.translate(P[3 * q], P[3 * q + 1], P[3 * q + 2]);
-        const mesh = this.add(new THREE.Mesh(soft ? solid(M, b.body) : g, skin)), e = { mesh, id: b.body, name: n, D, skin, pull: () => D.fingers.effort(s, n) }; this.bodies.push(e); this.parts.push(e);
+        const shape = () => { if (soft || skinned) return round(b.body); const m = this.sim.m, q = m.body_geomadr[b.body], r = m.geom_size[3 * q], half = m.geom_size[3 * q + 1], g = taper(r * 0.84, r * 0.84, r * 1.02, r * 1.02, -half - r * 0.8, half + r * 0.7), Q = m.geom_quat, P = m.geom_pos;
+        if (Q[4 * q + 1] ** 2 + Q[4 * q + 2] ** 2 > 0.5) g.rotateX(Math.PI); g.applyQuaternion(new THREE.Quaternion(Q[4 * q + 1], Q[4 * q + 2], Q[4 * q + 3], Q[4 * q])); g.translate(P[3 * q], P[3 * q + 1], P[3 * q + 2]); return g; };
+        const mesh = this.add(new THREE.Mesh(once(n + s + k, shape), skin)), e = { mesh, id: b.body, name: `${n}${k ? 2 : ''}_${'LR'[s]}`, D, skin, pull: () => D.fingers.effort(s, n) }; this.bodies.push(e); this.parts.push(e);
       }));
+      if (skinned) this.eyes(D);
       return skin;
     });
+    this.weldPeople();
   }
 
-  /** the wobbly man: one skin over all his bones. His parts are only there to follow the physics, and to be clicked on; if his skin did not load, they are what you see */
-  wobblies(own) {
-    const { mj, m, hide } = this.sim, white = this.mat.eyeball ||= new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, flatShading: true }), black = this.mat.pupil ||= new THREE.MeshStandardMaterial({ color: 0x120d12, roughness: 0.25 }); this.parts = [];
-    this.skins = this.sim.dummies.map((D, k) => {
-      const skin = this.mat.skin.clone(), bones = {}; skin.vertexColors = !!hide; skin.color.setHex(this.sim.people[k].skin ?? own); skin.emissive.copy(skin.color); skin.emissiveIntensity = 0.04; const part = (name, id, pull) => { const mesh = this.add(new THREE.Mesh(hide ? blocks(m, id) : solid(m, id), skin)), e = { mesh, id, name, D, skin, pull }; mesh.visible = !hide; bones[name] = e; this.bodies.push(e); this.parts.push(e); };
-      D.A.parts.forEach((n, i) => part(n, D.A.partIds[i])); for (const n in D.A.bones) D.A.bones[n].forEach((two, s) => two.forEach((b, j) => part(`${n}${j ? 2 : ''}_${'LR'[s]}`, b.body, () => D.fingers.effort(s, n))));
-      const { balls, pupils } = eyes(mj, m, D.A.head); if (hide) { const mesh = skinned(hide, (n) => bones[n].mesh, skin); mesh.name = 'skin'; this.w.add(mesh); D.skin = { mesh, parts: mesh.skeleton.bones.map((b) => this.parts.find((p) => p.mesh === b)) }; }
-      const face = (bones.head.face = new THREE.Group()); this.w.add(face); this.bodies.push({ mesh: face, id: D.A.head }); for (const g of balls) { const e = new THREE.Mesh(g, white); e.castShadow = e.receiveShadow = true; face.add(e); } for (const { body, geo } of pupils) this.bodies.push({ mesh: this.add(new THREE.Mesh(geo, black), false), id: body });
-      return skin;
-    });
+  /** the wobbly man's eyes: the balls sit on his head, the pupils go where their loose weights are. One thing to draw for the two of them */
+  eyes(D) {
+    const paint = (this.mat.eyes ||= new THREE.MeshStandardMaterial({ roughness: 0.3, flatShading: true, vertexColors: true })), { geo, ids } = (this.w.look ||= eyes(this.sim.m, D.A.head)), more = D.A.head - this.sim.dummies[0].A.head;
+    const bones = ids.map((id) => { const mesh = new THREE.Object3D(); this.w.add(mesh); this.bodies.push({ mesh, id: id + more }); return mesh; }), m = this.add(new THREE.SkinnedMesh(geo, paint)); m.frustumCulled = false; m.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
   }
 
   /** what he is sensing: centre of mass, where he would fall to, his support area, foot forces */
@@ -193,7 +220,7 @@ export class View {
     this.aim = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.115, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false })); this.aim.visible = false; this.aim.renderOrder = 9; this.w.add(this.aim);
   }
 
-  showSenses(on) { this.x.visible = on; for (const p of this.parts) { if (on && !p.glow) { p.glow = p.skin.clone(); p.glow.transparent = true; p.glow.opacity = 0.62; } p.mesh.material = on ? p.glow : p.skin; } for (const D of this.sim.dummies) if (D.skin) { const { mesh, parts } = D.skin; mesh.material = on ? parts[0].glow : parts[0].skin; tint(mesh, () => 0, [1, 1, 1]); } }
+  showSenses(on) { this.x.visible = on; if (this.sim.hide) for (const w of this.whole) bare(w, on); else this.apart(on); for (const p of this.parts) { if (on && !p.glow) { p.glow = p.skin.clone(); p.glow.transparent = true; p.glow.opacity = 0.62; } p.mesh.material = on ? p.glow : p.skin; } if (this.sim.hide) for (const w of this.whole) w.material = on ? w.own[0].glow : w.own[0].skin; }
 
   /** googly eyes on or off (wardrobe.js); only a picture */
   setGoogly(on) { this.wobbly = on; this.goo?.remove(); this.goo = on ? new Googly(THREE, this) : null; }
@@ -219,7 +246,7 @@ export class View {
   senses() {
     if (!this.x.visible) return; const V = this.sim.V;
     for (const p of this.parts) { let e = p.pull ? p.pull() : 0; for (const i of MOVES[p.name] || []) e = Math.max(e, p.D.motors.effort(V, i)); p.heat = (p.heat || 0) + (e - (p.heat || 0)) * 0.35; p.mesh.material.color.copy(p.skin.color).lerp(HOT, p.heat); }      // redder: pulling closer to the most it can
-    for (const D of this.sim.dummies) if (D.skin) { const { mesh, parts } = D.skin, c = (this.pale ||= new THREE.Color()).copy(parts[0].skin.color).lerp(WHITE, 0.7); mesh.material.color.copy(c); mesh.material.emissive.copy(c); tint(mesh, (k) => parts[k].heat, [HOT.r / c.r, HOT.g / c.g, HOT.b / c.b]); }
+    if (this.sim.hide) for (const w of this.whole) { const c = (this.pale ||= new THREE.Color()).copy(w.own[0].skin.color).lerp(WHITE, 0.7); w.material.color.copy(c); w.material.emissive.copy(c); tint(w, (k) => w.own[k].heat, [HOT.r / c.r, HOT.g / c.g, HOT.b / c.b]); }
     this.xT.forEach((q, i) => {                                 // what he expects: where it is going, and where it will hit him. Grey until he has noticed
       const t = this.sim.dummy.eyes.threats?.[i], on = !!t && t.eta > 0.01; q.ring.visible = q.dot.visible = q.path.visible = on; if (!on) return; const fall = !t.o.driven, at = [t.p[0] + t.v[0] * t.eta, t.p[1] + t.v[1] * t.eta, t.z];
       q.c.color.setHex(t.seen ? 0xff6a2b : 0x8a93a1); q.path.material.color.copy(q.c.color); q.ring.position.set(...at); q.dot.position.set(...at); q.ring.rotation.set(Math.PI / 2, Math.atan2(t.v[1], t.v[0]) + Math.PI / 2, 0, 'XYZ'); q.ring.scale.setScalar(1 + 0.8 * t.eta);

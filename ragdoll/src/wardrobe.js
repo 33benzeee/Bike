@@ -123,7 +123,7 @@ export function drawHat(THREE, o, mat) {
 export class Googly {
   constructor(THREE, view) {
     const [x, y, z, k, tip = 0.08] = (this.at = BODIES[view.sim.body].goggle); this.R = 0.034 * k; this.r = 0.019 * k; this.eyes = []; this.view = view; const M = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.35 }), white = M(0xffffff), black = M(0x15171b);
-    for (const { mesh, name, id, face } of view.parts) if (name === 'head') for (const s of y ? [1, -1] : [1]) { const g = new THREE.Group(), disc = new THREE.Mesh(new THREE.CylinderGeometry(this.R, this.R, 0.012, 24).rotateZ(Math.PI / 2), white), pupil = new THREE.Mesh(new THREE.CylinderGeometry(this.r, this.r, 0.006, 18).rotateZ(Math.PI / 2), black); g.position.set(x, y * s, z); g.rotation.y = tip; disc.castShadow = true; g.add(disc, pupil); (face || mesh).add(g); this.eyes.push({ g, pupil, id, s, y: 0, z: -(this.R - this.r), vy: 0, vz: 0, was: null }); }
+    for (const { mesh, name, id } of view.parts) if (name === 'head') for (const s of y ? [1, -1] : [1]) { const g = new THREE.Group(), disc = new THREE.Mesh(new THREE.CylinderGeometry(this.R, this.R, 0.012, 24).rotateZ(Math.PI / 2), white), pupil = new THREE.Mesh(new THREE.CylinderGeometry(this.r, this.r, 0.006, 18).rotateZ(Math.PI / 2), black); g.position.set(x, y * s, z); g.rotation.y = tip; disc.castShadow = true; g.add(disc, pupil); mesh.add(g); this.eyes.push({ g, pupil, id, s, y: 0, z: -(this.R - this.r), vy: 0, vz: 0, was: null }); }
   }
   /** one physics step of head movement (dt) further */
   step(V, dt) {

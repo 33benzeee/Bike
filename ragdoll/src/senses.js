@@ -9,6 +9,7 @@ export const NA = 23;            // muscles the brain drives (the neck is separa
 export const NOBS = 128;
 export const H_STAND = 0.945;    // pelvis height when standing
 export const SUB = 4;            // physics steps per decision
+export const PRESS = 6;          // what the engine measures on each part of him: the force on it (3) and where on it that is (3)
 const SCANX = [-0.3, -0.1, 0.1, 0.25, 0.4, 0.55, 0.7, 0.9];
 const SCANY = [0.2, 0, -0.2];
 

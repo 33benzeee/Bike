@@ -22,6 +22,7 @@ export const EYES = {
   turn: [0.7, 0.5],   // how far the eyes turn in his head, sideways and up or down (rad)
   speed: 11,          // how fast they turn (rad/s)
   depth: 0.00015,     // how finely two eyes tell distance (rad): 6 cm off at 5 m
+  tiny: 1.5,          // somebody else's fingers are too small to make out from here on (m)
   budge: [0.09, 0.3],  // a thing has moved once it is this far from where it was (m, and per m of its size)
   keep: 4,            // how long he remembers a loose thing he no longer sees (s)
   blink: [2.5, 6], shut: 0.12,   // seconds between blinks, and how long one takes
@@ -41,6 +42,12 @@ function lattice(wider) {
   return new Float64Array(out);
 }
 
+const SEEN = [1, 1, 1, 1, 1, 0];                               // which groups of shapes the lines of sight can land on: not number 5
+/** the finger bones of everybody else in the world (the only shapes with contype 2), person by person */
+function fingersOf(m, own) {
+  const by = new Map(), T = m.geom_contype, B = m.geom_bodyid, R = m.body_rootid; for (let g = 0; g < T.length; g++) { const root = R[B[g]]; if (T[g] === 2 && root !== own) { if (!by.has(root)) by.set(root, []); by.get(root).push(g); } } return [...by].map(([root, geoms]) => ({ root, geoms }));
+}
+
 /** the ground as he knows it: he has to have looked at a spot, or stood there, to know how high it is */
 class Seen {
   constructor(ground) { this.ground = ground; this.res = 0.25; this.n = Math.ceil((ground.n * ground.res) / this.res) + 2; this.cells = new Uint8Array(this.n * this.n); this.level = 0; }
@@ -57,7 +64,7 @@ export class Eyes {
     this.rays = Array.from({ length: 2 * N }, (_, i) => ({ get yaw() { return Math.atan2(dir[3 * i + 1], dir[3 * i]); }, get pitch() { return Math.asin(clamp(dir[3 * i + 2], -1, 1)); } })); this.label = new Int16Array(2 * N).fill(OUT); this.dist = new Float32Array(2 * N); this.gaze = { yaw: 0, pitch: 0 }; this.closed = blind;
     this.vec = new Float64Array(3 * N + 96); this.which = new Int32Array(N); this.pools = new Map();
     this.things = new Map(); for (const o of level.loose.concat(level.movers || [], level.hats || [])) this.things.set(o.id, o);
-    this.own = m.body_rootid[A.pelvis]; this.people = new Map(); this.solid = new Set(); this.known = new Seen(ground); this.known.eyes = this; this.clear();
+    this.own = m.body_rootid[A.pelvis]; this.fingers = fingersOf(m, this.own); this.people = new Map(); this.solid = new Set(); this.known = new Seen(ground); this.known.eyes = this; this.clear();
   }
 
   clear() {
@@ -106,7 +113,8 @@ export class Eyes {
     }
     const M = Math.ceil(n / 32) * 32; for (let j = 3 * n; j < 3 * M; j += 3) { vec[j] = vec[j + 1] = 0; vec[j + 2] = 1; }       // the engine wants buffers of exactly the right size
     let P = this.pools.get(M); if (!P) this.pools.set(M, (P = { gid: new this.mj.IntBuffer(M), far: new this.mj.DoubleBuffer(M) }));
-    this.mj.mj_multiRay(m, d, eye, vec.subarray(0, 3 * M), null, 1, this.A.head, P.gid, P.far, null, M, 25); const G = P.gid.GetView(), T = P.far.GetView(), g = m.geom_bodyid, roots = m.body_rootid; let found = null;      // only now: if the engine had to ask for more memory, tables from before are dead
+    if (this.fingers.length) this.squint(eye);
+    this.mj.mj_multiRay(m, d, eye, vec.subarray(0, 3 * M), this.fingers.length ? SEEN : null, 1, this.A.head, P.gid, P.far, null, M, 25); const G = P.gid.GetView(), T = P.far.GetView(), g = m.geom_bodyid, roots = m.body_rootid; let found = null;      // only now: if the engine had to ask for more memory, tables from before are dead
     for (let j = 0; j < n; j++) {
       const i = off + which[j], l = T[j], id = G[j]; dist[i] = l; if (id < 0 || l < 0) { label[i] = SKY; continue; }
       const b = g[id]; if (b === 0) { if (id > 0) { label[i] = WALL; this.solid.add(id - 1); } else label[i] = FLOOR; if (l < 9) this.known.mark(eye[0] + l * vec[3 * j], eye[1] + l * vec[3 * j + 1]); continue; }
@@ -115,6 +123,11 @@ export class Eyes {
       const key = o ? o.name + (o.thrownAt ?? '') : 'p' + root; found ||= new Map(); let q = found.get(key); if (!q) found.set(key, (q = { o, root, near: 1e9, hits: [] })); q.hits.push(j); if (l < q.near) q.near = l;
     }
     if (found) for (const [key, q] of found) this.watch(key, q, eye, e, T);
+  }
+
+  /** somebody else's fingers from further than EYES.tiny away fall between his lines of sight: he sees the hand, and no line has to be tried against each bone */
+  squint(eye) {
+    const { m, d } = this, X = d.xpos, G = m.geom_group; for (const { root, geoms } of this.fingers) { const g = Math.hypot(X[3 * root] - eye[0], X[3 * root + 1] - eye[1]) > EYES.tiny ? 5 : 0; if (G[geoms[0]] !== g) for (const i of geoms) G[i] = g; }
   }
 
   /** is this body part of somebody else? */
