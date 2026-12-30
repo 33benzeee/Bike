@@ -46,9 +46,11 @@ export function eyes(m, head) {
 function cap(r, a) { const pos = [r, 0, 0], idx = [], n = 11; for (const k of [0.55, 1]) for (let i = 0; i < n; i++) { const t = (i / n) * TAU; pos.push(r * Math.cos(a * k), r * Math.sin(a * k) * Math.cos(t), r * Math.sin(a * k) * Math.sin(t)); } for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(0, 1 + i, 1 + j, 1 + i, 1 + n + i, 1 + n + j, 1 + i, 1 + n + j, 1 + j); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
 
 /**
- * One flat colour under an open sky: from the front his chest, belly and legs would melt into one red patch. So each
- * facet is a little lighter or darker by the way it faces whoever is looking, as if a lamp stood over their shoulder.
+ * One flat colour under an open sky: from the front his chest, belly and legs would melt into one dark red patch. So he
+ * is painted in a colour that shines a little by itself, and each facet is lighter or darker by the way it faces
+ * whoever is looking, as if a lamp stood over their shoulder.
  */
-export function facets(mat, much = 0.3) {
-  mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n  diffuseColor.rgb *= 1.0 + ${much.toFixed(3)} * (dot(normal, vec3(-0.48, 0.62, 0.62)) - 0.55);`); }; mat.customProgramCacheKey = () => 'facets' + much;
+export function facets(mat, glow = 0.45, much = 0.7) {
+  mat.emissiveIntensity = glow; mat.customProgramCacheKey = () => 'facets' + much;
+  mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight *= 1.0 + ${much.toFixed(3)} * (dot(normal, vec3(-0.48, 0.62, 0.62)) - 0.55);\n#include <opaque_fragment>`); };
 }

@@ -83,13 +83,13 @@ HEAD = dict(
     brow=(.212, .100, (.111, .108, .015, -.074, -.103), .85, 0, 0, 1), ridge=(.234, .100, (.123, .119, .015, -.072, -.101), .85, 0, 0, 1), top=(.298, .089, (.103, .100, .012, -.062, -.086), .84, -.006, -.006, 1))
 CROWN = (.004, 0, .321)
 SCALE = .9045                                                                                # of the model, to be as tall as he is
-# ---- his hand, seen from the wrist: how far down each row of the palm is, half how wide, half how thick. The last is his knuckles. His thumb leaves it between the first two
-PALM = ((-.030, .036, .024), (-.056, .058, .021), (-.0838, .066, .019)); GAPS = (1, .52, .01, -.49, -1)      # the lines between his fingers, as shares of that
-THICK = dict(finger=(.0142, .0134, .0120), thumb=(.0172, .0162, .0140))                      # half as wide: near the hand, at its joint, at its tip
+# ---- his hand, seen from the wrist: how far down each row of the palm is, half how wide, half how thick, how far towards the palm. The last is his knuckles. His thumb leaves it between the first two
+PALM = ((-.019, .031, .0205, -.007), (-.036, .0350, .0165, -.013), (-.0536, .0368, .0135, -.016)); GAPS = (1, .51, .01, -.49, -1)      # the lines between his fingers, as shares of that
+THICK = dict(finger=(.0076, .0072, .0062), thumb=(.0090, .0084, .0070))                      # half as wide: near the hand, at its joint, at its tip
 
 
-def left(path, bones, place):
-    """@param bones where each bone starts, with his arms straight out @param place(where, point) a point of a bone, from the ground up"""
+def left(path, bones, place, sole):
+    """@param bones where each bone starts, with his arms straight out @param place(where, point) a point of a bone, from the ground up @param sole his heel, his toes, half his width there"""
     half = Half(*read(path)); R = {}; row = half.row; at = half.at; P = lambda ids: [half.at[i] for i in ids]
     # --- rows that are there, and new ones between them. These numbers are heights and widths in the model
     for name, lo, hi, w in (('neck0', 1.688, 1.712, .07), ('neck3', 1.73, 1.755, .07), ('cheek', 1.80, 1.81, .1), ('eye', 1.85, 1.87, .1), ('brow', 1.91, 1.93, .1)): R[name] = row(lambda x, y, z: lo < z < hi and y < w, 5)
@@ -109,8 +109,8 @@ def left(path, bones, place):
     apart = [(0, ankle[1] - .0615), (.08, ankle[1] - .0615), (.50, knee[1] - .073), (.83, hip[1] - .083), (.97, 0), (2, 0)]; out = [(0, 0), (.10, .094), (.155, .152), (.19, .193), (.226, .238), (.264, .284), (.291, .312), (.485, elbow[1]), (.79, wrist[1])]
     middle = [(.26, -.028, 1.610), (.485, -.036, 1.601), (.79, -.020, 1.577)]
     for i, (x, y, z) in enumerate(half.at):
-        body = (SCALE * x + bend(z, ahead), SCALE * y + (ease(y / .05) * bend(z, apart) if z < .97 else 0), bend(z, high)); far = bend(y, out); cx, cz = (bend(y, [(m[0], m[k]) for m in middle]) for k in (1, 2))
-        body = (body[0], body[1] + (ease((z - 1.46) / .06) * (far - body[1]) if z > 1.4 else 0), body[2]); half.at[i] = mix(body, (SCALE * (x - cx), far, shoulder[2] + SCALE * (z - cz)), ease((y - .16) / .10) if z > 1.4 else 0)
+        body = (SCALE * x + bend(z, ahead), SCALE * y + (ease(y / .05) * bend(z, apart) if z < .97 else 0), bend(z, high)); far = bend(y, out); cx, cz = (bend(y, [(m[0], m[k]) for m in middle]) for k in (1, 2)); slim = ease((y - .52) / .26)      # wrists thinner than the model's
+        body = (body[0], body[1] + (ease((z - 1.46) / .06) * (far - body[1]) if z > 1.4 else 0), body[2]); half.at[i] = mix(body, (SCALE * (x - cx) * (1 - .10 * slim), far, shoulder[2] + SCALE * (z - cz) * (1 - .30 * slim)), ease((y - .16) / .10) if z > 1.4 else 0)
     # --- his head
     for n, (z, w, xs, share, lower, tilt, _) in HEAD.items(): half.put(R[n], [(neck[0] + x, w * s, neck[2] + z + tilt * (xs[0] - x) / (xs[0] - xs[-1]) - (0 if k else lower)) for k, (x, s) in enumerate(zip(xs, (0, share, 1, .66, 0)))])
     half.put(crown, [tuple(a + b for a, b in zip(neck, CROWN))])
@@ -118,14 +118,15 @@ def left(path, bones, place):
     half.put(edge, [(.134, 0, 1.250), (.117, .090, 1.310), (.078, .158, 1.372)]); half.put(plate, [(.110, 0, 1.385), (.095, .104, 1.402), (.058, .170, 1.418)]); half.put(under, [(.119, 0, 1.196), (.104, .070, 1.236), (.069, .127, 1.284)])
     half.put(corner, [(x, y, z - .006) for x, y, z in P(corner)]); half.put(slope, [(x, y, z + .012) for x, y, z in P(slope)])
     # --- feet like wedges, as long as his soles
+    heel, toe, wide = sole; long = toe - heel
     for i in {i for i, p in enumerate(half.at) if p[2] < .060}:
-        x, y, z = half.at[i]; x = bend(x, [(-.050, -.076), (.035, .035), (.170, .186)]); y = ankle[1] + 1.2 * (y - ankle[1]); top = bend(x, [(-.08, .052), (.03, .078), (.12, .052), (.186, .030)]); half.at[i] = (x, y, z if z < .003 else top if z > .5 * .047 and x > -.02 else z)
+        x, y, z = half.at[i]; x = bend(x, [(-.050, heel - .003), (.035, heel + .42 * long), (.170, toe + .003)]); y = ankle[1] + (wide + .001) / .0415 * (y - ankle[1]); top = bend(x, [(heel - .007, .052), (heel + .40 * long, .078), (heel + .75 * long, .050), (toe, .030)]); half.at[i] = (x, y, z if z < .003 else top if z > .5 * .047 and x > -.02 else z)
     thumb = hand(half, a5, bones, place); weigh(half, bones, R, thumb); return half
 
 
 def hand(half, wrist, bones, place):
     """grown out of the last row of his arm: a palm, four fingers and a thumb, square like the rest of him"""
-    here = lambda x, y, z: place(bones['hand_L'], (x, y - .016, z)); rows = [half.add([here(w * g, t, z) for g in GAPS] + [here(w * g, -t, z) for g in GAPS[::-1]]) for z, w, t in PALM]      # over the back of his hand from the thumb to the little finger, and back through the palm
+    here = lambda x, y, z: place(bones['hand_L'], (x, y, z)); rows = [half.add([here(w * g, y + t, z) for g in GAPS] + [here(w * g, y - t, z) for g in GAPS[::-1]]) for z, w, t, y in PALM]      # over the back of his hand from the thumb to the little finger, and back through the palm
     a, b, k = rows; half.sew(wrist, a); half.sew(a, b, False); half.sew(b, k); half.palm = rows          # the side of the palm where his thumb leaves it stays open
     for n, name in enumerate(('index', 'middle', 'ring', 'little')): digit(half, [k[n], k[n + 1], k[8 - n], k[9 - n]], name, THICK['finger'], bones, place)
     digit(half, [a[0], b[0], b[9], a[9]], 'thumb', THICK['thumb'], bones, place)
@@ -135,7 +136,7 @@ def digit(half, root, name, thick, bones, place):
     """a square finger on its two bones"""
     one, two = bones[name + '_L'], bones[name + '2_L']; ends = (one[3], two[3]); last = root
     for bone, along, r, share in ((name + '_L', .35, thick[0], 0), (name + '2_L', 0, thick[1], .5), (name + '2_L', 1, thick[2], 1)):
-        v = ends[bone.endswith('2_L')]; l = math.sqrt(sum(c * c for c in v)); u = tuple(c / l for c in v); w = (-u[2], 0, u[0]); q = tuple(c * along + d * (.006 if along == 1 else 0) for c, d in zip(v, u))
+        v = ends[bone.endswith('2_L')]; l = math.sqrt(sum(c * c for c in v)); u = tuple(c / l for c in v); w = (-u[2], 0, u[0]); q = tuple(c * along + d * (.004 if along == 1 else 0) for c, d in zip(v, u))
         new = half.add([place(bones[bone], (q[0] + r * s * w[0], q[1] + r * t * 1.1, q[2] + r * s * w[2])) for s, t in ((1, 1), (-1, 1), (-1, -1), (1, -1))]); half.sew(last, new); last = new
         for i in new: half.hold[i] = {name + '_L': 1 - share, name + '2_L': share} if share < 1 else {name + '2_L': 1}
     half.tri += [(last[0], last[1], last[2]), (last[0], last[2], last[3])]

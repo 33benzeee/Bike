@@ -189,7 +189,7 @@ export class View {
       uparm: () => taper(0.037, 0.034, 0.05, 0.045, -0.272, 0.018), forearm: () => taper(0.029, 0.027, 0.041, 0.037, -0.242, -0.004), hand: (y) => taper(0.041, 0.0155, 0.031, 0.019, -0.069, 0.009, 0, -0.016 * y),
     };
     this.parts = []; this.skins = this.sim.dummies.map((D, k) => {
-      const skin = this.mat.skin.clone(); if (soft) velvet(skin); if (skinned) facets(skin); skin.color.setHex(this.sim.people[k].skin ?? own ?? (this.studio ? 0x3f7be0 : C.skin));
+      const skin = this.mat.skin.clone(); if (soft) velvet(skin); if (skinned) facets(skin); skin.color.setHex(this.sim.people[k].skin ?? own ?? (this.studio ? 0x3f7be0 : C.skin)); if (skinned) skin.emissive.copy(skin.color);
       D.A.parts.forEach((n, i) => { const [b, s] = n.split('_'), g = G[b], m = this.add(new THREE.Mesh(once(n, () => (soft || skinned ? round(D.A.partIds[i]) : typeof g === 'function' ? g(s === 'R' ? -1 : 1) : g)), skin)), e = { mesh: m, id: D.A.partIds[i], name: n, D, skin }; this.bodies.push(e); this.parts.push(e); });
       for (const n in D.A.bones) D.A.bones[n].forEach((two, s) => two.forEach((b, k) => {      // finger bones, drawn where their colliders are
         const shape = () => { if (soft || skinned) return round(b.body); const m = this.sim.m, q = m.body_geomadr[b.body], r = m.geom_size[3 * q], half = m.geom_size[3 * q + 1], g = taper(r * 0.84, r * 0.84, r * 1.02, r * 1.02, -half - r * 0.8, half + r * 0.7), Q = m.geom_quat, P = m.geom_pos;
