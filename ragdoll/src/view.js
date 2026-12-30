@@ -173,7 +173,7 @@ export class View {
   wobblies(own) {
     const { mj, m } = this.sim, white = this.mat.eyeball ||= new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, flatShading: true }), black = this.mat.pupil ||= new THREE.MeshStandardMaterial({ color: 0x120d12, roughness: 0.25 }); this.parts = [];
     this.skins = this.sim.dummies.map((D, k) => {
-      const skin = this.mat.skin.clone(), bones = {}; skin.vertexColors = true; skin.color.setHex(this.sim.people[k].skin ?? own); const part = (name, id, pull) => { const mesh = this.add(new THREE.Mesh(blocks(m, id), skin)), e = { mesh, id, name, D, skin, pull }; mesh.visible = false; bones[name] = e; this.bodies.push(e); this.parts.push(e); };
+      const skin = this.mat.skin.clone(), bones = {}; skin.vertexColors = true; skin.color.setHex(this.sim.people[k].skin ?? own); skin.emissive.copy(skin.color); skin.emissiveIntensity = 0.12; const part = (name, id, pull) => { const mesh = this.add(new THREE.Mesh(blocks(m, id), skin)), e = { mesh, id, name, D, skin, pull }; mesh.visible = false; bones[name] = e; this.bodies.push(e); this.parts.push(e); };
       D.A.parts.forEach((n, i) => part(n, D.A.partIds[i])); for (const n in D.A.bones) D.A.bones[n].forEach((two, s) => two.forEach((b, j) => part(`${n}${j ? 2 : ''}_${'LR'[s]}`, b.body, () => D.fingers.effort(s, n))));
       const mesh = skinned(mj, m, (n) => bones[n].mesh, skin), { balls, pupils } = eyes(mj, m, D.A.head); mesh.name = 'skin'; this.w.add(mesh); D.skin = { mesh, parts: mesh.skeleton.bones.map((b) => this.parts.find((p) => p.mesh === b)) };
       const face = new THREE.Group(); this.w.add(face); this.bodies.push({ mesh: face, id: D.A.head }); for (const g of balls) { const e = new THREE.Mesh(g, white); e.castShadow = e.receiveShadow = true; face.add(e); } for (const { body, geo } of pupils) this.bodies.push({ mesh: this.add(new THREE.Mesh(geo, black), false), id: body });
@@ -193,7 +193,7 @@ export class View {
     this.aim = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.115, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false })); this.aim.visible = false; this.aim.renderOrder = 9; this.w.add(this.aim);
   }
 
-  showSenses(on) { this.x.visible = on; for (const p of this.parts) { if (on && !p.glow) { p.glow = p.skin.clone(); p.glow.transparent = true; p.glow.opacity = 0.62; } p.mesh.material = on ? p.glow : p.skin; } }
+  showSenses(on) { this.x.visible = on; for (const p of this.parts) { if (on && !p.glow) { p.glow = p.skin.clone(); p.glow.transparent = true; p.glow.opacity = 0.62; } p.mesh.material = on ? p.glow : p.skin; } for (const D of this.sim.dummies) if (D.skin) { const { mesh, parts } = D.skin; mesh.material = on ? parts[0].glow : parts[0].skin; tint(mesh, () => 0, [1, 1, 1]); } }
 
   /** googly eyes on or off (wardrobe.js); only a picture */
   setGoogly(on) { this.wobbly = on; this.goo?.remove(); this.goo = on ? new Googly(THREE, this) : null; }
@@ -219,6 +219,7 @@ export class View {
   senses() {
     if (!this.x.visible) return; const V = this.sim.V;
     for (const p of this.parts) { let e = p.pull ? p.pull() : 0; for (const i of MOVES[p.name] || []) e = Math.max(e, p.D.motors.effort(V, i)); p.heat = (p.heat || 0) + (e - (p.heat || 0)) * 0.35; p.mesh.material.color.copy(p.skin.color).lerp(HOT, p.heat); }      // redder: pulling closer to the most it can
+    for (const D of this.sim.dummies) if (D.skin) { const { mesh, parts } = D.skin, c = parts[0].skin.color; mesh.material.color.copy(c); tint(mesh, (k) => parts[k].heat, [HOT.r / c.r, HOT.g / c.g, HOT.b / c.b]); }
     this.xT.forEach((q, i) => {                                 // what he expects: where it is going, and where it will hit him. Grey until he has noticed
       const t = this.sim.dummy.eyes.threats?.[i], on = !!t && t.eta > 0.01; q.ring.visible = q.dot.visible = q.path.visible = on; if (!on) return; const fall = !t.o.driven, at = [t.p[0] + t.v[0] * t.eta, t.p[1] + t.v[1] * t.eta, t.z];
       q.c.color.setHex(t.seen ? 0xff6a2b : 0x8a93a1); q.path.material.color.copy(q.c.color); q.ring.position.set(...at); q.dot.position.set(...at); q.ring.rotation.set(Math.PI / 2, Math.atan2(t.v[1], t.v[0]) + Math.PI / 2, 0, 'XYZ'); q.ring.scale.setScalar(1 + 0.8 * t.eta);

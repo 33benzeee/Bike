@@ -31,34 +31,34 @@ TRUNK = [  # heights are from the ground up, as he stands; the middle of the fro
     (1.498, .053, (.054, .048, .026, -.030, -.049, -.052), -.006, {'chest': 1}),
 ]
 CROTCH = (-.008, 0, .836)
-HEAD = [  # in his own frame. The number after the x row: how much higher the ring is at the back than at the front
-    (.040, .050, (.062, .054, .030, -.030, -.050, -.054), 0, .5, {'head': .7, 'chest': .3}),
-    (.048, .054, (.112, .100, .040, -.034, -.062, -.066), .030, .62, {'head': 1}),
-    (.106, .086, (.130, .116, .054, -.044, -.082, -.090), .016, .66, {'head': 1}),
-    (.140, .098, (.112, .106, .064, -.056, -.092, -.101), .004, .70, {'head': 1}),
-    (.206, .103, (.114, .108, .066, -.060, -.096, -.106), 0, .70, {'head': 1}),
-    (.226, .099, (.104, .098, .060, -.058, -.092, -.101), 0, .70, {'head': 1}),
-    (.284, .084, (.084, .078, .046, -.050, -.076, -.082), -.010, .66, {'head': 1}),
+HEAD = [  # in his own frame. The numbers after the x row: how much higher the ring is at the back than at the front, how much of the width the front is
+    (.040, .050, (.060, .054, .030, -.030, -.050, -.054), 0, .5, {'head': .7, 'chest': .3}),
+    (.046, .056, (.116, .108, .044, -.034, -.060, -.064), .034, .70, {'head': 1}),
+    (.108, .088, (.136, .126, .068, -.044, -.080, -.088), .018, .76, {'head': 1}),
+    (.136, .100, (.110, .108, .080, -.056, -.090, -.100), .004, .80, {'head': 1}),
+    (.208, .104, (.113, .110, .082, -.062, -.096, -.106), 0, .80, {'head': 1}),
+    (.228, .100, (.101, .098, .074, -.058, -.091, -.101), 0, .80, {'head': 1}),
+    (.298, .090, (.086, .082, .062, -.052, -.078, -.084), -.010, .76, {'head': 1}),
 ]
-CROWN = (-.004, 0, .304)
+CROWN = (-.004, 0, .317)
 # limbs, in the frame of each bone: how far down, middle (x, outwards), half depth in front and behind, half width
-LEG = [('thigh', -.130, (0, -.014), .072, .086, .064), ('thigh', -.270, (0, -.009), .064, .070, .054), ('thigh', -.375, (0, -.003), .055, .054, .046), ('thigh', -.430, (.002, 0), .054, .046, .044, 'shin'),
+LEG = [('thigh', -.130, (0, -.014), .072, .080, .064), ('thigh', -.270, (0, -.009), .064, .065, .054), ('thigh', -.375, (0, -.003), .055, .054, .046), ('thigh', -.430, (.002, 0), .054, .046, .044, 'shin'),
        ('shin', -.055, (0, 0), .044, .052, .043), ('shin', -.150, (0, 0), .040, .060, .044), ('shin', -.290, (0, 0), .035, .046, .035), ('shin', -.382, (0, 0), .035, .040, .033, 'foot')]
 FOOT = [(-.012, .086, .022, .040, -.050, .034), (-.040, .186, .040, .050, -.076, .046), (-.075, .190, .040, .052, -.080, .048)]      # height, tip of his toes, x and half width where he is widest, heel, half width there
-ARM = [('uparm', -.030, .052, .050, 'chest'), ('uparm', -.110, .049, .046), ('uparm', -.225, .043, .041), ('uparm', -.280, .042, .040, 'forearm'), ('forearm', -.060, .043, .040), ('forearm', -.160, .036, .034), ('forearm', -.238, .032, .029, 'hand')]
+ARM = [('uparm', .016, .044, .036, 'chest'), ('uparm', -.042, .054, .051), ('uparm', -.120, .048, .046), ('uparm', -.225, .043, .041), ('uparm', -.280, .042, .040, 'forearm'), ('forearm', -.060, .043, .040), ('forearm', -.160, .036, .034), ('forearm', -.238, .032, .029, 'hand')]
 SPREAD = math.radians(40)           # his skin is made with his arms this far out, so that his armpits work both ways
-BIG, PALM, FAT, FAT_THUMB = 1.22, (.056, .022), .0162, .0178      # hands: longer than the box man's by this much; half sizes; how thick his fingers are
-FINGERS = {'index': (.0430, -.10), 'middle': (.0145, -.03), 'ring': (-.0140, .05), 'little': (-.0420, .14)}
+BIG, PALM, FAT, FAT_THUMB = 1.25, (.060, .022), .0158, .0180      # hands: longer than the box man's by this much; half sizes; how thick his fingers are
+FINGERS = {'index': (.0480, -.16), 'middle': (.0165, -.05), 'ring': (-.0155, .07), 'little': (-.0470, .20)}
 
 HULLS = {'pelvis': (0, 3), 'belly': (2, 5), 'chest': (4, 10)}      # which rings of the trunk each block is the hull of
 LIMBS = {
-    'thigh': lambda y: [rod((-.007, -.014 * y, -.060), (-.004, -.012 * y, -.200), .068, .068), rod((-.001, -.007 * y, -.210), (.002, 0, -.420), .052, .052)],
+    'thigh': lambda y: [rod((-.008, -.014 * y, -.030), (-.006, -.011 * y, -.220), .067, .067), rod((-.004, -.007 * y, -.240), (.002, 0, -.420), .053, .053)],
     'shin': lambda y: [rod((-.005, 0, -.030), (-.003, 0, -.360), .043, .043)],
     'uparm': lambda y: [rod((0, 0, -.004), (0, 0, -.270), .045, .045)],
     'forearm': lambda y: [rod((0, 0, -.010), (0, 0, -.110), .040, .040), rod((0, 0, -.110), (0, 0, -.225), .033, .033)],
 }
 # his eyes: where, how big, how heavy. down: how far below straight ahead the pupil rests (rad), out: where a very weak spring pulls it; drag: how fast it stops swinging (there is oil in it as well: the faster, the harder it brakes)
-EYES = {'L': dict(at=(.088, .047, .166), r=.041, pupil=.0185, down=.10, out=.34, drag=2.2e-5), 'R': dict(at=(.092, -.045, .160), r=.036, pupil=.0165, down=.42, out=-.10, drag=6.5e-5)}
+EYES = {'L': dict(at=(.092, .042, .171), r=.041, pupil=.0190, down=.10, out=.34, drag=2.2e-5), 'R': dict(at=(.095, -.043, .164), r=.036, pupil=.0170, down=.42, out=-.10, drag=6.5e-5)}
 RIM = .74                           # as far as a pupil can turn from the middle (rad)
 
 
@@ -139,7 +139,7 @@ def build(b):
         # an arm: six, out of the hole in the side of his chest
         last = turn([T(6, 3), T(7, 3), T(8, 3), T(8, 2), T(7, 2), T(6, 2)]); six = [math.radians(d) for d in (240, 180, 120, 60, 0, 300)]
         for bone, z, dx, dy, *more in ARM:
-            new = S.loop(f'{bone}_{side}', out([(1.06 * dx * math.cos(a), 1.06 * dy * math.sin(a), z) for a in six]), {f'{bone}_{side}': .5 if more[0] != 'chest' else .7, more[0] + ('' if more[0] == 'chest' else f'_{side}'): .5 if more[0] != 'chest' else .3} if more else None); S.join(last, new); last = new
+            new = S.loop(f'{bone}_{side}', out([(1.06 * dx * math.cos(a), 1.06 * dy * math.sin(a), z) for a in six]), {f'{bone}_{side}': .5 if more[0] != 'chest' else .5, more[0] + ('' if more[0] == 'chest' else f'_{side}'): .5} if more else None); S.join(last, new); last = new
         px, py = PALM; mid = -.016
         for z, fx, bx, t in ((-.022, .046, .042, .019), (-.050, px * 1.05, px * 1.03, py), (-.036 - .039 * BIG, px * 1.04, px * 1.02, py * .92)):
             new = S.loop(f'hand_{side}', out([(-bx * .66, mid - t, z), (-bx, mid, z), (-bx * .66, mid + t, z), (fx * .66, mid + t, z), (fx, mid, z), (fx * .66, mid - t, z)])); S.join(last, new); last = new
@@ -168,9 +168,15 @@ def make(box_xml):
     for b in list(root.iter('body')):
         name = b.get('name'); part, _, side = name.partition('_'); y = -1 if side == 'R' else 1; old = b.findall('geom'); i = m.body(name).id; k = list(b).index(old[0]); digits = part.rstrip('2') in (*FINGERS, 'thumb')
         for g in old: g.attrib.pop('mass')                       # his weight, and where it sits, stay the box man's
+        if part == 'head':
+            for j in b.findall('joint'): j.set('damping', '0.1')      # a neck that nods, and further down arms that swing: hardly any friction in the joints themselves
+        if part in ('uparm', 'forearm'):
+            for j in b.findall('joint'):
+                j.set('damping', '0.1')
+                if 'roll' in j.get('name'): j.set('stiffness', '10'); j.set('springref', '0.35')      # springy armpits: his arms dangle beside him, not in front of him
         light = sum(WEIGHT.values()) * 2 if part == 'head' else 0
         b.insert(k, ET.Element('inertial', pos=text(tuple(m.body_ipos[i])), quat=text(tuple(m.body_iquat[i])), mass=text(float(m.body_mass[i]) - light), diaginertia=text(tuple(m.body_inertia[i]))))
-        if part == 'foot': old[0].set('size', '0.128 0.05 0.03')      # his sole stays as it was: he learned to walk on it
+        if part == 'foot': add(b, k + 2, [rod((-.012, 0, -.004), (.070, 0, -.034), .032, .026)], part, side, 2)      # his sole stays as it was: he learned to walk on it. On top of it, his instep
         elif part == 'hand': grow(old[0], BIG); old[0].set('size', text((*PALM, .039 * BIG))); spot = b.find('site'); u, v, w = map(float, spot.get('pos').split()); spot.set('pos', text((u, v + math.copysign(PALM[1] - .017, v), w)))
         elif digits: finger(b, old[0], part.rstrip('2'), part.endswith('2'))
         else:
@@ -178,7 +184,7 @@ def make(box_xml):
             if part in LIMBS: add(b, k + 1, LIMBS[part](y), part, side, 1)
             else:
                 pts = [q for r in TRUNK[slice(*HULLS[part])] for q in ten(*r[:4], .56)] if part in HULLS else [q for r in HEAD[1:] for q in ten(r[0], r[1], r[2], 0, r[4], r[3])] + [CROWN]
-                pts = [sub(q, at[name][0]) for q in pts + ([CROTCH] if part == 'pelvis' else [])] if part in HULLS else pts
+                pts = [sub(q, at[name][0]) for q in pts + {'pelvis': [CROTCH, *((x, y * .056, .845) for x in (-.084, .062) for y in (1, -1))], 'chest': [(x, y * .205, 1.447) for x in (-.03, .02) for y in (1, -1)]}.get(part, [])] if part in HULLS else pts
                 assets.append(ET.Element('mesh', name=part, vertex=' '.join(text(q) for q in pts))); b.insert(k + 1, ET.Element('geom', name=part, type='mesh', mesh=part))
                 if part == 'head': add(b, k + 2, [rod((0, 0, 0), (0, 0, .060), .050, .050)] + [ball(e['at'], e['r'], user=(9, 0, 0)) for e in EYES.values()], part, '', 2); b.extend([x for s, e in EYES.items() for x in eye(s, e)])
     for f in (*FINGERS, 'thumb'):

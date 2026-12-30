@@ -49,7 +49,7 @@ export class Dummy {
   }
 
   /** change who he is, any time */
-  setTraits(t) { if (t) Object.assign(this.traits, t); Object.assign(this.who, character(this.traits)); }
+  setTraits(t) { if (t) Object.assign(this.traits, t); Object.assign(this.who, character(this.traits, this.A.bent)); }
 
   clear() {
     this.state = 'up'; this.steps = 0; this.falls = 0; this.gotUp = 0; this.touching = [false, false]; this.t = 0; this.standing = 0; this.events.length = 0; this.hits = [];
@@ -130,7 +130,7 @@ export class Dummy {
     for (let i = 0; i < NA; i++) motors.base[i] = A.neutral[i] + sc[i] * out[i];
     motors.base[NECK[0]] = up ? clamp(want.look[0], -0.9, 0.9) : 0; motors.base[NECK[1]] = up ? clamp(want.look[1] - f.up[0] * 0.5, -0.5, 0.5) : 0;
     this.fingers.fidget(f, up && !busy && !lean && !shoving && !going && !threats.length && !reflex.antics.now && !reflex.sore && !(reflex.startle > 0) && balance.wobble < 0.25 && Math.abs(want.speed) < 0.1 && !want.grab, dt);
-    motors.commit(V, dt); this.fingers.update(f, this.state, slack, dt);
+    motors.dangle = up && !busy && !shoving && !lean; motors.commit(V, dt); this.fingers.update(f, this.state, slack, dt);
 
     // he knows what his muscles were really told, and whether an arm is spoken for
     for (let i = 0; i < NA; i++) mind.act[i] = motors.taken[i] > 0.01 ? (motors.target[i] - A.neutral[i]) / sc[i] : out[i];

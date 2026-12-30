@@ -29,8 +29,9 @@ export function traits(who = {}) {
 }
 
 const mix = (a, b, x) => a + (b - a) * x;
-/** the numbers the controllers use */
-export function character(t) {
+/** the numbers the controllers use. bent: how much more (or less) of everything he has by nature, whoever he is today (bodies.js) */
+export function character(own, bent) {
+  const t = { ...own }; for (const k in bent) t[k] = Math.max(0, Math.min(1, t[k] + bent[k]));
   return {
     delay: mix(0.42, 0.12, t.reflexes), wobble: Math.max(0, 0.8 - t.balance) / 0.8, strength: mix(0.65, 1.35, t.strength), stiffness: mix(0.7, 1.3, t.stiffness),
     rest: Math.max(0, 0.5 - t.recovery) * 4, fear: t.fear, size: mix(0.55, 1.45, t.intensity), miss: mix(0.16, 0, t.coordination), timing: mix(0.35, 0.05, t.coordination),
